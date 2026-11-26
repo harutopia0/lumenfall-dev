@@ -35,6 +35,9 @@ public class Player : Entity
     public Player_FocusEndState focusEndState { get; private set; }
     public Player_FireballState fireballState { get; private set; }
     public Player_ScreamState screamState { get; private set; }
+    public Player_DiveAnticState diveAnticState { get; private set; }
+    public Player_DiveFallState diveFallState { get; private set; }
+    public Player_DiveLandState diveLandState { get; private set; }
 
     [Header("Movements details")]
     public float moveSpeed = 8.5f;
@@ -74,6 +77,12 @@ public class Player : Entity
     [SerializeField] private GameObject fireballPrefab;
     [SerializeField] private Vector3 fireballOffset = Vector3.zero;
 
+    [Header("Desolate Dive Details")]
+    [SerializeField] private LayerMask whatIsEnemy;
+    [SerializeField] private LayerMask whatIsBreakable;
+    public LayerMask WhatIsEnemy => whatIsEnemy;
+    public LayerMask WhatIsBreakable => whatIsBreakable;
+
     public float defaultGravityScale { get; private set; }
 
     protected override void Awake()
@@ -109,6 +118,9 @@ public class Player : Entity
         focusEndState = new Player_FocusEndState(this, stateMachine, "focusEnd");
         fireballState = new Player_FireballState(this, stateMachine, "fireball");
         screamState = new Player_ScreamState(this, stateMachine, "scream");
+        diveAnticState = new Player_DiveAnticState(this, stateMachine, "diveAntic");
+        diveFallState = new Player_DiveFallState(this, stateMachine, "diveFall");
+        diveLandState = new Player_DiveLandState(this, stateMachine, "diveLand");
     }
     protected override void Update()
     {
@@ -146,13 +158,10 @@ public class Player : Entity
             // Upward Spell (W key)
             stateMachine.ChangeState(screamState);
         }
-        else if (moveInput.y < -0.5f && !groundDetected)
+        else if (moveInput.y < -0.5f)
         {
-            // Downward Air Spell (S key in air)
-            // Note: Only triggers while mid-air (!groundDetected)
-            // TODO: When implementing the dive/quake spell, replace with:
-            // stateMachine.ChangeState(quakeAnticState);
-            stateMachine.ChangeState(fireballState);
+            // Downward Spell (S key) - Desolate Dive
+            stateMachine.ChangeState(diveAnticState);
         }
         else
         {
@@ -166,6 +175,26 @@ public class Player : Entity
     public void TriggerScreamCast()
     {
         vfx?.PlayScreamVfx();
+    }
+
+    public GameObject TriggerDiveShockwave()
+    {
+        return vfx?.PlayDiveShockwaveVfx();
+    }
+
+    public void CheckAndBreakFloor()
+    {
+        Vector2 checkCenter = (Vector2)transform.position + new Vector2(0f, -0.6f);
+        Vector2 checkSize = new Vector2(1.5f, 0.8f);
+        if (whatIsBreakable != 0)
+        {
+            Collider2D[] breakables = Physics2D.OverlapBoxAll(checkCenter, checkSize, 0f, whatIsBreakable);
+            foreach (var col in breakables)
+            {
+                IBreakable breakable = col.GetComponent<IBreakable>();
+                breakable?.Break(col.bounds.center, Vector2.down);
+            }
+        }
     }
 
     public void TriggerFireballCast()

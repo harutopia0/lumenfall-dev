@@ -37,6 +37,10 @@ public class Entity_VFX : MonoBehaviour
     [SerializeField] private Vector3 screamOffset = Vector3.zero;
     [SerializeField] private Vector2 screamScale = Vector3.one;
 
+    [Header("Desolate Dive VFX")]
+    [SerializeField] private GameObject diveShockwavePrefab;
+    [SerializeField] private Vector3 diveShockwaveOffset = Vector3.zero;
+
     [Header("Wall Jump VFX")]
     [SerializeField] private GameObject wallJumpPuffPrefab;
     [SerializeField] private Vector3 wallJumpPuffOffset = Vector3.zero;
@@ -128,6 +132,14 @@ public class Entity_VFX : MonoBehaviour
         {
             screamObj.transform.localScale = new Vector3(screamScale.x * entity.facingDir, screamScale.y, 1f);
         }
+    }
+
+    public GameObject PlayDiveShockwaveVfx()
+    {
+        if (diveShockwavePrefab == null) return null;
+
+        Vector3 spawnPos = transform.position + diveShockwaveOffset;
+        return SpawnVfx(diveShockwavePrefab, spawnPos, Quaternion.identity);
     }
 
     private void InitializeCrystalPool()

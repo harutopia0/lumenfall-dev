@@ -13,6 +13,7 @@ public class Player_Health : Entity_Health, IHealable
     [Header("I-Frames (Invulnerability)")]
     [SerializeField] private float invincibilityDuration = 1.5f;
     private bool isInvincible;
+    private bool isSpellInvincible;
     private SpriteRenderer sr;
 
     protected override void Awake()
@@ -35,10 +36,16 @@ public class Player_Health : Entity_Health, IHealable
     public int CurrentMasks => currentMasks;
     public int MaxMasks => maxMasks;
     public bool CanHeal() => currentMasks < maxMasks && !isDead;
+    public bool IsInvincible => isInvincible || isSpellInvincible;
+
+    public void SetInvincible(bool value)
+    {
+        isSpellInvincible = value;
+    }
 
     public override void TakeDamage(float damage, Transform damageDealer)
     {
-        if (isDead || isInvincible) return;
+        if (isDead || isInvincible || isSpellInvincible) return;
 
         base.TakeDamage(damage, damageDealer);
 
