@@ -22,8 +22,11 @@ public class Player_DiveLandState : PlayerState
             CameraController.Instance.AddTrauma(0.75f);
         }
 
-        player.TriggerDiveShockwave();
-        player.CheckAndBreakFloor();
+        GameObject shockwave = player.TriggerDiveShockwave();
+        if (shockwave == null)
+        {
+            player.CheckAndBreakFloor();
+        }
     }
 
     public override void PhysicsUpdate()
@@ -46,7 +49,7 @@ public class Player_DiveLandState : PlayerState
                 if (player.moveInput.x != 0)
                     stateMachine.ChangeState(player.runState);
                 else
-                    stateMachine.ChangeState(player.idleState);
+                    stateMachine.ChangeState(player.diveToIdleState);
             }
             else
             {
@@ -59,6 +62,7 @@ public class Player_DiveLandState : PlayerState
     {
         base.Exit();
 
+        rb.gravityScale = player.defaultGravityScale;
         player.health.SetInvincible(false);
     }
 }

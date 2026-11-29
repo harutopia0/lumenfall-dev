@@ -16,14 +16,20 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
     [SerializeField] private GameObject hitImpactPrefab;
 
     private readonly HashSet<Collider2D> hitTargets = new HashSet<Collider2D>();
+    private readonly HashSet<Collider2D> hitBreakables = new HashSet<Collider2D>();
+    private bool hasTriggeredThisSpawn;
 
-    private void OnEnable()
+    private void Start()
     {
-        HitTargetsInArea();
+        if (!hasTriggeredThisSpawn)
+        {
+            HitTargetsInArea();
+        }
     }
 
     public void HitTargetsInArea()
     {
+        hasTriggeredThisSpawn = true;
         Vector2 center = (Vector2)transform.position + shockwaveBoxOffset;
 
         if (whatIsTarget != 0)
@@ -40,8 +46,11 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
             Collider2D[] breakables = Physics2D.OverlapBoxAll(center, shockwaveBoxSize, 0f, whatIsBreakable);
             foreach (var col in breakables)
             {
-                IBreakable b = col.GetComponent<IBreakable>();
-                b?.Break(col.bounds.center, Vector2.down);
+                if (hitBreakables.Add(col))
+                {
+                    IBreakable b = col.GetComponent<IBreakable>();
+                    b?.Break(col.bounds.center, Vector2.down);
+                }
             }
         }
     }
@@ -75,12 +84,15 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
     public void OnSpawnFromPool()
     {
         hitTargets.Clear();
+        hitBreakables.Clear();
         HitTargetsInArea();
     }
 
     public void OnReturnToPool()
     {
         hitTargets.Clear();
+        hitBreakables.Clear();
+        hasTriggeredThisSpawn = false;
     }
 
     private void OnDrawGizmosSelected()

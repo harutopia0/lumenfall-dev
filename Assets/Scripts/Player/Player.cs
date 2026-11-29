@@ -38,6 +38,7 @@ public class Player : Entity
     public Player_DiveAnticState diveAnticState { get; private set; }
     public Player_DiveFallState diveFallState { get; private set; }
     public Player_DiveLandState diveLandState { get; private set; }
+    public Player_DiveToIdleState diveToIdleState { get; private set; }
 
     [Header("Movements details")]
     public float moveSpeed = 8.5f;
@@ -78,6 +79,13 @@ public class Player : Entity
     [SerializeField] private Vector3 fireballOffset = Vector3.zero;
 
     [Header("Desolate Dive Details")]
+    public float diveHopForce = 9.5f;
+    public float diveHopDuration = 0.12f;
+    public float diveAnticDuration = 0.28f;
+    public float diveFallSpeed = -38f;
+    public float diveFallDamage = 15f;
+    public Vector2 diveFallHitboxOffset = new Vector2(0f, -0.4f);
+    public Vector2 diveFallHitboxSize = new Vector2(1.2f, 1.2f);
     [SerializeField] private LayerMask whatIsEnemy;
     [SerializeField] private LayerMask whatIsBreakable;
     public LayerMask WhatIsEnemy => whatIsEnemy;
@@ -121,6 +129,7 @@ public class Player : Entity
         diveAnticState = new Player_DiveAnticState(this, stateMachine, "diveAntic");
         diveFallState = new Player_DiveFallState(this, stateMachine, "diveFall");
         diveLandState = new Player_DiveLandState(this, stateMachine, "diveLand");
+        diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
     }
     protected override void Update()
     {
@@ -142,6 +151,9 @@ public class Player : Entity
         Gizmos.color = Color.cyan;
         Vector3 fbPos = transform.position + new Vector3(fireballOffset.x * (facingDir != 0 ? facingDir : 1), fireballOffset.y, fireballOffset.z);
         Gizmos.DrawWireSphere(fbPos, 0.15f);
+
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireCube((Vector2)transform.position + diveFallHitboxOffset, diveFallHitboxSize);
     }
 
     public bool TryCastSpell()
