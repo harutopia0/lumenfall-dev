@@ -32,14 +32,14 @@ public class UIHealth : MonoBehaviour
 
             if (i >= _currentHealth)
             {
-                if (mask.idleMask != null && mask.idleMask.enabled)
+                if (mask.IsFilled)
                 {
                     mask.ChangeMask(false, currentHealth);
                 }
             }
             else
             {
-                if (mask.idleMask != null && !mask.idleMask.enabled)
+                if (!mask.IsFilled)
                 {
                     mask.ChangeMask(true, currentHealth);
                 }

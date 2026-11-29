@@ -11,33 +11,41 @@ using Lumenfall.UI;
 public class UISoul : MonoBehaviour
 {
     [SerializeField] SoulParticles soulParticles;
-    [SerializeField] Image eyes;
     [SerializeField] Material soulMaterial;
     [SerializeField] private Image soulImage;
     private Material soulMaterialInstance;
-    private Material eyesMaterialInstance;
     [SerializeField] float newFill;
     [SerializeField] float currentFill;
     [SerializeField] VisualEffect bubbles;
     [SerializeField] VisualEffect soulIncrease;
     [SerializeField] float waveLength = 1f;
     [SerializeField] float glowStrenght = 0f;
-    [SerializeField] float eyeEdgeStrenght = 1f;
     [SerializeField] float glowSpeed = 0.2f;
     [SerializeField] float glowPulsingSpeed = 0.3f;
     [SerializeField] float waveLenghtSpeed = 0.1f;
-    [Range(0, 1)][SerializeField] float eyeAppearThreshold = 0.33f;
     [Range(0, 1)][SerializeField] float transparencyThreshold;
+
+    [Header("Charge Aura (>= 33 Soul)")]
+    [SerializeField] private Image chargeAura;
+    [Range(0f, 1f)] [SerializeField] private float chargeAuraThreshold = 0.33f;
+    [SerializeField] private float auraFadeDuration = 0.25f;
+    [SerializeField] private float auraMinAlpha = 0.55f;
+    [SerializeField] private float auraMaxAlpha = 0.92f;
+    [SerializeField] private float auraBreathDuration = 1.15f;
+    [SerializeField] private float auraBreathScale = 1.035f;
 
     Sequence waveAnimation;
     Sequence glowAnimation;
     Sequence pulseAnimation;
-    Sequence eyeAnimation;
+    Sequence auraSequence;
+    Tween auraFadeTween;
     Tween fillTween;
     float maxSoul = 99f;
     float currentSoul = 0f;
     bool hasSoulCharge = false;
     bool isInitialized = false;
+    bool isAuraActive = false;
+    bool auraInitialized = false;
 
     [Header("Fill Mapping")]
     [Tooltip("Shader _fillAmount at low soul level (lifted to prevent soul from appearing too low).")]
@@ -82,7 +90,7 @@ public class UISoul : MonoBehaviour
                 Image[] images = GetComponentsInChildren<Image>(true);
                 foreach (var img in images)
                 {
-                    if (img != null && img != eyes && img.material != null &&
+                    if (img != null && img != chargeAura && img.material != null &&
                         (img.material.shader == soulMaterialInstance.shader || img.name.Contains("Soul") || img.name == "Image"))
                     {
                         soulImage = img;
@@ -97,11 +105,9 @@ public class UISoul : MonoBehaviour
             }
         }
 
-        if (eyes != null && eyes.material != null)
+        if (chargeAura != null)
         {
-            eyesMaterialInstance = new Material(eyes.material);
-            eyesMaterialInstance.name = eyes.material.name + " (Instance)";
-            eyes.material = eyesMaterialInstance;
+            ResetAuraImmediate();
         }
     }
 
@@ -127,11 +133,6 @@ public class UISoul : MonoBehaviour
         if (pulseAnimation == null || !pulseAnimation.IsActive())
         {
             glowStrenght = 0f;
-            eyeEdgeStrenght = 1f;
-            if (eyes != null && eyes.material != null)
-            {
-                UpdateMaterial("_edgeMultiplier", eyeEdgeStrenght, eyes.material);
-            }
         }
     }
 
@@ -145,7 +146,8 @@ public class UISoul : MonoBehaviour
         glowAnimation?.Kill();
         pulseAnimation?.Kill();
         pulseAnimation = null;
-        eyeAnimation?.Kill();
+        StopAuraTweens();
+        ResetAuraImmediate();
     }
 
     private void OnSoulChanged(PlayerSoulChangedEvent evt)
@@ -161,11 +163,6 @@ public class UISoul : MonoBehaviour
             UpdateMaterial("_waveMultiplier", waveLength, soulMaterial);
             UpdateMaterial("_glowMultiplier", glowStrenght, soulMaterial);
         }
-
-        if (eyes != null && eyes.material != null)
-        {
-            UpdateMaterial("_edgeMultiplier", eyeEdgeStrenght, eyes.material);
-        }
     }
 
     void GlowPulsing()
@@ -180,12 +177,9 @@ public class UISoul : MonoBehaviour
         float start = 1f;
         float end = 0f;
         glowStrenght = 1f;
-        eyeEdgeStrenght = 0f;
 
         pulseAnimation.Append(DOTween.To(() => glowStrenght, x => glowStrenght = x, end, glowPulsingSpeed));
-        pulseAnimation.Join(DOTween.To(() => eyeEdgeStrenght, x => eyeEdgeStrenght = x, start, glowPulsingSpeed));
         pulseAnimation.Append(DOTween.To(() => glowStrenght, x => glowStrenght = x, start, glowPulsingSpeed));
-        pulseAnimation.Join(DOTween.To(() => eyeEdgeStrenght, x => eyeEdgeStrenght = x, end, glowPulsingSpeed));
     }
 
     void UpdateMaterial(string _name, float _value, Material _material)
@@ -202,39 +196,9 @@ public class UISoul : MonoBehaviour
         currentSoul = _currentSoul;
         maxSoul = _maxSoul;
 
-        if (eyes != null)
-        {
-            if (_currentSoul >= eyeAppearThreshold)
-            {
-                if (eyes.transform.localScale == new Vector3(1f, 0f, 1f) || eyes.transform.localScale.y < 0.5f)
-                {
-                    eyeAnimation?.Kill();
-                    eyes.transform.localScale = new Vector3(1f, 0f, 1f);
-                    eyeAnimation = DOTween.Sequence();
-                    eyeAnimation.Append(eyes.transform.DOScale(new Vector3(1f, 1f, 1f), 0.13f).SetEase(Ease.OutSine));
-                }
-                else
-                {
-                    eyeAnimation?.Kill();
-                }
-            }
-            else
-            {
-                if (eyes.transform.localScale == new Vector3(1f, 1f, 1f) || eyes.transform.localScale.y > 0.5f)
-                {
-                    eyeAnimation?.Kill();
-                    eyes.transform.localScale = new Vector3(1f, 1f, 1f);
-                    eyeAnimation = DOTween.Sequence();
-                    eyeAnimation.Append(eyes.transform.DOScale(new Vector3(1f, 0f, 1f), 0.15f).SetEase(Ease.OutElastic));
-                }
-                else
-                {
-                    eyeAnimation?.Kill();
-                }
-            }
-        }
-
-        bool chargeAvailable = explicitHasCharge.HasValue ? explicitHasCharge.Value : (_currentSoul >= (_soulModifier - 0.001f));
+        float threshold = _soulModifier > 0f ? _soulModifier : chargeAuraThreshold;
+        bool chargeAvailable = explicitHasCharge.HasValue ? explicitHasCharge.Value : (_currentSoul >= (threshold - 0.001f));
+        UpdateChargeAura(chargeAvailable);
 
         if (!isInitialized)
         {
@@ -314,12 +278,7 @@ public class UISoul : MonoBehaviour
             pulseAnimation = null;
             glowAnimation?.Kill();
             glowAnimation = null;
-            eyeEdgeStrenght = 1f;
             glowStrenght = 0f;
-            if (eyes != null && eyes.material != null)
-            {
-                UpdateMaterial("_edgeMultiplier", 1f, eyes.material);
-            }
             if (soulMaterial != null)
             {
                 UpdateMaterial("_glowMultiplier", 0f, soulMaterial);
@@ -336,12 +295,9 @@ public class UISoul : MonoBehaviour
             float start = 1f;
             float end = 0f;
             glowStrenght = 0f;
-            eyeEdgeStrenght = 1f;
 
             glowAnimation.Append(DOTween.To(() => glowStrenght, x => glowStrenght = x, start, glowSpeed / 2f));
-            glowAnimation.Join(DOTween.To(() => eyeEdgeStrenght, x => eyeEdgeStrenght = x, end, glowSpeed / 2f));
             glowAnimation.Append(DOTween.To(() => glowStrenght, x => glowStrenght = x, end, glowSpeed));
-            glowAnimation.Join(DOTween.To(() => eyeEdgeStrenght, x => eyeEdgeStrenght = x, start, glowSpeed));
         }
     }
 
@@ -369,75 +325,72 @@ public class UISoul : MonoBehaviour
         fluidGenerator.UpdateFluidColor(soulMaterial, liquidTexture, fillRatio, RemapSoulToShaderFill);
     }
 
-#if UNITY_EDITOR
-    [ContextMenu("Bake Liquid Color To Disk")]
-    public void BakeLiquidTextureToDisk()
+    private void UpdateChargeAura(bool active)
     {
-        if (liquidTexture == null)
+        if (chargeAura == null) return;
+        if (auraInitialized && isAuraActive == active) return;
+
+        auraInitialized = true;
+        isAuraActive = active;
+        StopAuraTweens();
+
+        if (active)
         {
-            Debug.LogWarning("[UISoul] Cannot bake: liquidTexture is null!");
-            return;
+            chargeAura.enabled = true;
+            auraFadeTween = chargeAura.DOFade(auraMaxAlpha, auraFadeDuration).SetEase(Ease.OutSine);
+            auraSequence = DOTween.Sequence();
+            auraSequence.Append(chargeAura.rectTransform.DOScale(Vector3.one * auraBreathScale, auraFadeDuration).SetEase(Ease.OutSine));
+            auraSequence.OnComplete(StartAuraBreathing);
         }
-
-        SoulFluidTextureGenerator.ExtractLiquidGradient(liquidTexture, out Color shadow, out Color body, out Color highlight);
-        Texture2D baked = new Texture2D(256, 256, TextureFormat.RGBA32, false);
-        baked.wrapMode = TextureWrapMode.Clamp;
-        for (int y = 0; y < 256; y++)
+        else
         {
-            float normY = y / 255f;
-            Color baseColor = SoulFluidTextureGenerator.SampleLiquidColor(normY, shadow, body, highlight);
-            baseColor.a = 1f;
-
-            for (int x = 0; x < 256; x++)
-            {
-                baked.SetPixel(x, y, baseColor);
-            }
+            auraFadeTween = chargeAura.DOFade(0f, auraFadeDuration).SetEase(Ease.OutSine);
+            auraSequence = DOTween.Sequence();
+            auraSequence.Append(chargeAura.rectTransform.DOScale(Vector3.one, auraFadeDuration).SetEase(Ease.OutSine));
         }
-        baked.Apply();
-
-        string assetPath = "Assets/Graphics/HUD/HUD_Soul_LiquidColor.png";
-        string fullPath = System.IO.Path.Combine(Application.dataPath, "Graphics/HUD/HUD_Soul_LiquidColor.png");
-        byte[] pngData = baked.EncodeToPNG();
-        DestroyImmediate(baked);
-
-        System.IO.File.WriteAllBytes(fullPath, pngData);
-        UnityEditor.AssetDatabase.ImportAsset(assetPath, UnityEditor.ImportAssetOptions.ForceUpdate);
-        Debug.Log($"[UISoul] Successfully baked new liquid gradient to {assetPath}!");
     }
 
-    private Texture2D lastLiquidTexture;
-    private void OnValidate()
+    private void StartAuraBreathing()
     {
-        if (liquidTexture != null && liquidTexture != lastLiquidTexture && !Application.isPlaying)
-        {
-            lastLiquidTexture = liquidTexture;
-            fluidGenerator.InvalidateCache();
-            UnityEditor.EditorApplication.delayCall += () =>
-            {
-                if (this != null && liquidTexture != null)
-                {
-                    BakeLiquidTextureToDisk();
-                }
-            };
-        }
+        if (chargeAura == null || !isAuraActive) return;
+
+        StopAuraTweens();
+        auraSequence = DOTween.Sequence();
+        auraSequence.Append(chargeAura.DOFade(auraMinAlpha, auraBreathDuration).SetEase(Ease.InOutSine));
+        auraSequence.Join(chargeAura.rectTransform.DOScale(Vector3.one, auraBreathDuration).SetEase(Ease.InOutSine));
+        auraSequence.SetLoops(-1, LoopType.Yoyo);
     }
-#endif
+
+    private void StopAuraTweens()
+    {
+        auraFadeTween?.Kill();
+        auraFadeTween = null;
+        auraSequence?.Kill();
+        auraSequence = null;
+    }
+
+    private void ResetAuraImmediate()
+    {
+        isAuraActive = false;
+        auraInitialized = false;
+        if (chargeAura == null) return;
+
+        Color c = chargeAura.color;
+        c.a = 0f;
+        chargeAura.color = c;
+        chargeAura.rectTransform.localScale = Vector3.one;
+    }
 
     private void OnDestroy()
     {
         DOTween.Kill("SoulPulse");
+        StopAuraTweens();
         fluidGenerator?.Cleanup();
 
         if (soulMaterialInstance != null)
         {
             SafeDestroy(soulMaterialInstance);
             soulMaterialInstance = null;
-        }
-
-        if (eyesMaterialInstance != null)
-        {
-            SafeDestroy(eyesMaterialInstance);
-            eyesMaterialInstance = null;
         }
     }
 
