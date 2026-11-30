@@ -7,6 +7,7 @@ public abstract class Entity_Health : MonoBehaviour, IDamageable
     private Entity entity;
 
     [SerializeField] protected bool isDead;
+    public bool IsDead => isDead;
 
     [Header("Knockback Settings")]
     [SerializeField] private Vector2 knockbackPower = new Vector2(2.5f, 2f);

@@ -108,6 +108,17 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         StartCoroutine(TransitionRoutine(nextSceneName, targetSpawnPointName));
     }
 
+    /// <summary>
+    /// Sets the persistent transition fade overlay alpha and raycast blocking directly.
+    /// </summary>
+    public void SetFadeAlpha(float alpha, bool blockRaycasts)
+    {
+        if (fadeCanvasGroup == null) return;
+
+        fadeCanvasGroup.alpha = Mathf.Clamp01(alpha);
+        fadeCanvasGroup.blocksRaycasts = blockRaycasts;
+    }
+
     public void InitializePlayerPosition(string spawnPointName, Scene targetScene)
     {
         currentLoadedRoomScene = targetScene.name;

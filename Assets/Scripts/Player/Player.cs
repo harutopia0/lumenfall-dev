@@ -39,6 +39,7 @@ public class Player : Entity
     public Player_DiveFallState diveFallState { get; private set; }
     public Player_DiveLandState diveLandState { get; private set; }
     public Player_DiveToIdleState diveToIdleState { get; private set; }
+    public Player_SpikeHitState spikeHitState { get; private set; }
 
     [Header("Movements details")]
     public float moveSpeed = 8.5f;
@@ -130,6 +131,7 @@ public class Player : Entity
         diveFallState = new Player_DiveFallState(this, stateMachine, "diveFall");
         diveLandState = new Player_DiveLandState(this, stateMachine, "diveLand");
         diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
+        spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
     }
     protected override void Update()
     {
@@ -242,6 +244,31 @@ public class Player : Entity
         OnPlayerDeath?.Invoke();
         EventBus.Publish(new PlayerDeathEvent(transform.position));
         stateMachine.ChangeState(deadState);
+    }
+
+    public bool CanTriggerSpikeHazard()
+    {
+        return stateMachine != null &&
+               stateMachine.currentState != deadState &&
+               stateMachine.currentState != spikeHitState &&
+               health != null &&
+               !health.IsDead;
+    }
+
+    /// <summary>
+    /// Applies spike hazard damage and transitions through FSM to Player_SpikeHitState if the player survives.
+    /// </summary>
+    public void TriggerSpikeHazard(Vector3 respawnPosition, int damage = 1)
+    {
+        if (!CanTriggerSpikeHazard()) return;
+
+        if (!health.ApplyHazardDamage(damage))
+        {
+            return;
+        }
+
+        spikeHitState.SetRespawnPosition(respawnPosition);
+        stateMachine.ChangeState(spikeHitState);
     }
 
     private void OnEnable()

@@ -27,6 +27,7 @@ public class Entity_Combat : MonoBehaviour
 
     [Header("Target detection")]
     [SerializeField] private LayerMask whatIsTarget;
+    [SerializeField] private LayerMask whatIsPogoable;
 
     [Header("Recoil on Hit")]
     [SerializeField] private Vector2 recoilPower = new Vector2(8.25f, 0f);
@@ -51,6 +52,13 @@ public class Entity_Combat : MonoBehaviour
                 ApplyRecoil();
             }
             else if (currentAttackDir == AttackDirection.Down)
+            {
+                ApplyPogo();
+            }
+        }
+        else if (currentAttackDir == AttackDirection.Down && whatIsPogoable != 0)
+        {
+            if (Physics2D.OverlapBox(checkPoint.position, boxSize, 0f, whatIsPogoable) != null)
             {
                 ApplyPogo();
             }

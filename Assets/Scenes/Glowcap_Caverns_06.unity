@@ -127464,6 +127464,7 @@ GameObject:
   - component: {fileID: 844036843}
   - component: {fileID: 844036842}
   - component: {fileID: 844036847}
+  - component: {fileID: 844036940}
   m_Layer: 9
   m_Name: Spike
   m_TagString: Untagged
@@ -506770,3 +506771,17 @@ SceneRoots:
   - {fileID: 125310067}
   - {fileID: 1871621784}
   - {fileID: 1072391488}
+--- !u!114 &844036940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 844036840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 512acc603f0c4619ad7e85e644c74ebc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpikeHazard
+  damage: 1
+  overrideRespawnPoint: {fileID: 0}
