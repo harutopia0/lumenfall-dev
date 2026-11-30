@@ -1,9 +1,6 @@
 using UnityEngine;
+using Lumenfall.Core;
 
-/// <summary>
-/// Pure FSM state handling spike hazard impact, quick screen fade, teleport to the nearest HazardRespawnMarker, and return to idle.
-/// Driven cleanly via Phase + stateTimer in Update() / PhysicsUpdate() with full cleanup in Exit().
-/// </summary>
 public class Player_SpikeHitState : PlayerState
 {
     public override bool CanDashDuringState => false;
@@ -42,7 +39,7 @@ public class Player_SpikeHitState : PlayerState
         rb.simulated = false;
 
         player.vfx?.PlayOnDamageVfx();
-        CameraController.Instance?.AddTrauma(ImpactCameraTrauma);
+        EventBus.Publish(new CameraShakeEvent(ImpactCameraTrauma));
 
         currentPhase = Phase.ImpactAnim;
         stateTimer = ImpactDuration;
@@ -118,7 +115,7 @@ public class Player_SpikeHitState : PlayerState
         rb.linearVelocity = Vector2.zero;
         Physics2D.SyncTransforms();
 
-        CameraController.Instance?.SnapToTarget();
+        EventBus.Publish(new CameraSnapRequestedEvent());
 
         rb.simulated = true;
         rb.gravityScale = player.defaultGravityScale;

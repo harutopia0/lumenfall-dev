@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 public class Enemy : Entity
 {
@@ -34,6 +35,11 @@ public class Enemy : Entity
         base.EntityDeath();
 
         stateMachine.ChangeState(deadState);
+    }
+
+    private void OnPlayerDeath(PlayerDeathEvent _)
+    {
+        HandlePlayerDeath();
     }
 
     private void HandlePlayerDeath()
@@ -96,11 +102,11 @@ public class Enemy : Entity
 
     private void OnEnable()
     {
-        Player.OnPlayerDeath += HandlePlayerDeath;
+        EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
 
     private void OnDisable()
     {
-        Player.OnPlayerDeath -= HandlePlayerDeath;
+        EventBus.Unsubscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
 }

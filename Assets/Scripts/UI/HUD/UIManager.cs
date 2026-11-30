@@ -1,48 +1,26 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using DG.Tweening;
-
 using Lumenfall.Core;
 
-public class UIManager : MonoBehaviour
+public class UIManager : PersistentSingleton<UIManager>
 {
-    public static UIManager Instance;
     [SerializeField] private Image fadeIn;
 
-    private void Awake()
+    protected override void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-        Instance = this;
+        base.Awake();
+        if (instance != this) return;
 
         SetupCanvasCamera();
     }
 
     public void SetupCanvasCamera()
     {
-        Camera targetCamera = null;
-
-        if (CameraController.Instance != null)
-        {
-            targetCamera = CameraController.Instance.Cam;
-        }
-
-        if (targetCamera == null)
-        {
-            targetCamera = Camera.main;
-        }
-
-        if (targetCamera == null)
-        {
-            targetCamera = FindAnyObjectByType<Camera>();
-        }
-
+        Camera targetCamera = CameraController.HasInstance ? CameraController.Instance.Cam : null;
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (targetCamera == null) targetCamera = FindAnyObjectByType<Camera>();
         if (targetCamera == null) return;
 
         Canvas[] canvases = GetComponentsInChildren<Canvas>(true);
@@ -52,11 +30,8 @@ public class UIManager : MonoBehaviour
             {
                 c.renderMode = RenderMode.ScreenSpaceCamera;
             }
-
             c.worldCamera = targetCamera;
         }
-
-        RenderSettings.fog = false;
     }
 
     public void SetHUDActive(bool active)
@@ -76,36 +51,30 @@ public class UIManager : MonoBehaviour
     public void RefreshHUD()
     {
         SetupCanvasCamera();
-
-        Player player = FindAnyObjectByType<Player>(FindObjectsInactive.Include);
-        if (player != null)
-        {
-            Player_Health hp = player.GetComponent<Player_Health>();
-            if (hp != null)
-            {
-                EventBus.Publish(new PlayerHealthChangedEvent(hp.CurrentMasks, hp.MaxMasks, true));
-            }
-            Player_Soul sl = player.GetComponent<Player_Soul>();
-            if (sl != null)
-            {
-                EventBus.Publish(new PlayerSoulChangedEvent(sl.CurrentSoul, sl.MaxSoul, true));
-            }
-        }
+        EventBus.Publish(new HudRefreshRequestedEvent());
     }
 
     private void OnEnable()
     {
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+        EventBus.Subscribe<SceneTransitionCompletedEvent>(HandleSceneTransitionCompleted);
     }
 
     private void OnDisable()
     {
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        EventBus.Unsubscribe<SceneTransitionCompletedEvent>(HandleSceneTransitionCompleted);
     }
 
-    private void HandleSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         RefreshHUD();
+    }
+
+    private void HandleSceneTransitionCompleted(SceneTransitionCompletedEvent evt)
+    {
+        SetupCanvasCamera();
+        SetHUDActive(evt.IsGameplayScene);
     }
 
     private void Start()
@@ -114,10 +83,11 @@ public class UIManager : MonoBehaviour
 
         if (fadeIn != null)
         {
-            fadeIn.DOFade(0, 1);
+            fadeIn.DOFade(0f, 1f);
         }
 
-        if (SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsGameplayScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name))
+        if (SceneTransitionManager.HasInstance &&
+            SceneTransitionManager.Instance.IsGameplayScene(SceneManager.GetActiveScene().name))
         {
             SetHUDActive(true);
         }

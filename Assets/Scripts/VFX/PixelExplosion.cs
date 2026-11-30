@@ -1,8 +1,10 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 public class PixelExplosion : MonoBehaviour
 {
     [SerializeField] private ParticleSystem pixelParticlePrefab;
+    [SerializeField] private float despawnDelay = 3.5f;
 
     public void Explode(SpriteRenderer sr, Vector2 extraVelocity)
     {
@@ -68,8 +70,33 @@ public class PixelExplosion : MonoBehaviour
             }
         }
 
-        ParticleSystem ps = Instantiate(pixelParticlePrefab, Vector3.zero, Quaternion.identity);
+        ParticleSystem ps = SpawnPooledParticleSystem();
+        if (ps == null) return;
+
+        ps.Clear(true);
         ps.SetParticles(particles, validCount);
-        Destroy(ps.gameObject, 3.5f);
+        DespawnPooledParticleSystem(ps.gameObject);
+    }
+
+    private ParticleSystem SpawnPooledParticleSystem()
+    {
+        if (PoolManager.HasInstance)
+        {
+            GameObject spawned = PoolManager.Instance.Spawn(pixelParticlePrefab.gameObject, Vector3.zero, Quaternion.identity);
+            return spawned != null ? spawned.GetComponent<ParticleSystem>() : null;
+        }
+        return Instantiate(pixelParticlePrefab, Vector3.zero, Quaternion.identity);
+    }
+
+    private void DespawnPooledParticleSystem(GameObject psObj)
+    {
+        if (PoolManager.HasInstance)
+        {
+            PoolManager.Instance.Despawn(psObj, despawnDelay);
+        }
+        else
+        {
+            Destroy(psObj, despawnDelay);
+        }
     }
 }

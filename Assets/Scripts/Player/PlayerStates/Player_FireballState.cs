@@ -23,7 +23,7 @@ public class Player_FireballState : PlayerState
 
         if (triggerName == "FireballCast")
         {
-            player.TriggerFireballCast();
+            player.spells?.TriggerFireballCast();
 
             float recoilSpeed = player.groundDetected ? 4f : 5.5f;
             rb.linearVelocity = new Vector2(-player.facingDir * recoilSpeed, 0f);

@@ -18,7 +18,8 @@ public class Player_DiveFallState : PlayerState
 
         hitTargets.Clear();
         rb.gravityScale = 0f;
-        rb.linearVelocity = new Vector2(0f, player.diveFallSpeed);
+        float diveSpeed = player.spells != null ? player.spells.DiveFallSpeed : -38f;
+        rb.linearVelocity = new Vector2(0f, diveSpeed);
 
         player.health.SetInvincible(true);
     }
@@ -27,17 +28,20 @@ public class Player_DiveFallState : PlayerState
     {
         base.PhysicsUpdate();
 
-        rb.linearVelocity = new Vector2(0f, player.diveFallSpeed);
+        Player_Spells spells = player.spells;
+        if (spells == null) return;
 
-        Vector2 boxCenter = (Vector2)player.transform.position + player.diveFallHitboxOffset;
-        Collider2D[] targets = Physics2D.OverlapBoxAll(boxCenter, player.diveFallHitboxSize, 0f, player.WhatIsEnemy);
+        rb.linearVelocity = new Vector2(0f, spells.DiveFallSpeed);
+
+        Vector2 boxCenter = (Vector2)player.transform.position + spells.DiveFallHitboxOffset;
+        Collider2D[] targets = Physics2D.OverlapBoxAll(boxCenter, spells.DiveFallHitboxSize, 0f, spells.WhatIsEnemy);
 
         foreach (var target in targets)
         {
             if (hitTargets.Add(target))
             {
                 IDamageable damageable = target.GetComponent<IDamageable>();
-                damageable?.TakeDamage(player.diveFallDamage, player.transform);
+                damageable?.TakeDamage(spells.DiveFallDamage, player.transform);
             }
         }
     }

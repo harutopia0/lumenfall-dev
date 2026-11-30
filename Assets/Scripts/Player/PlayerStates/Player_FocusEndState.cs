@@ -14,7 +14,7 @@ public class Player_FocusEndState : PlayerState
         base.Enter();
 
         player.SetVelocity(0f, 0f);
-        player.vfx?.SetFocusCharging(false);
+        player.playerVfx?.SetFocusCharging(false);
     }
 
     public override void PhysicsUpdate()

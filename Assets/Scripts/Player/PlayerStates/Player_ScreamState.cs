@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 public class Player_ScreamState : PlayerState
 {
@@ -22,11 +23,8 @@ public class Player_ScreamState : PlayerState
         base.AnimationTrigger(triggerName);
         if (triggerName == "ScreamCast")
         {
-            player.TriggerScreamCast();
-            if (CameraController.Instance != null)
-            {
-                CameraController.Instance.AddTrauma(0.45f);
-            }
+            player.spells?.TriggerScreamCast();
+            EventBus.Publish(new CameraShakeEvent(0.45f));
         }
     }
 

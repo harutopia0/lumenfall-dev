@@ -23,7 +23,7 @@ public class Player_WallJumpState : PlayerState
 
         player.SetVelocity(jumpDir * player.wallJumpForce.x, player.wallJumpForce.y);
 
-        player.vfx?.PlayWallJumpPuffVfx(player.transform.position, jumpDir);
+        player.playerVfx?.PlayWallJumpPuffVfx(player.transform.position, jumpDir);
     }
 
     public override void PhysicsUpdate()

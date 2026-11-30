@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Lumenfall.Core
 {
@@ -71,5 +72,35 @@ namespace Lumenfall.Core
             SceneName = sceneName;
             SpawnPointName = spawnPointName;
         }
+    }
+
+    public readonly struct CameraShakeEvent
+    {
+        public readonly float Trauma;
+
+        public CameraShakeEvent(float trauma)
+        {
+            Trauma = trauma;
+        }
+    }
+
+    public readonly struct CameraSnapRequestedEvent
+    {
+    }
+
+    public readonly struct SceneTransitionCompletedEvent
+    {
+        public readonly Scene TargetScene;
+        public readonly bool IsGameplayScene;
+
+        public SceneTransitionCompletedEvent(Scene targetScene, bool isGameplayScene)
+        {
+            TargetScene = targetScene;
+            IsGameplayScene = isGameplayScene;
+        }
+    }
+
+    public readonly struct HudRefreshRequestedEvent
+    {
     }
 }

@@ -25,6 +25,17 @@ public class Player_Health : Entity_Health, IHealable
 
     private void OnEnable()
     {
+        EventBus.Subscribe<HudRefreshRequestedEvent>(OnHudRefreshRequested);
+        EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
+    }
+
+    private void OnDisable()
+    {
+        EventBus.Unsubscribe<HudRefreshRequestedEvent>(OnHudRefreshRequested);
+    }
+
+    private void OnHudRefreshRequested(HudRefreshRequestedEvent _)
+    {
         EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
     }
 
@@ -78,10 +89,6 @@ public class Player_Health : Entity_Health, IHealable
         EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
     }
 
-    /// <summary>
-    /// Applies environmental hazard damage, bypassing combat and spell i-frames so diving into spikes cannot stall in hazards.
-    /// Returns true if the player survived and should respawn; false if fatal or already dead.
-    /// </summary>
     public bool ApplyHazardDamage(int maskAmount = 1)
     {
         if (isDead || maskAmount <= 0) return false;
@@ -98,9 +105,6 @@ public class Player_Health : Entity_Health, IHealable
         return true;
     }
 
-    /// <summary>
-    /// Grants post-hazard invincibility frames after returning to a safe respawn marker.
-    /// </summary>
     public void GrantHazardRespawnInvincibility()
     {
         if (!isDead && gameObject.activeInHierarchy)
@@ -115,7 +119,6 @@ public class Player_Health : Entity_Health, IHealable
         yield return new WaitForSeconds(invincibilityDuration);
         isInvincible = false;
     }
-
 
     protected override void Die()
     {

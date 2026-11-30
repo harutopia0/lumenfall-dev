@@ -1,16 +1,13 @@
-using System;
-using System.Collections;
-using System.Linq;
 using UnityEngine;
 using Lumenfall.Core;
 
 public class Player : Entity
 {
-    public static event Action OnPlayerDeath;
-
     public PlayerInputSet input { get; private set; }
     public Player_Health health { get; private set; }
     public Player_Soul soul { get; private set; }
+    public Player_VFX playerVfx { get; private set; }
+    public Player_Spells spells { get; private set; }
 
     public Player_IdleState idleState { get; private set; }
     public Player_RunState runState { get; private set; }
@@ -75,23 +72,6 @@ public class Player : Entity
     // 7 frames @ 8 FPS: 7 / 8 = 0.875s (base focus charge time)
     public float focusChargeTime = 7f / 8f;
 
-    [Header("Spell Details")]
-    [SerializeField] private GameObject fireballPrefab;
-    [SerializeField] private Vector3 fireballOffset = Vector3.zero;
-
-    [Header("Desolate Dive Details")]
-    public float diveHopForce = 9.5f;
-    public float diveHopDuration = 0.12f;
-    public float diveAnticDuration = 0.28f;
-    public float diveFallSpeed = -38f;
-    public float diveFallDamage = 15f;
-    public Vector2 diveFallHitboxOffset = new Vector2(0f, -0.4f);
-    public Vector2 diveFallHitboxSize = new Vector2(1.2f, 1.2f);
-    [SerializeField] private LayerMask whatIsEnemy;
-    [SerializeField] private LayerMask whatIsBreakable;
-    public LayerMask WhatIsEnemy => whatIsEnemy;
-    public LayerMask WhatIsBreakable => whatIsBreakable;
-
     public float defaultGravityScale { get; private set; }
 
     protected override void Awake()
@@ -102,6 +82,8 @@ public class Player : Entity
         input = new PlayerInputSet();
         health = GetComponent<Player_Health>();
         soul = GetComponent<Player_Soul>();
+        playerVfx = GetComponent<Player_VFX>();
+        spells = GetComponent<Player_Spells>();
         defaultGravityScale = rb.gravityScale;
 
         idleState = new Player_IdleState(this, stateMachine, "idle");
@@ -133,6 +115,7 @@ public class Player : Entity
         diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
         spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
     }
+
     protected override void Update()
     {
         if (groundDetected)
@@ -148,100 +131,23 @@ public class Player : Entity
         base.Update();
     }
 
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.cyan;
-        Vector3 fbPos = transform.position + new Vector3(fireballOffset.x * (facingDir != 0 ? facingDir : 1), fireballOffset.y, fireballOffset.z);
-        Gizmos.DrawWireSphere(fbPos, 0.15f);
-
-        Gizmos.color = Color.magenta;
-        Gizmos.DrawWireCube((Vector2)transform.position + diveFallHitboxOffset, diveFallHitboxSize);
-    }
-
-    public bool TryCastSpell()
-    {
-        if (soul != null && !soul.HasEnoughSoul(33))
-        {
-            return false;
-        }
-
-        soul?.ConsumeSoul(33);
-
-        if (moveInput.y > 0.5f)
-        {
-            // Upward Spell (W key)
-            stateMachine.ChangeState(screamState);
-        }
-        else if (moveInput.y < -0.5f)
-        {
-            // Downward Spell (S key) - Desolate Dive
-            stateMachine.ChangeState(diveAnticState);
-        }
-        else
-        {
-            // Default / Horizontal Spell (neutral or A/D)
-            stateMachine.ChangeState(fireballState);
-        }
-
-        return true;
-    }
-
-    public void TriggerScreamCast()
-    {
-        vfx?.PlayScreamVfx();
-    }
-
-    public GameObject TriggerDiveShockwave()
-    {
-        return vfx?.PlayDiveShockwaveVfx();
-    }
-
-    public void CheckAndBreakFloor()
-    {
-        Vector2 checkCenter = (Vector2)transform.position + new Vector2(0f, -0.6f);
-        Vector2 checkSize = new Vector2(1.5f, 0.8f);
-        if (whatIsBreakable != 0)
-        {
-            Collider2D[] breakables = Physics2D.OverlapBoxAll(checkCenter, checkSize, 0f, whatIsBreakable);
-            foreach (var col in breakables)
-            {
-                IBreakable breakable = col.GetComponent<IBreakable>();
-                breakable?.Break(col.bounds.center, Vector2.down);
-            }
-        }
-    }
-
-    public void TriggerFireballCast()
-    {
-        vfx?.PlayFireballMuzzleVfx();
-    }
-
-    public void SpawnFireballProjectile()
-    {
-        if (fireballPrefab == null) return;
-        Vector3 spawnPos = transform.position + new Vector3(fireballOffset.x * facingDir, fireballOffset.y, fireballOffset.z);
-        GameObject fireball = PoolManager.HasInstance
-            ? PoolManager.Instance.Spawn(fireballPrefab, spawnPos, Quaternion.identity)
-            : Instantiate(fireballPrefab, spawnPos, Quaternion.identity);
-
-        Fireball_Projectile proj = fireball.GetComponent<Fireball_Projectile>();
-        proj?.Initialize(facingDir);
-        float recoilSpeed = groundDetected ? 4f : 5.5f;
-        rb.linearVelocity = new Vector2(-facingDir * recoilSpeed, 0f);
-    }
-
     protected override void Start()
     {
         base.Start();
-
         stateMachine.Initalize(idleState);
+    }
+
+    public void ChangeState(EntityState nextState)
+    {
+        if (nextState != null)
+        {
+            stateMachine.ChangeState(nextState);
+        }
     }
 
     public override void EntityDeath()
     {
         base.EntityDeath();
-
-        OnPlayerDeath?.Invoke();
         EventBus.Publish(new PlayerDeathEvent(transform.position));
         stateMachine.ChangeState(deadState);
     }
@@ -255,9 +161,6 @@ public class Player : Entity
                !health.IsDead;
     }
 
-    /// <summary>
-    /// Applies spike hazard damage and transitions through FSM to Player_SpikeHitState if the player survives.
-    /// </summary>
     public void TriggerSpikeHazard(Vector3 respawnPosition, int damage = 1)
     {
         if (!CanTriggerSpikeHazard()) return;

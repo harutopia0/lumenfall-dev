@@ -27,7 +27,7 @@ public class Player_AiredState : PlayerState
 
         if (input.Player.Cast.WasPressedThisFrame())
         {
-            if (player.TryCastSpell()) return;
+            if (player.spells != null && player.spells.TryCastSpell()) return;
         }
 
         if (stateMachine.currentState != this) return;

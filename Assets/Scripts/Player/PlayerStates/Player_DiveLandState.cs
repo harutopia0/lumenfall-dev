@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 public class Player_DiveLandState : PlayerState
 {
@@ -17,15 +18,12 @@ public class Player_DiveLandState : PlayerState
         rb.gravityScale = player.defaultGravityScale;
         rb.linearVelocity = Vector2.zero;
 
-        if (CameraController.Instance != null)
-        {
-            CameraController.Instance.AddTrauma(0.75f);
-        }
+        EventBus.Publish(new CameraShakeEvent(0.75f));
 
-        GameObject shockwave = player.TriggerDiveShockwave();
+        GameObject shockwave = player.spells?.TriggerDiveShockwave();
         if (shockwave == null)
         {
-            player.CheckAndBreakFloor();
+            player.spells?.CheckAndBreakFloor();
         }
     }
 

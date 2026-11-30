@@ -48,13 +48,9 @@ public class UISoul : MonoBehaviour
     bool auraInitialized = false;
 
     [Header("Fill Mapping")]
-    [Tooltip("Shader _fillAmount at low soul level (lifted to prevent soul from appearing too low).")]
     [SerializeField] private float minShaderFill = 0.05f;
-    [Tooltip("Shader _fillAmount around 88% soul (keeps waves visible before max).")]
     [SerializeField] private float midShaderFill = 0.72f;
-    [Tooltip("Shader _fillAmount when soul is 100% max (submerges vessel so waves completely disappear).")]
     [SerializeField] private float maxShaderFill = 1.02f;
-    [Tooltip("Curvature exponent (< 1.0 lifts 33-soul / spell charges to match spherical volume).")]
     [SerializeField] private float fillCurvePower = 0.85f;
 
     [Header("Liquid Skin")]

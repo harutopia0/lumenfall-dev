@@ -4,7 +4,6 @@ public class Player_SuperDashChargeState : PlayerState
 {
     private float chargeTimer;
     private bool isFromWall;
-    private bool playedBling;
 
     public override bool CanDashDuringState => false;
 
@@ -18,13 +17,12 @@ public class Player_SuperDashChargeState : PlayerState
 
         chargeTimer = player.superDashChargeTime;
         isFromWall = player.wallDetected;
-        playedBling = false;
 
         rb.gravityScale = 0;
         player.SetVelocity(0, 0);
 
         anim.SetBool("isWallCharge", isFromWall);
-        player.vfx?.SetSuperDashCharging(true, isFromWall);
+        player.playerVfx?.SetSuperDashCharging(true, isFromWall);
     }
 
     public override void PhysicsUpdate()
@@ -55,12 +53,6 @@ public class Player_SuperDashChargeState : PlayerState
 
         chargeTimer -= Time.deltaTime;
 
-        if (chargeTimer <= 0 && !playedBling)
-        {
-            playedBling = true;
-            player.vfx?.PlaySuperDashBlingVfx();
-        }
-
         if (chargeTimer <= 0)
         {
             stateMachine.ChangeState(player.superDashState);
@@ -71,6 +63,6 @@ public class Player_SuperDashChargeState : PlayerState
     {
         base.Exit();
         anim.SetBool("isWallCharge", false);
-        player.vfx?.SetSuperDashCharging(false);
+        player.playerVfx?.SetSuperDashCharging(false);
     }
 }

@@ -5,26 +5,19 @@ using TMPro;
 public class MainMenuController : MonoBehaviour
 {
     [Header("Level Target")]
-    [Tooltip("Target gameplay scene to load when starting the game.")]
     [SerializeField] private string targetSceneName = SceneNames.DefaultRoom;
 
-    [Tooltip("Spawn point identifier in the target scene.")]
     [SerializeField] private string targetSpawnPointName = SceneNames.DefaultSpawnPoint;
 
     [Header("UI References")]
-    [Tooltip("Full-screen button to capture click/tap anywhere on screen.")]
     [SerializeField] private Button fullScreenButton;
 
-    [Tooltip("Optional prompt root GameObject containing the banner and label.")]
     [SerializeField] private GameObject promptRoot;
 
-    [Tooltip("Optional CanvasGroup on prompt root for pulsing breathing animation.")]
     [SerializeField] private CanvasGroup promptCanvasGroup;
 
-    [Tooltip("Optional prompt text component.")]
     [SerializeField] private TextMeshProUGUI promptText;
 
-    [Tooltip("Pulse animation speed for the prompt.")]
     [SerializeField] private float promptBlinkSpeed = 3.14159f;
 
     private bool isTransitioning = false;

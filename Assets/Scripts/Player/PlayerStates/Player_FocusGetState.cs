@@ -20,7 +20,7 @@ public class Player_FocusGetState : Player_GroundedState
         base.Enter();
         player.SetVelocity(0f, 0f);
 
-        player.vfx?.SetFocusCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
+        player.playerVfx?.SetFocusCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
         player.anim.Play("playerFocusGet", 0, CHARGE_START_NORMALIZED_TIME);
     }
 
@@ -35,7 +35,7 @@ public class Player_FocusGetState : Player_GroundedState
         base.AnimationTrigger(triggerName);
         if (triggerName == "StartCharge")
         {
-            player.vfx?.SetFocusCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
+            player.playerVfx?.SetFocusCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
         }
     }
 
@@ -54,8 +54,8 @@ public class Player_FocusGetState : Player_GroundedState
         if (triggerCalled)
         {
             player.health.Heal(1);
-            player.vfx?.PlayFocusBurstVfx(player.transform.position);
-            player.vfx?.SetFocusCharging(false);
+            player.playerVfx?.PlayFocusBurstVfx(player.transform.position);
+            player.playerVfx?.SetFocusCharging(false);
 
             if (input.Player.Focus.IsPressed() && player.health.CanHeal())
             {
@@ -72,6 +72,6 @@ public class Player_FocusGetState : Player_GroundedState
     public override void Exit()
     {
         base.Exit();
-        player.vfx?.SetFocusCharging(false);
+        player.playerVfx?.SetFocusCharging(false);
     }
 }

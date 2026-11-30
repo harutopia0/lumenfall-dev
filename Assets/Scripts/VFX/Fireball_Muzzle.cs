@@ -13,7 +13,7 @@ public class Fireball_Muzzle : MonoBehaviour
     {
         if (player != null)
         {
-            player.SpawnFireballProjectile();
+            player.spells?.SpawnFireballProjectile();
         }
     }
 }

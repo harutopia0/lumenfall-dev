@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Shared Scene-view player silhouette gizmo renderer used by SpawnPoint and HazardRespawnMarker.
-/// </summary>
 public class PlayerSilhouetteGizmoDrawer
 {
     private const float GroundPivotRadius = 0.08f;

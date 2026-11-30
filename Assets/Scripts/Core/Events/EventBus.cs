@@ -1,11 +1,18 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Lumenfall.Core
 {
     public static class EventBus
     {
         private static readonly Dictionary<Type, List<Delegate>> subscribers = new Dictionary<Type, List<Delegate>>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            subscribers.Clear();
+        }
 
         public static void Subscribe<T>(Action<T> handler)
         {

@@ -13,6 +13,17 @@ public class Player_Soul : MonoBehaviour
 
     private void OnEnable()
     {
+        EventBus.Subscribe<HudRefreshRequestedEvent>(OnHudRefreshRequested);
+        EventBus.Publish(new PlayerSoulChangedEvent(currentSoul, maxSoul, true));
+    }
+
+    private void OnDisable()
+    {
+        EventBus.Unsubscribe<HudRefreshRequestedEvent>(OnHudRefreshRequested);
+    }
+
+    private void OnHudRefreshRequested(HudRefreshRequestedEvent _)
+    {
         EventBus.Publish(new PlayerSoulChangedEvent(currentSoul, maxSoul, true));
     }
 

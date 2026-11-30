@@ -2,10 +2,26 @@ using UnityEngine;
 
 namespace Lumenfall.Core
 {
+    internal static class SingletonReset
+    {
+        internal static event System.Action OnReset;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetAll()
+        {
+            OnReset?.Invoke();
+        }
+    }
+
     public abstract class Singleton<T> : MonoBehaviour where T : MonoBehaviour
     {
         protected static T instance;
         private static readonly object lockObj = new object();
+
+        static Singleton()
+        {
+            SingletonReset.OnReset += () => instance = null;
+        }
 
         public static T Instance
         {

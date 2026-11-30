@@ -23,7 +23,7 @@ public class Player_GroundedState : PlayerState
 
         if (input.Player.Cast.WasPressedThisFrame())
         {
-            if (player.TryCastSpell()) return;
+            if (player.spells != null && player.spells.TryCastSpell()) return;
         }
 
         if (input.Player.Focus.WasPressedThisFrame() && player.health.CanHeal())

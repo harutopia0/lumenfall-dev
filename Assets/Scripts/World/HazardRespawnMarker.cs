@@ -1,29 +1,26 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Marks a safe ground position where the player respawns after touching a spike hazard.
-/// Automatically tracks active markers in loaded scenes to resolve the nearest point without allocations.
-/// </summary>
 public class HazardRespawnMarker : MonoBehaviour
 {
     private static readonly List<HazardRespawnMarker> activeMarkers = new List<HazardRespawnMarker>();
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        activeMarkers.Clear();
+    }
+
     [Header("Gizmos")]
-    [Tooltip("Toggles rendering of hazard respawn marker gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
 
-    [Tooltip("Color and opacity of the character silhouette gizmo.")]
     [SerializeField] private Color gizmoColor = new Color(0.2f, 0.95f, 0.75f, 0.35f);
 
     [Header("Player Silhouette")]
-    [Tooltip("Sprite used to render the player silhouette shape.")]
     [SerializeField] private Sprite playerSprite;
 
-    [Tooltip("Scale multiplier matching the Player visual transform scale.")]
     [SerializeField] private Vector2 visualScale = new Vector2(1.25f, 1.25f);
 
-    [Tooltip("Offset relative to respawn position to match character visual anchor.")]
     [SerializeField] private Vector2 visualOffset = Vector2.zero;
 
     private readonly PlayerSilhouetteGizmoDrawer silhouetteDrawer = new PlayerSilhouetteGizmoDrawer();
@@ -56,9 +53,6 @@ public class HazardRespawnMarker : MonoBehaviour
         activeMarkers.Remove(this);
     }
 
-    /// <summary>
-    /// Returns the nearest active HazardRespawnMarker to the specified world position, or null if none exist.
-    /// </summary>
     public static HazardRespawnMarker FindNearest(Vector2 worldPosition)
     {
         HazardRespawnMarker bestMarker = null;

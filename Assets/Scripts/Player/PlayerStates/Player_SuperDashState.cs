@@ -24,8 +24,8 @@ public class Player_SuperDashState : PlayerState
 
         launchDir = player.facingDir;
 
-        player.vfx?.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
-        player.vfx?.SetSuperDashTrail(true);
+        player.playerVfx?.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
+        player.playerVfx?.SetSuperDashTrail(true);
     }
 
     public override void PhysicsUpdate()
@@ -56,7 +56,7 @@ public class Player_SuperDashState : PlayerState
     {
         base.Exit();
 
-        player.vfx?.SetSuperDashTrail(false);
+        player.playerVfx?.SetSuperDashTrail(false);
         rb.gravityScale = player.defaultGravityScale;
     }
 }

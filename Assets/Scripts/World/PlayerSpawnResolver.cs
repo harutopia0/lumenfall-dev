@@ -1,0 +1,147 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class PlayerSpawnResolver
+{
+    public static void SetPlayerActive(bool active)
+    {
+        Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
+        if (player == null) return;
+
+        player.gameObject.SetActive(active);
+        SetPlayerInputEnabled(player, active);
+    }
+
+    public static void SetPlayerInputEnabled(bool enabled)
+    {
+        Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
+        SetPlayerInputEnabled(player, enabled);
+    }
+
+    public static void PlacePlayerInScene(string spawnPointName, string defaultSpawnPointName, Scene targetScene)
+    {
+        GameObject spawnPoint = ResolveSpawnPointObject(spawnPointName, defaultSpawnPointName, targetScene);
+        Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
+
+        Vector2 targetPosition = Vector2.zero;
+        if (player != null)
+        {
+            if (!player.gameObject.activeSelf)
+            {
+                player.gameObject.SetActive(true);
+            }
+
+            if (spawnPoint != null)
+            {
+                player.transform.position = spawnPoint.transform.position;
+                targetPosition = spawnPoint.transform.position;
+                if (player.TryGetComponent<Rigidbody2D>(out var rb))
+                {
+                    rb.position = spawnPoint.transform.position;
+                    rb.linearVelocity = Vector2.zero;
+                }
+            }
+            else
+            {
+                targetPosition = player.transform.position;
+            }
+        }
+
+        Physics2D.SyncTransforms();
+
+        CameraLockArea area = FindTargetAreaInScene(targetScene, targetPosition);
+        if (CameraController.Instance != null && area != null)
+        {
+            CameraController.Instance.ForceSetArea(area);
+        }
+    }
+
+    private static void SetPlayerInputEnabled(Player player, bool enabled)
+    {
+        if (player == null || player.input == null) return;
+
+        if (enabled) player.input.Enable();
+        else player.input.Disable();
+    }
+
+    private static GameObject ResolveSpawnPointObject(string spawnPointName, string defaultSpawnPointName, Scene targetScene)
+    {
+        if (!string.IsNullOrEmpty(spawnPointName))
+        {
+            GameObject named = FindObjectInScene(targetScene, spawnPointName);
+            if (named != null) return named;
+        }
+
+        if (!string.IsNullOrEmpty(defaultSpawnPointName))
+        {
+            GameObject defaultObj = FindObjectInScene(targetScene, defaultSpawnPointName);
+            if (defaultObj != null) return defaultObj;
+        }
+
+        GameObject fallbackObj = FindObjectInScene(targetScene, "Spawn_Default");
+        if (fallbackObj != null) return fallbackObj;
+
+        if (targetScene.IsValid())
+        {
+            foreach (GameObject root in targetScene.GetRootGameObjects())
+            {
+                SpawnPoint sp = root.GetComponentInChildren<SpawnPoint>(true);
+                if (sp != null) return sp.gameObject;
+            }
+        }
+
+        return null;
+    }
+
+    private static CameraLockArea FindTargetAreaInScene(Scene scene, Vector2 position)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+
+        CameraLockArea fallbackArea = null;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
+            foreach (CameraLockArea area in areas)
+            {
+                if (fallbackArea == null) fallbackArea = area;
+
+                if (position.x >= area.MinX && position.x <= area.MaxX &&
+                    position.y >= area.MinY && position.y <= area.MaxY)
+                {
+                    return area;
+                }
+            }
+        }
+
+        return fallbackArea;
+    }
+
+    private static GameObject FindObjectInScene(Scene scene, string objectName)
+    {
+        if (string.IsNullOrEmpty(objectName) || !scene.IsValid() || !scene.isLoaded) return null;
+
+        string cleanPath = objectName.TrimStart('/');
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            if (root.name == cleanPath) return root;
+
+            if (cleanPath.StartsWith(root.name + "/"))
+            {
+                string subPath = cleanPath.Substring(root.name.Length + 1);
+                Transform pathTarget = root.transform.Find(subPath);
+                if (pathTarget != null) return pathTarget.gameObject;
+            }
+
+            Transform directTarget = root.transform.Find(cleanPath);
+            if (directTarget != null) return directTarget.gameObject;
+
+            Transform[] children = root.GetComponentsInChildren<Transform>(true);
+            foreach (Transform child in children)
+            {
+                if (child.name == cleanPath) return child.gameObject;
+            }
+        }
+
+        return null;
+    }
+}

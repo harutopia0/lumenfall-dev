@@ -11,20 +11,15 @@ public class LumenGate : MonoBehaviour
     }
 
     [Header("Destination")]
-    [Tooltip("Target scene name to load upon trigger contact.")]
     [SerializeField] private string targetSceneName;
 
-    [Tooltip("Target spawn point identifier in the destination scene.")]
     [SerializeField] private string targetSpawnPointName;
 
     [Header("Gizmos")]
-    [Tooltip("Toggles rendering of gate trigger gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
 
-    [Tooltip("Gizmo rendering style (Wireframe, Fill, or Both).")]
     [SerializeField] private GizmoDrawMode drawMode = GizmoDrawMode.Both;
 
-    [Tooltip("Color and opacity of the gate trigger gizmo.")]
     [SerializeField] private Color gizmoColor = new Color(0f, 0.7f, 1f, 0.25f);
 
     private Collider2D col;

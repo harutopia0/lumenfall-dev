@@ -13,7 +13,7 @@ public class Player_FocusChargeState : PlayerState
     {
         base.Enter();
         player.SetVelocity(0f, 0f);
-        player.vfx?.SetFocusCharging(true);
+        player.playerVfx?.SetFocusCharging(true);
     }
 
     public override void PhysicsUpdate()
@@ -35,7 +35,7 @@ public class Player_FocusChargeState : PlayerState
         if (triggerCalled)
         {
             player.health.Heal(1);
-            player.vfx?.PlayFocusBurstVfx(player.transform.position);
+            player.playerVfx?.PlayFocusBurstVfx(player.transform.position);
             stateMachine.ChangeState(player.focusGetOnceState);
         }
     }
@@ -43,6 +43,6 @@ public class Player_FocusChargeState : PlayerState
     public override void Exit()
     {
         base.Exit();
-        player.vfx?.SetFocusCharging(false);
+        player.playerVfx?.SetFocusCharging(false);
     }
 }

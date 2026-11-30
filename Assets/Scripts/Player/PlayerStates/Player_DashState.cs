@@ -30,7 +30,7 @@ public class Player_DashState : PlayerState
 
         player.SetVelocity(player.dashSpeed * dashDir, 0);
 
-        player.vfx?.PlayDashVfx(player.transform.position, player.transform.rotation, player.facingDir);
+        player.playerVfx?.PlayDashVfx(player.transform.position, player.transform.rotation, player.facingDir);
     }
 
     public override void PhysicsUpdate()
