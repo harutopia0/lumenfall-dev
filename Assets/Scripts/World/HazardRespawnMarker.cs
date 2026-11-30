@@ -10,10 +10,38 @@ public class HazardRespawnMarker : MonoBehaviour
     private static readonly List<HazardRespawnMarker> activeMarkers = new List<HazardRespawnMarker>();
 
     [Header("Gizmos")]
+    [Tooltip("Toggles rendering of hazard respawn marker gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
-    [SerializeField] private Color gizmoColor = new Color(0.2f, 0.95f, 0.75f, 0.85f);
+
+    [Tooltip("Color and opacity of the character silhouette gizmo.")]
+    [SerializeField] private Color gizmoColor = new Color(0.2f, 0.95f, 0.75f, 0.35f);
+
+    [Header("Player Silhouette")]
+    [Tooltip("Sprite used to render the player silhouette shape.")]
+    [SerializeField] private Sprite playerSprite;
+
+    [Tooltip("Scale multiplier matching the Player visual transform scale.")]
+    [SerializeField] private Vector2 visualScale = new Vector2(1.25f, 1.25f);
+
+    [Tooltip("Offset relative to respawn position to match character visual anchor.")]
+    [SerializeField] private Vector2 visualOffset = Vector2.zero;
+
+    private readonly PlayerSilhouetteGizmoDrawer silhouetteDrawer = new PlayerSilhouetteGizmoDrawer();
 
     public Vector3 RespawnPosition => transform.position;
+
+#if UNITY_EDITOR
+    private void Reset()
+    {
+        silhouetteDrawer.AutoAssignPlayerSprite(ref playerSprite);
+    }
+
+    private void OnValidate()
+    {
+        silhouetteDrawer.AutoAssignPlayerSprite(ref playerSprite);
+        silhouetteDrawer.RebuildMesh(playerSprite);
+    }
+#endif
 
     private void OnEnable()
     {
@@ -62,10 +90,11 @@ public class HazardRespawnMarker : MonoBehaviour
     {
         if (!showGizmos) return;
 
-        Vector3 pos = transform.position;
-        Gizmos.color = gizmoColor;
-        Gizmos.DrawWireSphere(pos, 0.25f);
-        Gizmos.DrawLine(pos + Vector3.up * 0.6f, pos + Vector3.down * 0.1f);
-        Gizmos.DrawLine(pos + Vector3.left * 0.35f, pos + Vector3.right * 0.35f);
+        silhouetteDrawer.Draw(transform, ref playerSprite, visualOffset, visualScale, gizmoColor);
+    }
+
+    private void OnDestroy()
+    {
+        silhouetteDrawer.Dispose();
     }
 }
