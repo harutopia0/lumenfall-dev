@@ -1,8 +1,15 @@
 using UnityEngine;
+using Lumenfall.Core;
 
+/// <summary>
+/// Trigger gate that requests scene transition via <see cref="EventBus"/> when entered by the player.
+/// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class LumenGate : MonoBehaviour
 {
+    /// <summary>
+    /// Scene-view gizmo rendering modes for the gate trigger area.
+    /// </summary>
     public enum GizmoDrawMode
     {
         Wireframe,
@@ -52,7 +59,7 @@ public class LumenGate : MonoBehaviour
         if (other.CompareTag("Player") || (other.attachedRigidbody != null && other.attachedRigidbody.CompareTag("Player")))
         {
             isTransitioning = true;
-            SceneTransitionManager.Instance.TransitionToScene(targetSceneName, targetSpawnPointName);
+            EventBus.Publish(new SceneTransitionEvent(targetSceneName, targetSpawnPointName));
         }
     }
 

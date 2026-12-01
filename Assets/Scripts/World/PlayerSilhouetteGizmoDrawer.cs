@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Shared Scene-view player silhouette gizmo renderer used by SpawnPoint and HazardRespawnMarker.
+/// Shared Scene-view player silhouette gizmo renderer used by <see cref="SpawnPoint"/> and <see cref="HazardRespawnMarker"/>.
 /// </summary>
 public class PlayerSilhouetteGizmoDrawer
 {
@@ -11,6 +11,10 @@ public class PlayerSilhouetteGizmoDrawer
     private Material silhouetteMaterial;
     private Sprite lastSprite;
 
+    /// <summary>
+    /// Searches the project Player prefab for an idle sprite when <paramref name="playerSprite"/> is unassigned.
+    /// </summary>
+    /// <param name="playerSprite">Reference sprite slot populated when a sprite is found.</param>
     public void AutoAssignPlayerSprite(ref Sprite playerSprite)
     {
 #if UNITY_EDITOR
@@ -36,6 +40,10 @@ public class PlayerSilhouetteGizmoDrawer
 #endif
     }
 
+    /// <summary>
+    /// Rebuilds the quad preview mesh and UVs from <paramref name="playerSprite"/>.
+    /// </summary>
+    /// <param name="playerSprite">Source sprite whose bounds and pivot shape the gizmo quad.</param>
     public void RebuildMesh(Sprite playerSprite)
     {
         if (playerSprite == null) return;
@@ -90,6 +98,14 @@ public class PlayerSilhouetteGizmoDrawer
         previewMesh.RecalculateBounds();
     }
 
+    /// <summary>
+    /// Renders the textured silhouette quad and ground-pivot sphere gizmo at <paramref name="target"/>.
+    /// </summary>
+    /// <param name="target">Transform anchoring the gizmo position and rotation.</param>
+    /// <param name="playerSprite">Sprite rendered onto the preview quad (auto-assigned if null).</param>
+    /// <param name="visualOffset">Local visual offset applied relative to <paramref name="target"/>.</param>
+    /// <param name="visualScale">XY scale applied to the silhouette quad.</param>
+    /// <param name="gizmoColor">Tint color and alpha for the silhouette shader and wire sphere.</param>
     public void Draw(Transform target, ref Sprite playerSprite, Vector2 visualOffset, Vector2 visualScale, Color gizmoColor)
     {
         if (target == null) return;
@@ -123,6 +139,9 @@ public class PlayerSilhouetteGizmoDrawer
         Gizmos.DrawWireSphere(target.position, GroundPivotRadius);
     }
 
+    /// <summary>
+    /// Releases editor-only temporary <see cref="Mesh"/> and <see cref="Material"/> resources.
+    /// </summary>
     public void Dispose()
     {
         if (previewMesh != null)

@@ -2,6 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// Custom UI graphic simulating drifting ambient stardust particles in Edit and Play modes.
+/// </summary>
 [ExecuteAlways]
 [RequireComponent(typeof(CanvasRenderer))]
 public class StardustUIParticles : MaskableGraphic
@@ -31,8 +34,14 @@ public class StardustUIParticles : MaskableGraphic
     [Tooltip("Particle lifetime range in seconds (min, max).")]
     [SerializeField] private Vector2 lifetimeRange = new Vector2(7f, 11f);
 
+    /// <summary>
+    /// Gets the active particle sprite texture or a white fallback texture when unassigned.
+    /// </summary>
     public override Texture mainTexture => particleSprite != null ? particleSprite.texture : s_WhiteTexture;
 
+    /// <summary>
+    /// Gets or sets the sprite used to render stardust particles and marks the UI graphic dirty on change.
+    /// </summary>
     public Sprite ParticleSprite
     {
         get => particleSprite;

@@ -1,9 +1,15 @@
 using UnityEngine;
 
+/// <summary>
+/// Handles directional melee hitboxes, target damage, pogo bouncing, hit recoil, and SOUL generation on hit.
+/// </summary>
 public class Entity_Combat : MonoBehaviour
 {
     private Entity entity;
 
+    /// <summary>
+    /// Directional orientations supported for melee nail attacks.
+    /// </summary>
     public enum AttackDirection
     {
         Side,
@@ -11,8 +17,12 @@ public class Entity_Combat : MonoBehaviour
         Down
     }
 
+    /// <summary>Damage inflicted per melee hit against matching targets.</summary>
     public float damage = 1f;
 
+    /// <summary>
+    /// Active melee strike direction used when evaluating hitboxes.
+    /// </summary>
     [Header("Attack Directions Setup")]
     public AttackDirection currentAttackDir = AttackDirection.Side;
     [SerializeField] private Transform targetCheckSide;
@@ -38,6 +48,9 @@ public class Entity_Combat : MonoBehaviour
         entity = GetComponent<Entity>();
     }
 
+    /// <summary>
+    /// Evaluates the directional overlap box, deals damage to <see cref="IDamageable"/> targets, and applies recoil, pogo bounce, and SOUL gain.
+    /// </summary>
     public void PerformAttack()
     {
         Transform checkPoint = GetCurrentCheckTransform();
@@ -73,12 +86,16 @@ public class Entity_Combat : MonoBehaviour
 
                 if (entity is Player player && player.soul != null)
                 {
-                    player.soul.GainSoul(11);
+                    player.soul.GainSoul(player.soul.SoulPerHit);
                 }
             }
         }
     }
 
+    /// <summary>
+    /// Resolves the active hitbox center transform corresponding to <see cref="currentAttackDir"/>.
+    /// </summary>
+    /// <returns>The directional check transform, or the root transform when unassigned.</returns>
     public Transform GetCurrentCheckTransform()
     {
         switch (currentAttackDir)

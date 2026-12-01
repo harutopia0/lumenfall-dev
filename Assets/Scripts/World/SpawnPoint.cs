@@ -1,5 +1,8 @@
 using UnityEngine;
 
+/// <summary>
+/// Marks a room entry spawn point and previews the player silhouette gizmo in the Scene view.
+/// </summary>
 public class SpawnPoint : MonoBehaviour
 {
     [Header("Gizmos")]

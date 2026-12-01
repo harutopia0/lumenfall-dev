@@ -1,13 +1,28 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Lumenfall.Core
 {
+    /// <summary>
+    /// Published whenever the player's health mask count changes or needs a HUD refresh.
+    /// </summary>
     public readonly struct PlayerHealthChangedEvent
     {
+        /// <summary>Current remaining health masks.</summary>
         public readonly int CurrentHealth;
+
+        /// <summary>Maximum health mask capacity.</summary>
         public readonly int MaxHealth;
+
+        /// <summary><c>true</c> on heal or initial refresh; <c>false</c> on damage.</summary>
         public readonly bool IsIncrease;
 
+        /// <summary>
+        /// Initializes a <see cref="PlayerHealthChangedEvent"/> payload.
+        /// </summary>
+        /// <param name="currentHealth">Updated health mask count.</param>
+        /// <param name="maxHealth">Maximum health mask capacity.</param>
+        /// <param name="isIncrease"><c>true</c> if health increased or refreshed.</param>
         public PlayerHealthChangedEvent(int currentHealth, int maxHealth, bool isIncrease)
         {
             CurrentHealth = currentHealth;
@@ -16,43 +31,100 @@ namespace Lumenfall.Core
         }
     }
 
+    /// <summary>
+    /// Published whenever the player's SOUL reserve changes or needs a HUD refresh.
+    /// </summary>
     public readonly struct PlayerSoulChangedEvent
     {
+        /// <summary>Current SOUL points held by the player.</summary>
         public readonly int CurrentSoul;
+
+        /// <summary>Maximum SOUL vessel capacity.</summary>
         public readonly int MaxSoul;
+
+        /// <summary><c>true</c> if SOUL increased or refreshed; <c>false</c> if consumed.</summary>
         public readonly bool IsIncrease;
 
+        /// <summary>Configured SOUL threshold required to highlight a spell or Focus charge.</summary>
+        public readonly int SoulCost;
+
+        /// <summary><c>true</c> for continuous per-frame Focus drain ticks; <c>false</c> for burst gains or casts.</summary>
+        public readonly bool IsGradual;
+
+        /// <summary>Gets normalized SOUL fill in [0, 1].</summary>
         public float NormalizedCurrent => MaxSoul > 0 ? Mathf.Clamp01((float)CurrentSoul / MaxSoul) : 0f;
+
+        /// <summary>Gets normalized maximum vessel fill (1.0).</summary>
         public float NormalizedMax => 1f;
-        public float SoulModifier => MaxSoul > 0 ? 33f / MaxSoul : 0.3333f;
-        public bool HasCharge => CurrentSoul >= 33;
+
+        /// <summary>Gets the normalized single-charge threshold ratio relative to <see cref="MaxSoul"/>.</summary>
+        public float SoulModifier => MaxSoul > 0 ? (float)SoulCost / MaxSoul : 0.3333f;
+
+        /// <summary>Gets whether current SOUL meets or exceeds <see cref="SoulCost"/>.</summary>
+        public bool HasCharge => CurrentSoul >= SoulCost;
+
+        /// <summary>Gets whether the primary SOUL vessel is at maximum capacity.</summary>
         public bool IsFullSoul => MaxSoul > 0 && CurrentSoul >= MaxSoul;
+
+        /// <summary>Gets the wave agitation multiplier sent to the HUD vessel shader.</summary>
         public float WaveAffector => IsIncrease ? 1.2f : 0.4f;
 
-        public PlayerSoulChangedEvent(int currentSoul, int maxSoul, bool isIncrease)
+        /// <summary>
+        /// Initializes a <see cref="PlayerSoulChangedEvent"/> payload.
+        /// </summary>
+        /// <param name="currentSoul">Updated current SOUL amount.</param>
+        /// <param name="maxSoul">Maximum SOUL capacity.</param>
+        /// <param name="isIncrease"><c>true</c> on gain/refresh; <c>false</c> on spend.</param>
+        /// <param name="soulCost">Configured single-charge SOUL threshold.</param>
+        /// <param name="isGradual"><c>true</c> for smooth Focus drain ticks.</param>
+        public PlayerSoulChangedEvent(int currentSoul, int maxSoul, bool isIncrease, int soulCost = 33, bool isGradual = false)
         {
             CurrentSoul = currentSoul;
             MaxSoul = maxSoul;
             IsIncrease = isIncrease;
+            SoulCost = soulCost;
+            IsGradual = isGradual;
         }
     }
 
+    /// <summary>
+    /// Published when the player dies so enemies and listeners can disengage cleanly.
+    /// </summary>
     public readonly struct PlayerDeathEvent
     {
+        /// <summary>World position where the player died.</summary>
         public readonly Vector3 Position;
 
+        /// <summary>
+        /// Initializes a <see cref="PlayerDeathEvent"/> payload.
+        /// </summary>
+        /// <param name="position">World position at death.</param>
         public PlayerDeathEvent(Vector3 position)
         {
             Position = position;
         }
     }
 
+    /// <summary>
+    /// Published when an entity receives damage.
+    /// </summary>
     public readonly struct EntityDamagedEvent
     {
+        /// <summary>Damaged entity GameObject.</summary>
         public readonly GameObject Target;
+
+        /// <summary>Damage amount inflicted.</summary>
         public readonly float Damage;
+
+        /// <summary>Transform of the damage source.</summary>
         public readonly Transform DamageDealer;
 
+        /// <summary>
+        /// Initializes an <see cref="EntityDamagedEvent"/> payload.
+        /// </summary>
+        /// <param name="target">Damaged entity GameObject.</param>
+        /// <param name="damage">Damage amount inflicted.</param>
+        /// <param name="damageDealer">Source transform causing the damage.</param>
         public EntityDamagedEvent(GameObject target, float damage, Transform damageDealer)
         {
             Target = target;
@@ -61,15 +133,163 @@ namespace Lumenfall.Core
         }
     }
 
+    /// <summary>
+    /// Request to transition additively from the current room scene to another scene and spawn point.
+    /// </summary>
     public readonly struct SceneTransitionEvent
     {
+        /// <summary>Destination Unity scene name.</summary>
         public readonly string SceneName;
+
+        /// <summary>Target spawn point object name inside the destination scene.</summary>
         public readonly string SpawnPointName;
 
+        /// <summary>
+        /// Initializes a <see cref="SceneTransitionEvent"/> payload.
+        /// </summary>
+        /// <param name="sceneName">Destination scene name.</param>
+        /// <param name="spawnPointName">Spawn point object name inside the destination scene.</param>
         public SceneTransitionEvent(string sceneName, string spawnPointName)
         {
             SceneName = sceneName;
             SpawnPointName = spawnPointName;
+        }
+    }
+
+    /// <summary>
+    /// Adds trauma intensity to the active camera shake system.
+    /// </summary>
+    public readonly struct CameraShakeEvent
+    {
+        /// <summary>Trauma intensity added in the range [0, 1].</summary>
+        public readonly float Trauma;
+
+        /// <summary>
+        /// Initializes a <see cref="CameraShakeEvent"/> payload.
+        /// </summary>
+        /// <param name="trauma">Trauma impulse in [0, 1].</param>
+        public CameraShakeEvent(float trauma)
+        {
+            Trauma = trauma;
+        }
+    }
+
+    /// <summary>
+    /// Requests the active camera to snap immediately to its tracking target without damping.
+    /// </summary>
+    public readonly struct CameraSnapRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Published by a <see cref="CameraLockArea"/> when the player enters, exits, or disables the trigger zone.
+    /// </summary>
+    public readonly struct CameraAreaChangedEvent
+    {
+        /// <summary>The <see cref="CameraLockArea"/> raising the change.</summary>
+        public readonly CameraLockArea Area;
+
+        /// <summary><c>true</c> if registering overlap; <c>false</c> if unregistering.</summary>
+        public readonly bool IsRegistered;
+
+        /// <summary>
+        /// Initializes a <see cref="CameraAreaChangedEvent"/> payload.
+        /// </summary>
+        /// <param name="area">Affected <see cref="CameraLockArea"/>.</param>
+        /// <param name="isRegistered"><c>true</c> on enter; <c>false</c> on exit or disable.</param>
+        public CameraAreaChangedEvent(CameraLockArea area, bool isRegistered)
+        {
+            Area = area;
+            IsRegistered = isRegistered;
+        }
+    }
+
+    /// <summary>
+    /// Forces the camera to lock onto a specific <see cref="CameraLockArea"/> and snap immediately.
+    /// </summary>
+    public readonly struct CameraForceAreaEvent
+    {
+        /// <summary>Target <see cref="CameraLockArea"/> to activate immediately.</summary>
+        public readonly CameraLockArea Area;
+
+        /// <summary>
+        /// Initializes a <see cref="CameraForceAreaEvent"/> payload.
+        /// </summary>
+        /// <param name="area">Zone to enforce immediately.</param>
+        public CameraForceAreaEvent(CameraLockArea area)
+        {
+            Area = area;
+        }
+    }
+
+    /// <summary>
+    /// Published after scene transition loads the target room and places the player.
+    /// </summary>
+    public readonly struct SceneTransitionCompletedEvent
+    {
+        /// <summary>Loaded destination scene.</summary>
+        public readonly Scene TargetScene;
+
+        /// <summary><c>true</c> if the destination is a playable room; <c>false</c> for menus or persistent scenes.</summary>
+        public readonly bool IsGameplayScene;
+
+        /// <summary>
+        /// Initializes a <see cref="SceneTransitionCompletedEvent"/> payload.
+        /// </summary>
+        /// <param name="targetScene">Loaded destination scene.</param>
+        /// <param name="isGameplayScene">Whether the scene is a gameplay room.</param>
+        public SceneTransitionCompletedEvent(Scene targetScene, bool isGameplayScene)
+        {
+            TargetScene = targetScene;
+            IsGameplayScene = isGameplayScene;
+        }
+    }
+
+    /// <summary>
+    /// Requests the persistent HUD canvases to become visible or hidden.
+    /// </summary>
+    public readonly struct HudVisibilityChangedEvent
+    {
+        /// <summary><c>true</c> to show the HUD; <c>false</c> to hide it.</summary>
+        public readonly bool IsVisible;
+
+        /// <summary>
+        /// Initializes a <see cref="HudVisibilityChangedEvent"/> payload.
+        /// </summary>
+        /// <param name="isVisible">Desired HUD visibility.</param>
+        public HudVisibilityChangedEvent(bool isVisible)
+        {
+            IsVisible = isVisible;
+        }
+    }
+
+    /// <summary>
+    /// Requests gameplay components to re-publish their current health and SOUL values for HUD sync.
+    /// </summary>
+    public readonly struct HudRefreshRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Sets the persistent transition screen fade overlay alpha and raycast blocking state.
+    /// </summary>
+    public readonly struct ScreenFadeSetEvent
+    {
+        /// <summary>Normalized fade alpha in [0, 1].</summary>
+        public readonly float Alpha;
+
+        /// <summary>Whether the fade overlay should block UI raycasts.</summary>
+        public readonly bool BlockRaycasts;
+
+        /// <summary>
+        /// Initializes a <see cref="ScreenFadeSetEvent"/> payload.
+        /// </summary>
+        /// <param name="alpha">Normalized fade overlay opacity in [0, 1].</param>
+        /// <param name="blockRaycasts"><c>true</c> to block pointer/UI input while faded.</param>
+        public ScreenFadeSetEvent(float alpha, bool blockRaycasts)
+        {
+            Alpha = alpha;
+            BlockRaycasts = blockRaycasts;
         }
     }
 }

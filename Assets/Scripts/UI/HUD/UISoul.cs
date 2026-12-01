@@ -8,6 +8,9 @@ using UnityEngine.VFX;
 using Lumenfall.Core;
 using Lumenfall.UI;
 
+/// <summary>
+/// Controls the HUD SOUL vessel shader fill, charge aura, bubble/wave feedback, and fluid palette.
+/// </summary>
 public class UISoul : MonoBehaviour
 {
     [SerializeField] SoulParticles soulParticles;
@@ -61,6 +64,11 @@ public class UISoul : MonoBehaviour
     [SerializeField] private Texture2D liquidTexture;
     private readonly SoulFluidTextureGenerator fluidGenerator = new SoulFluidTextureGenerator();
 
+    /// <summary>
+    /// Maps normalized SOUL fill ratio in [0, 1] onto the spherical shader fill parameter.
+    /// </summary>
+    /// <param name="soulRatio">Normalized SOUL ratio (0 to 1).</param>
+    /// <returns>Remapped shader <c>_fillAmount</c> value compensating for circular vessel curvature.</returns>
     public float RemapSoulToShaderFill(float soulRatio)
     {
         if (soulRatio <= 0.001f) return minShaderFill - 0.10f;
@@ -103,6 +111,8 @@ public class UISoul : MonoBehaviour
             {
                 soulImage.material = soulMaterialInstance;
             }
+
+            ResetSoulMaterialDefaults();
         }
 
         if (chargeAura != null)
@@ -118,22 +128,28 @@ public class UISoul : MonoBehaviour
 
     private void Start()
     {
-        UpdateFluidColor(0f);
-
-        if (soulMaterial != null)
+        if (!isInitialized)
         {
-            currentFill = 0f;
-            newFill = 0f;
-            soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(0f));
-            soulMaterial.SetFloat("_fillAlpha", 0f);
-            soulMaterial.SetFloat("_glowMultiplier", 0f);
-            soulMaterial.SetFloat("_waveMultiplier", 1f);
-        }
+            UpdateFluidColor(0f);
+            ResetSoulMaterialDefaults();
 
-        if (pulseAnimation == null || !pulseAnimation.IsActive())
-        {
-            glowStrenght = 0f;
+            if (pulseAnimation == null || !pulseAnimation.IsActive())
+            {
+                glowStrenght = 0f;
+            }
         }
+    }
+
+    private void ResetSoulMaterialDefaults()
+    {
+        currentFill = 0f;
+        newFill = 0f;
+        if (soulMaterial == null) return;
+
+        soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(0f));
+        soulMaterial.SetFloat("_fillAlpha", 0f);
+        soulMaterial.SetFloat("_glowMultiplier", 0f);
+        soulMaterial.SetFloat("_waveMultiplier", 1f);
     }
 
     private void OnDisable()
@@ -152,8 +168,11 @@ public class UISoul : MonoBehaviour
 
     private void OnSoulChanged(PlayerSoulChangedEvent evt)
     {
-        UpdateSoulFill(evt.NormalizedCurrent, evt.NormalizedMax, evt.SoulModifier, evt.HasCharge, evt.IsFullSoul);
-        LenghtenWaves(evt.WaveAffector);
+        UpdateSoulFill(evt.NormalizedCurrent, evt.NormalizedMax, evt.SoulModifier, evt.HasCharge, evt.IsFullSoul, evt.IsGradual);
+        if (!evt.IsGradual)
+        {
+            LenghtenWaves(evt.WaveAffector);
+        }
     }
 
     private void Update()
@@ -190,99 +209,113 @@ public class UISoul : MonoBehaviour
         }
     }
 
-    private void UpdateSoulFill(float _currentSoul, float _maxSoul, float _soulModifier, bool? explicitHasCharge = null, bool? explicitIsFull = null)
+    private void UpdateSoulFill(float _currentSoul, float _maxSoul, float _soulModifier, bool? explicitHasCharge = null, bool? explicitIsFull = null, bool isGradual = false)
     {
-        float prevSoul = currentSoul;
         currentSoul = _currentSoul;
         maxSoul = _maxSoul;
 
         float threshold = _soulModifier > 0f ? _soulModifier : chargeAuraThreshold;
         bool chargeAvailable = explicitHasCharge.HasValue ? explicitHasCharge.Value : (_currentSoul >= (threshold - 0.001f));
+        UpdateChargeState(chargeAvailable, isGradual);
+        ApplyFillVisual(_currentSoul, _maxSoul, isGradual);
+
+        bool isFull = explicitIsFull.HasValue
+            ? explicitIsFull.Value
+            : (_maxSoul > 0 && (_currentSoul >= (_maxSoul - 0.001f)));
+        UpdateFullGlowState(isFull);
+    }
+
+    private void UpdateChargeState(bool chargeAvailable, bool suppressThresholdVfx)
+    {
         UpdateChargeAura(chargeAvailable);
 
         if (!isInitialized)
         {
             isInitialized = true;
             hasSoulCharge = chargeAvailable;
-        }
-        else
-        {
-            if (chargeAvailable && !hasSoulCharge)
-            {
-                hasSoulCharge = true;
-                if (soulParticles != null)
-                {
-                    soulParticles.Spawn();
-                }
-                else if (soulIncrease != null)
-                {
-                    soulIncrease.Play();
-                }
-            }
-            else if (!chargeAvailable)
-            {
-                hasSoulCharge = false;
-            }
+            return;
         }
 
+        if (chargeAvailable && !hasSoulCharge)
+        {
+            hasSoulCharge = true;
+            if (!suppressThresholdVfx)
+            {
+                if (soulParticles != null) soulParticles.Spawn();
+                else if (soulIncrease != null) soulIncrease.Play();
+            }
+        }
+        else if (!chargeAvailable)
+        {
+            hasSoulCharge = false;
+        }
+    }
+
+    private void ApplyFillVisual(float _currentSoul, float _maxSoul, bool isGradual)
+    {
+        if (soulMaterial == null) return;
+
+        newFill = _maxSoul > 0 ? Mathf.Clamp01(_currentSoul / _maxSoul) : 0f;
+        fillTween?.Kill();
+
+        if (isGradual)
+        {
+            currentFill = newFill;
+            soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(currentFill));
+            soulMaterial.SetFloat("_fillAlpha", _currentSoul > 0.001f ? 1f : 0f);
+            UpdateFluidColor(currentFill);
+            return;
+        }
+
+        if (_currentSoul > 0.001f)
+        {
+            soulMaterial.SetFloat("_fillAlpha", 1f);
+        }
+
+        float startFill = currentFill;
+        fillTween = DOTween.To(() => startFill, x =>
+        {
+            currentFill = x;
+            if (soulMaterial != null) soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(currentFill));
+            UpdateFluidColor(currentFill);
+        }, newFill, 0.2f).SetEase(Ease.OutSine).OnComplete(() => CompleteFillTween(_currentSoul));
+    }
+
+    private void CompleteFillTween(float targetSoul)
+    {
+        currentFill = newFill;
         if (soulMaterial != null)
         {
-            if (_currentSoul > 0.001f)
+            soulMaterial.SetFloat("_waveMultiplier", 1f);
+            soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(newFill));
+            if (targetSoul <= 0.001f)
             {
-                soulMaterial.SetFloat("_fillAlpha", 1f);
+                soulMaterial.SetFloat("_fillAlpha", 0f);
             }
-
-            newFill = _maxSoul > 0 ? Mathf.Clamp01(_currentSoul / _maxSoul) : 0f;
-            float startFill = currentFill;
-
-            fillTween?.Kill();
-            fillTween = DOTween.To(() => startFill, x =>
-            {
-                currentFill = x;
-                if (soulMaterial != null)
-                {
-                    soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(currentFill));
-                }
-                UpdateFluidColor(currentFill);
-            }, newFill, 0.2f).SetEase(Ease.OutSine).OnComplete(() =>
-            {
-                currentFill = newFill;
-                if (soulMaterial != null)
-                {
-                    soulMaterial.SetFloat("_waveMultiplier", 1f);
-                    soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(newFill));
-                    if (_currentSoul <= 0.001f)
-                    {
-                        soulMaterial.SetFloat("_fillAlpha", 0f);
-                    }
-                }
-                UpdateFluidColor(newFill);
-            });
         }
+        UpdateFluidColor(newFill);
+    }
 
-        bool isFull = explicitIsFull.HasValue
-            ? explicitIsFull.Value
-            : (_maxSoul > 0 && (_currentSoul >= (_maxSoul - 0.001f)));
-
+    private void UpdateFullGlowState(bool isFull)
+    {
         if (isFull)
         {
             if (pulseAnimation == null || !pulseAnimation.IsActive() || !pulseAnimation.IsPlaying())
             {
                 GlowPulsing();
             }
+            return;
         }
-        else
+
+        DOTween.Kill("SoulPulse");
+        pulseAnimation?.Kill();
+        pulseAnimation = null;
+        glowAnimation?.Kill();
+        glowAnimation = null;
+        glowStrenght = 0f;
+        if (soulMaterial != null)
         {
-            DOTween.Kill("SoulPulse");
-            pulseAnimation?.Kill();
-            pulseAnimation = null;
-            glowAnimation?.Kill();
-            glowAnimation = null;
-            glowStrenght = 0f;
-            if (soulMaterial != null)
-            {
-                UpdateMaterial("_glowMultiplier", 0f, soulMaterial);
-            }
+            UpdateMaterial("_glowMultiplier", 0f, soulMaterial);
         }
     }
 
@@ -320,6 +353,10 @@ public class UISoul : MonoBehaviour
         waveAnimation.Append(DOTween.To(() => waveLength, x => waveLength = x, start, waveLenghtSpeed));
     }
 
+    /// <summary>
+    /// Updates the runtime procedural fluid gradient texture to match the specified fill ratio.
+    /// </summary>
+    /// <param name="fillRatio">Normalized fill ratio in [0, 1].</param>
     public void UpdateFluidColor(float fillRatio = 1f)
     {
         fluidGenerator.UpdateFluidColor(soulMaterial, liquidTexture, fillRatio, RemapSoulToShaderFill);

@@ -1,99 +1,201 @@
-using System;
-using System.Collections;
-using System.Linq;
 using UnityEngine;
 using Lumenfall.Core;
 
+/// <summary>
+/// Core player controller owning input bindings, sibling ability components, and the player FSM states.
+/// </summary>
+[RequireComponent(typeof(Player_Spells), typeof(Player_VFX))]
 public class Player : Entity
 {
-    public static event Action OnPlayerDeath;
-
+    /// <summary>Gets the active Unity Input System action bindings.</summary>
     public PlayerInputSet input { get; private set; }
+
+    /// <summary>Gets the player health component.</summary>
     public Player_Health health { get; private set; }
+
+    /// <summary>Gets the player SOUL management component.</summary>
     public Player_Soul soul { get; private set; }
 
+    /// <summary>Gets the player VFX coordinator component.</summary>
+    public Player_VFX playerVfx { get; private set; }
+
+    /// <summary>Gets the player spells coordinator component.</summary>
+    public Player_Spells spells { get; private set; }
+
+    /// <summary>Idle grounded state.</summary>
     public Player_IdleState idleState { get; private set; }
+
+    /// <summary>Grounded run movement state.</summary>
     public Player_RunState runState { get; private set; }
+
+    /// <summary>Ascending jump state.</summary>
     public Player_JumpState jumpState { get; private set; }
+
+    /// <summary>Mid-air falling state.</summary>
     public Player_FallState fallState { get; private set; }
+
+    /// <summary>Wall cling and slide state.</summary>
     public Player_WallSlideState wallSlideState { get; private set; }
+
+    /// <summary>Wall kick-off jump state.</summary>
     public Player_WallJumpState wallJumpState { get; private set; }
+
+    /// <summary>Horizontal dash state.</summary>
     public Player_DashState dashState { get; private set; }
+
+    /// <summary>Directional nail slash state.</summary>
     public Player_SlashState slashState { get; private set; }
+
+    /// <summary>Terminal player death state.</summary>
     public Player_DeadState deadState { get; private set; }
+
+    /// <summary>Dash recovery transition state returning to idle.</summary>
     public Player_DashToIdleState dashToIdleState { get; private set; }
+
+    /// <summary>Brief ground landing transition state.</summary>
     public Player_LandState landState { get; private set; }
+
+    /// <summary>Super Dash charge-up state.</summary>
     public Player_SuperDashChargeState superDashChargeState { get; private set; }
+
+    /// <summary>Super Dash early release cancel state.</summary>
     public Player_SuperDashChargeCancelState superDashChargeCancelState { get; private set; }
+
+    /// <summary>High-speed Super Dash flight state.</summary>
     public Player_SuperDashState superDashState { get; private set; }
+
+    /// <summary>Super Dash mid-air manual brake state.</summary>
     public Player_SuperDashAirBrakeState superDashAirBrakeState { get; private set; }
+
+    /// <summary>Super Dash wall collision impact state.</summary>
     public Player_SuperDashHitWallState superDashHitWallState { get; private set; }
+
+    /// <summary>Monarch Wings mid-air double jump state.</summary>
     public Player_DoubleJumpState doubleJumpState { get; private set; }
+
+    /// <summary>Initial Focus mask healing channel state.</summary>
     public Player_FocusChargeState focusChargeState { get; private set; }
+
+    /// <summary>Continuous subsequent Focus healing state.</summary>
     public Player_FocusGetState focusGetState { get; private set; }
+
+    /// <summary>Post-first-heal recovery beat before looping Focus.</summary>
     public Player_FocusGetOnceState focusGetOnceState { get; private set; }
+
+    /// <summary>Focus stand-down exit transition state.</summary>
     public Player_FocusEndState focusEndState { get; private set; }
+
+    /// <summary>Vengeful Spirit horizontal fireball cast state.</summary>
     public Player_FireballState fireballState { get; private set; }
+
+    /// <summary>Howling Wraiths upward scream cast state.</summary>
     public Player_ScreamState screamState { get; private set; }
+
+    /// <summary>Desolate Dive airborne hover anticipation state.</summary>
     public Player_DiveAnticState diveAnticState { get; private set; }
+
+    /// <summary>Desolate Dive downward plummet state.</summary>
     public Player_DiveFallState diveFallState { get; private set; }
+
+    /// <summary>Desolate Dive ground impact and shockwave state.</summary>
     public Player_DiveLandState diveLandState { get; private set; }
+
+    /// <summary>Desolate Dive recovery transition returning to idle.</summary>
     public Player_DiveToIdleState diveToIdleState { get; private set; }
+
+    /// <summary>Environmental spike hit, screen fade, and respawn teleport state.</summary>
     public Player_SpikeHitState spikeHitState { get; private set; }
 
+    /// <summary>
+    /// Maximum horizontal walking speed.
+    /// </summary>
     [Header("Movements details")]
     public float moveSpeed = 8.5f;
+
+    /// <summary>Initial vertical upward velocity on jump.</summary>
     public float jumpForce = 13.5f;
+
+    /// <summary>Velocity multiplier applied when jump input is released early.</summary>
     public float jumpCutMultiplier = 0.5f;
+
+    /// <summary>Gravity scale multiplier applied while falling downward.</summary>
     public float fallGravityMultiplier = 1.4f;
+
+    /// <summary>Grace duration after leaving ground when jump remains available.</summary>
     public float coyoteTime = 0.1f;
+
+    /// <summary>Gets or sets remaining coyote time window in seconds.</summary>
     public float coyoteTimer { get; set; }
+
+    /// <summary>Pre-landing jump input buffer window in seconds.</summary>
     public float jumpBufferTime = 0.1f;
+
+    /// <summary>Gets or sets remaining buffered jump timer in seconds.</summary>
     public float jumpBufferTimer { get; set; }
+
+    /// <summary>Active horizontal dash duration in seconds.</summary>
     public float dashDuration = 0.25f;
+
+    /// <summary>Horizontal velocity during dash.</summary>
     public float dashSpeed = 25f;
+
+    /// <summary>Minimum cooldown between dashes in seconds.</summary>
     public float dashCooldown = 0.6f;
+
+    /// <summary>Gets or sets timestamp of the last dash start.</summary>
     public float lastDashTime { get; set; }
+
+    /// <summary>Gets or sets whether air dash is currently available.</summary>
     public bool canAirDash { get; set; } = true;
+
+    /// <summary>Gets the latest 2D directional movement input vector.</summary>
     public Vector2 moveInput { get; private set; }
 
+    /// <summary>
+    /// Launch velocity applied when wall-jumping away from a wall.
+    /// </summary>
     [Header("Wall Jump Details")]
     public Vector2 wallJumpForce = new Vector2(10f, 14f);
+
+    /// <summary>Horizontal steering lockout duration right after a wall jump.</summary>
     public float wallJumpPushOffDuration = 0.16f;
+
+    /// <summary>Maximum downward speed during normal wall slide.</summary>
     public float wallSlideSpeed = 4.5f;
+
+    /// <summary>Maximum downward speed when holding down during wall slide.</summary>
     public float wallSlideFastSpeed = 12f;
 
+    /// <summary>
+    /// Initial vertical upward velocity for Monarch Wings double jump.
+    /// </summary>
     [Header("Double Jump Details")]
     public float doubleJumpForce = 21f;
+
+    /// <summary>Gets or sets whether mid-air double jump is currently available.</summary>
     public bool canDoubleJump { get; set; } = true;
 
+    /// <summary>
+    /// Horizontal speed during launched Super Dash.
+    /// </summary>
     [Header("Super Dash details")]
     public float superDashSpeed = 35f;
+
+    /// <summary>Required hold duration in seconds to complete Super Dash charge.</summary>
     public float superDashChargeTime = 0.8f;
 
+    /// <summary>
+    /// Base Focus channel duration in seconds (7 frames @ 8 FPS = 0.875s).
+    /// </summary>
     [Header("Focus Details")]
-    // 7 frames @ 8 FPS: 7 / 8 = 0.875s (base focus charge time)
     public float focusChargeTime = 7f / 8f;
 
-    [Header("Spell Details")]
-    [SerializeField] private GameObject fireballPrefab;
-    [SerializeField] private Vector3 fireballOffset = Vector3.zero;
-
-    [Header("Desolate Dive Details")]
-    public float diveHopForce = 9.5f;
-    public float diveHopDuration = 0.12f;
-    public float diveAnticDuration = 0.28f;
-    public float diveFallSpeed = -38f;
-    public float diveFallDamage = 15f;
-    public Vector2 diveFallHitboxOffset = new Vector2(0f, -0.4f);
-    public Vector2 diveFallHitboxSize = new Vector2(1.2f, 1.2f);
-    [SerializeField] private LayerMask whatIsEnemy;
-    [SerializeField] private LayerMask whatIsBreakable;
-    public LayerMask WhatIsEnemy => whatIsEnemy;
-    public LayerMask WhatIsBreakable => whatIsBreakable;
-
+    /// <summary>Gets the initial Rigidbody2D gravity scale recorded on Awake.</summary>
     public float defaultGravityScale { get; private set; }
 
+    /// <summary>
+    /// Initializes player components, input bindings, default gravity, and all FSM states.
+    /// </summary>
     protected override void Awake()
     {
         defaultFacing = FacingDirection.Left;
@@ -102,8 +204,15 @@ public class Player : Entity
         input = new PlayerInputSet();
         health = GetComponent<Player_Health>();
         soul = GetComponent<Player_Soul>();
+        playerVfx = GetComponent<Player_VFX>();
+        spells = GetComponent<Player_Spells>();
         defaultGravityScale = rb.gravityScale;
 
+        InitializeStates();
+    }
+
+    private void InitializeStates()
+    {
         idleState = new Player_IdleState(this, stateMachine, "idle");
         runState = new Player_RunState(this, stateMachine, "run");
         jumpState = new Player_JumpState(this, stateMachine, "isMidAir");
@@ -133,6 +242,10 @@ public class Player : Entity
         diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
         spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
     }
+
+    /// <summary>
+    /// Updates coyote time and jump buffer timers before running the active state's frame update.
+    /// </summary>
     protected override void Update()
     {
         if (groundDetected)
@@ -148,104 +261,29 @@ public class Player : Entity
         base.Update();
     }
 
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.cyan;
-        Vector3 fbPos = transform.position + new Vector3(fireballOffset.x * (facingDir != 0 ? facingDir : 1), fireballOffset.y, fireballOffset.z);
-        Gizmos.DrawWireSphere(fbPos, 0.15f);
-
-        Gizmos.color = Color.magenta;
-        Gizmos.DrawWireCube((Vector2)transform.position + diveFallHitboxOffset, diveFallHitboxSize);
-    }
-
-    public bool TryCastSpell()
-    {
-        if (soul != null && !soul.HasEnoughSoul(33))
-        {
-            return false;
-        }
-
-        soul?.ConsumeSoul(33);
-
-        if (moveInput.y > 0.5f)
-        {
-            // Upward Spell (W key)
-            stateMachine.ChangeState(screamState);
-        }
-        else if (moveInput.y < -0.5f)
-        {
-            // Downward Spell (S key) - Desolate Dive
-            stateMachine.ChangeState(diveAnticState);
-        }
-        else
-        {
-            // Default / Horizontal Spell (neutral or A/D)
-            stateMachine.ChangeState(fireballState);
-        }
-
-        return true;
-    }
-
-    public void TriggerScreamCast()
-    {
-        vfx?.PlayScreamVfx();
-    }
-
-    public GameObject TriggerDiveShockwave()
-    {
-        return vfx?.PlayDiveShockwaveVfx();
-    }
-
-    public void CheckAndBreakFloor()
-    {
-        Vector2 checkCenter = (Vector2)transform.position + new Vector2(0f, -0.6f);
-        Vector2 checkSize = new Vector2(1.5f, 0.8f);
-        if (whatIsBreakable != 0)
-        {
-            Collider2D[] breakables = Physics2D.OverlapBoxAll(checkCenter, checkSize, 0f, whatIsBreakable);
-            foreach (var col in breakables)
-            {
-                IBreakable breakable = col.GetComponent<IBreakable>();
-                breakable?.Break(col.bounds.center, Vector2.down);
-            }
-        }
-    }
-
-    public void TriggerFireballCast()
-    {
-        vfx?.PlayFireballMuzzleVfx();
-    }
-
-    public void SpawnFireballProjectile()
-    {
-        if (fireballPrefab == null) return;
-        Vector3 spawnPos = transform.position + new Vector3(fireballOffset.x * facingDir, fireballOffset.y, fireballOffset.z);
-        GameObject fireball = PoolManager.HasInstance
-            ? PoolManager.Instance.Spawn(fireballPrefab, spawnPos, Quaternion.identity)
-            : Instantiate(fireballPrefab, spawnPos, Quaternion.identity);
-
-        Fireball_Projectile proj = fireball.GetComponent<Fireball_Projectile>();
-        proj?.Initialize(facingDir);
-        float recoilSpeed = groundDetected ? 4f : 5.5f;
-        rb.linearVelocity = new Vector2(-facingDir * recoilSpeed, 0f);
-    }
-
+    /// <summary>
+    /// Initializes the player state machine into <see cref="idleState"/>.
+    /// </summary>
     protected override void Start()
     {
         base.Start();
-
         stateMachine.Initalize(idleState);
     }
 
+    /// <summary>
+    /// Broadcasts <see cref="PlayerDeathEvent"/> via <see cref="EventBus"/> and switches FSM to <see cref="deadState"/>.
+    /// </summary>
     public override void EntityDeath()
     {
         base.EntityDeath();
-
-        OnPlayerDeath?.Invoke();
         EventBus.Publish(new PlayerDeathEvent(transform.position));
         stateMachine.ChangeState(deadState);
     }
 
+    /// <summary>
+    /// Checks whether the player is alive and not currently dead or already respawning from a spike hazard.
+    /// </summary>
+    /// <returns><c>true</c> if spike hazard contact should trigger damage and respawn; otherwise <c>false</c>.</returns>
     public bool CanTriggerSpikeHazard()
     {
         return stateMachine != null &&
@@ -256,8 +294,10 @@ public class Player : Entity
     }
 
     /// <summary>
-    /// Applies spike hazard damage and transitions through FSM to Player_SpikeHitState if the player survives.
+    /// Applies environmental spike damage and transitions to <see cref="spikeHitState"/> when the player survives.
     /// </summary>
+    /// <param name="respawnPosition">World-space safe ground coordinate where the player will respawn.</param>
+    /// <param name="damage">Number of health masks deducted by the hazard.</param>
     public void TriggerSpikeHazard(Vector3 respawnPosition, int damage = 1)
     {
         if (!CanTriggerSpikeHazard()) return;
@@ -269,6 +309,37 @@ public class Player : Entity
 
         spikeHitState.SetRespawnPosition(respawnPosition);
         stateMachine.ChangeState(spikeHitState);
+    }
+
+    /// <summary>
+    /// Revives a dead player back into active gameplay with full masks, restored input/physics, and idle FSM state.
+    /// </summary>
+    public void Revive()
+    {
+        if (health == null || !health.IsDead) return;
+
+        health.Revive();
+        ResetKnockback();
+
+        if (rb != null)
+        {
+            rb.simulated = true;
+            rb.gravityScale = defaultGravityScale;
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        canAirDash = true;
+        canDoubleJump = true;
+        coyoteTimer = 0f;
+        jumpBufferTimer = 0f;
+        moveInput = Vector2.zero;
+
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(idleState);
+        if (input != null)
+        {
+            input.Enable();
+        }
     }
 
     private void OnEnable()

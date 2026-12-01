@@ -1,14 +1,26 @@
 using UnityEngine;
 
+/// <summary>
+/// Executes directional melee nail slashes (side, up, or airborne down) with horizontal movement steering.
+/// </summary>
 public class Player_SlashState : PlayerState
 {
     private Entity_Combat combat;
 
+    /// <summary>
+    /// Initializes a new melee slash state instance and caches <see cref="Entity_Combat"/>.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_SlashState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {
         combat = player.GetComponent<Entity_Combat>();
     }
 
+    /// <summary>
+    /// Selects slash direction from directional input and plays the matching slash VFX clip.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -29,9 +41,12 @@ public class Player_SlashState : PlayerState
             anim.SetInteger("slashDirY", 0);
         }
 
-        player.vfx?.PlaySlashVfx(combat.currentAttackDir);
+        player.playerVfx.PlaySlashVfx(combat.currentAttackDir);
     }
 
+    /// <summary>
+    /// Applies standard horizontal movement steering while retaining vertical momentum.
+    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
@@ -42,6 +57,9 @@ public class Player_SlashState : PlayerState
             player.SetVelocity(0, rb.linearVelocity.y);
     }
 
+    /// <summary>
+    /// Returns to run, idle, or fall once the slash animation clip completes.
+    /// </summary>
     public override void Update()
     {
         base.Update();

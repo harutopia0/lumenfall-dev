@@ -1,15 +1,27 @@
 using UnityEngine;
 
+/// <summary>
+/// Launches the player diagonally away from a wall with brief steering lockout and variable jump cut.
+/// </summary>
 public class Player_WallJumpState : PlayerState
 {
     private int jumpDir;
     private bool isJumpCut;
     private float pushOffTimer;
 
+    /// <summary>
+    /// Initializes a new wall jump state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_WallJumpState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Restores air movement charges, applies opposite wall-jump impulse, and spawns wall-jump puff VFX.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -23,9 +35,12 @@ public class Player_WallJumpState : PlayerState
 
         player.SetVelocity(jumpDir * player.wallJumpForce.x, player.wallJumpForce.y);
 
-        player.vfx?.PlayWallJumpPuffVfx(player.transform.position, jumpDir);
+        player.playerVfx.PlayWallJumpPuffVfx(player.transform.position, jumpDir);
     }
 
+    /// <summary>
+    /// Maintains forced push-off horizontal velocity during lockout, applies jump-cut, and restores air steering afterward.
+    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
@@ -55,6 +70,9 @@ public class Player_WallJumpState : PlayerState
         }
     }
 
+    /// <summary>
+    /// Handles mid-air slash transition and switches to wall slide or fall when descending.
+    /// </summary>
     public override void Update()
     {
         base.Update();

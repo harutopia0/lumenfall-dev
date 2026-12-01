@@ -9,6 +9,12 @@ public class HazardRespawnMarker : MonoBehaviour
 {
     private static readonly List<HazardRespawnMarker> activeMarkers = new List<HazardRespawnMarker>();
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        activeMarkers.Clear();
+    }
+
     [Header("Gizmos")]
     [Tooltip("Toggles rendering of hazard respawn marker gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
@@ -28,6 +34,9 @@ public class HazardRespawnMarker : MonoBehaviour
 
     private readonly PlayerSilhouetteGizmoDrawer silhouetteDrawer = new PlayerSilhouetteGizmoDrawer();
 
+    /// <summary>
+    /// Gets the world-space respawn position marked by this transform.
+    /// </summary>
     public Vector3 RespawnPosition => transform.position;
 
 #if UNITY_EDITOR
@@ -57,8 +66,10 @@ public class HazardRespawnMarker : MonoBehaviour
     }
 
     /// <summary>
-    /// Returns the nearest active HazardRespawnMarker to the specified world position, or null if none exist.
+    /// Finds the nearest active <see cref="HazardRespawnMarker"/> to <paramref name="worldPosition"/>.
     /// </summary>
+    /// <param name="worldPosition">Reference world position used for distance comparison.</param>
+    /// <returns>The closest enabled marker, or <c>null</c> if none are active.</returns>
     public static HazardRespawnMarker FindNearest(Vector2 worldPosition)
     {
         HazardRespawnMarker bestMarker = null;

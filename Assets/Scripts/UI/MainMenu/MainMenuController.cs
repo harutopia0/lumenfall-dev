@@ -1,7 +1,11 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Lumenfall.Core;
 
+/// <summary>
+/// Controls main-menu prompt breathing animation, escape exit handling, and transition dispatch via EventBus.
+/// </summary>
 public class MainMenuController : MonoBehaviour
 {
     [Header("Level Target")]
@@ -88,6 +92,10 @@ public class MainMenuController : MonoBehaviour
 
     }
 
+    /// <summary>
+    /// Handles full-screen menu click/tap input and requests scene transition to the target gameplay room.
+    /// Logs an error and restores button interactability if no scene-transition listener is active.
+    /// </summary>
     public void OnScreenClicked()
     {
         if (isTransitioning) return;
@@ -109,15 +117,14 @@ public class MainMenuController : MonoBehaviour
             promptText.color = col;
         }
 
-        if (SceneTransitionManager.Instance != null)
+        if (!EventBus.HasSubscribers<SceneTransitionEvent>())
         {
-            SceneTransitionManager.Instance.TransitionToScene(targetSceneName, targetSpawnPointName);
-        }
-        else
-        {
-            Debug.LogError("[MainMenuController] SceneTransitionManager.Instance is null! Cannot transition.");
+            Debug.LogError("[MainMenuController] No SceneTransitionEvent subscriber registered! Cannot transition.");
             isTransitioning = false;
             if (fullScreenButton != null) fullScreenButton.interactable = true;
+            return;
         }
+
+        EventBus.Publish(new SceneTransitionEvent(targetSceneName, targetSpawnPointName));
     }
 }
