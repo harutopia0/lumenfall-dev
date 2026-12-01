@@ -2,13 +2,19 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
-// Spawns a pooled Pixel_Explosion_VFX particle burst matching each opaque pixel of a sprite.
+/// <summary>
+/// Spawns a pooled Pixel_Explosion_VFX particle burst matching each opaque pixel of a sprite.
+/// </summary>
 public class PixelExplosion : MonoBehaviour
 {
     [SerializeField] private ParticleSystem pixelParticlePrefab;
     [SerializeField] private float despawnDelay = 3.5f;
 
-    // Emits colored particles corresponding to sr's sprite pixels and binds them to the owning room scene.
+    /// <summary>
+    /// Emits colored particles corresponding to <paramref name="sr"/> pixels and moves the particle object to the owning scene.
+    /// </summary>
+    /// <param name="sr">Source <see cref="SpriteRenderer"/> providing sprite texture pixels and transform.</param>
+    /// <param name="extraVelocity">Legacy extra directional velocity parameter retained for caller signature compatibility.</param>
     public void Explode(SpriteRenderer sr, Vector2 extraVelocity)
     {
         if (sr == null || sr.sprite == null || pixelParticlePrefab == null) return;

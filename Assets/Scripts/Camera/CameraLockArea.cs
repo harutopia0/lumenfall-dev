@@ -1,10 +1,15 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-// Defines a rectangular camera clamping zone and notifies the camera system via EventBus on player entry/exit.
+/// <summary>
+/// Defines a rectangular camera clamping zone and notifies the camera system via <see cref="EventBus"/> on player entry or exit.
+/// </summary>
 [RequireComponent(typeof(BoxCollider2D))]
 public class CameraLockArea : MonoBehaviour
 {
+    /// <summary>
+    /// Scene-view gizmo rendering modes for camera boundary visualization.
+    /// </summary>
     public enum GizmoDrawMode
     {
         Wireframe,
@@ -33,10 +38,19 @@ public class CameraLockArea : MonoBehaviour
         }
     }
 
+    /// <summary>Gets the world-space minimum X bound of the camera zone.</summary>
     public float MinX => Box.bounds.min.x;
+
+    /// <summary>Gets the world-space maximum X bound of the camera zone.</summary>
     public float MaxX => Box.bounds.max.x;
+
+    /// <summary>Gets the world-space minimum Y bound of the camera zone.</summary>
     public float MinY => Box.bounds.min.y;
+
+    /// <summary>Gets the world-space maximum Y bound of the camera zone.</summary>
     public float MaxY => Box.bounds.max.y;
+
+    /// <summary>Gets the world-space center of the camera zone collider.</summary>
     public Vector2 Center => Box.bounds.center;
 
     private void Awake()

@@ -1,15 +1,30 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+/// <summary>
+/// Handles Desolate Dive ground impact shockwave, camera shake, breakable-floor destruction, and landing i-frames.
+/// </summary>
 public class Player_DiveLandState : PlayerState
 {
+    /// <summary>
+    /// Gets whether dashing is permitted during Dive impact recovery; always <c>false</c>.
+    /// </summary>
     public override bool CanDashDuringState => false;
 
+    /// <summary>
+    /// Initializes a new Desolate Dive landing state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_DiveLandState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Grants landing i-frames, halts motion, triggers trauma camera shake, and spawns the shockwave or breaks floor tiles.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -27,6 +42,9 @@ public class Player_DiveLandState : PlayerState
         }
     }
 
+    /// <summary>
+    /// Keeps player velocity zeroed throughout the impact lock frames.
+    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
@@ -34,6 +52,9 @@ public class Player_DiveLandState : PlayerState
         rb.linearVelocity = Vector2.zero;
     }
 
+    /// <summary>
+    /// Waits for impact clip completion and transitions into run, dive-to-idle, or fall (e.g. if floor shattered).
+    /// </summary>
     public override void Update()
     {
         base.Update();
@@ -56,6 +77,9 @@ public class Player_DiveLandState : PlayerState
         }
     }
 
+    /// <summary>
+    /// Restores gravity scale and clears Dive spell i-frames upon leaving landing state.
+    /// </summary>
     public override void Exit()
     {
         base.Exit();

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
 
-// Spawns and animates the Super Dash criss-cross crystal arch along nearby ground or wall corners.
-// Reuses active shrinking crystals when re-charged within the shrink window and recycles via PoolManager.
+/// <summary>
+/// Spawns and animates the Super Dash criss-cross crystal arch along nearby ground or wall corners.
+/// Reuses active shrinking crystals when re-charged within the shrink window and recycles instances via <see cref="PoolManager"/>.
+/// </summary>
 public class SuperDashCrystalVFX : MonoBehaviour
 {
     private const float ShrinkDespawnDelay = 0.25f;
@@ -64,7 +66,11 @@ public class SuperDashCrystalVFX : MonoBehaviour
         TryPrewarmPool();
     }
 
-    // Starts the wave growth routine when charging begins, or triggers shrink animation before pooling.
+    /// <summary>
+    /// Starts the center-out crystal arch wave when charging begins, or shrinks and schedules despawn on release.
+    /// </summary>
+    /// <param name="charging"><c>true</c> to grow crystals; <c>false</c> to shrink and pool active crystals.</param>
+    /// <param name="isWallCharge"><c>true</c> when charging while clinging to a vertical wall.</param>
     public void SetCharging(bool charging, bool isWallCharge = false)
     {
         StopRunningCoroutines();
@@ -307,19 +313,28 @@ public class SuperDashCrystalVFX : MonoBehaviour
 
         if (totalDist <= corner.distance + cornerBuffer)
         {
-            targetPos = new Vector3(corner.edgeCoordinate, center.y, zPos);
-            Vector2 normal = (corner.type == CornerType.DropCliff)
-                ? (Vector2.up + Vector2.right * sign).normalized
-                : (Vector2.up - Vector2.right * sign).normalized;
-            targetRot = Quaternion.FromToRotation(Vector2.up, normal) * Quaternion.Euler(0f, 0f, finalAngle);
+            targetPos = ComputeGroundCornerPose(corner, center.y, zPos, sign, finalAngle, out targetRot);
             return;
         }
 
-        float overflow = totalDist - corner.distance;
+        targetPos = ComputeGroundOverflowPose(corner, center.y, totalDist - corner.distance, zPos, sign, finalAngle, out targetRot);
+    }
+
+    private static Vector3 ComputeGroundCornerPose(CornerInfo corner, float centerY, float zPos, float sign, float finalAngle, out Quaternion targetRot)
+    {
+        Vector2 normal = (corner.type == CornerType.DropCliff)
+            ? (Vector2.up + Vector2.right * sign).normalized
+            : (Vector2.up - Vector2.right * sign).normalized;
+        targetRot = Quaternion.FromToRotation(Vector2.up, normal) * Quaternion.Euler(0f, 0f, finalAngle);
+        return new Vector3(corner.edgeCoordinate, centerY, zPos);
+    }
+
+    private static Vector3 ComputeGroundOverflowPose(CornerInfo corner, float centerY, float overflow, float zPos, float sign, float finalAngle, out Quaternion targetRot)
+    {
         bool isDrop = corner.type == CornerType.DropCliff;
-        targetPos = new Vector3(corner.edgeCoordinate, center.y + (isDrop ? -overflow : overflow), zPos);
         Vector2 sideNormal = isDrop ? (Vector2.right * sign) : (-Vector2.right * sign);
         targetRot = Quaternion.FromToRotation(Vector2.up, sideNormal) * Quaternion.Euler(0f, 0f, finalAngle);
+        return new Vector3(corner.edgeCoordinate, centerY + (isDrop ? -overflow : overflow), zPos);
     }
 
     private static void ComputeWallPlacement(float t, float totalDist, float finalAngle, float zPos, in SurfaceContext context, out Vector3 targetPos, out Quaternion targetRot)

@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.Tilemaps;
 
+/// <summary>
+/// Hides collider/helper tilemap renderers in Play mode and optionally in Edit mode.
+/// </summary>
 [ExecuteAlways]
 [DisallowMultipleComponent]
 public class HideTilemap : MonoBehaviour
@@ -38,6 +41,9 @@ public class HideTilemap : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Disables the attached renderer and optionally child renderers.
+    /// </summary>
     public void Hide()
     {
         if (TryGetComponent<TilemapRenderer>(out var tilemapRenderer))
@@ -59,6 +65,9 @@ public class HideTilemap : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Enables the attached renderer and optionally child renderers.
+    /// </summary>
     public void Show()
     {
         if (TryGetComponent<TilemapRenderer>(out var tilemapRenderer))

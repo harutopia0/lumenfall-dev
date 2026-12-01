@@ -1,8 +1,10 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-// Core camera follow coordinator combining Cinemachine exponential damping, vertical asymmetry,
-// scouting offsets, area bounds via CameraAreaResolver, and trauma shake via CameraShake.
+/// <summary>
+/// Core camera follow coordinator combining Cinemachine exponential damping, vertical asymmetry,
+/// scouting offsets, zone clamping via <see cref="CameraAreaResolver"/>, and trauma shake via <see cref="CameraShake"/>.
+/// </summary>
 [RequireComponent(typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake))]
 public class CameraController : Singleton<CameraController>
 {
@@ -57,6 +59,10 @@ public class CameraController : Singleton<CameraController>
     [SerializeField] private float cameraDistanceZ = -10f;
 
     private Camera cam;
+
+    /// <summary>
+    /// Gets the attached <see cref="Camera"/> component.
+    /// </summary>
     public Camera Cam => cam != null ? cam : (cam = GetComponent<Camera>());
 
     private CameraAreaResolver areaResolver;
@@ -65,6 +71,9 @@ public class CameraController : Singleton<CameraController>
     private Player player;
     private float currentFallLeadOffset;
 
+    /// <summary>
+    /// Initializes singleton registration, sibling camera components, and initial target references.
+    /// </summary>
     protected override void Awake()
     {
         base.Awake();
@@ -114,7 +123,9 @@ public class CameraController : Singleton<CameraController>
         SnapToTarget();
     }
 
-    // Resolves target Transform, Rigidbody2D, and Player references if not yet assigned.
+    /// <summary>
+    /// Resolves target <see cref="Transform"/>, <see cref="Rigidbody2D"/>, and <see cref="Player"/> references if unassigned.
+    /// </summary>
     public void EnsureTargetReferences()
     {
         if (target == null)
@@ -130,20 +141,31 @@ public class CameraController : Singleton<CameraController>
         }
     }
 
-    // Registers an active CameraLockArea overlap candidate.
+    /// <summary>
+    /// Registers an active <see cref="CameraLockArea"/> overlap candidate for zone resolution.
+    /// </summary>
+    /// <param name="area">Lock area overlapping the tracking target.</param>
     public void RegisterArea(CameraLockArea area) => areaResolver.RegisterArea(area, target);
 
-    // Unregisters a CameraLockArea overlap candidate.
+    /// <summary>
+    /// Unregisters a <see cref="CameraLockArea"/> overlap candidate and re-evaluates the active zone.
+    /// </summary>
+    /// <param name="area">Lock area no longer overlapping the tracking target.</param>
     public void UnregisterArea(CameraLockArea area) => areaResolver.UnregisterArea(area, target);
 
-    // Replaces active areas with the specified lock area and snaps immediately to target.
+    /// <summary>
+    /// Replaces active lock areas with <paramref name="newArea"/> and snaps the camera immediately to target.
+    /// </summary>
+    /// <param name="newArea">Explicit camera zone to enforce.</param>
     public void ForceSetArea(CameraLockArea newArea)
     {
         areaResolver.ForceSetArea(newArea);
         SnapToTarget();
     }
 
-    // Cancels active transitions/scouting and snaps the camera directly to the clamped target position.
+    /// <summary>
+    /// Cancels active room transitions and scouting offsets, snapping immediately to the clamped target position.
+    /// </summary>
     public void SnapToTarget()
     {
         EnsureTargetReferences();

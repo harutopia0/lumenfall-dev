@@ -2,6 +2,9 @@
 using UnityEditor;
 using UnityEngine;
 
+/// <summary>
+/// Editor-only preview camera utility that mirrors the active Scene view pivot and destroys itself at runtime.
+/// </summary>
 [ExecuteAlways]
 [RequireComponent(typeof(Camera))]
 public class EditorPreviewCamera : MonoBehaviour

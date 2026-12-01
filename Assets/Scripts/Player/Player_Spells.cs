@@ -1,9 +1,14 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-// Owns Player spell configuration, Soul consumption, and spell projectile/VFX triggers.
+/// <summary>
+/// Owns player spell configuration, SOUL consumption, and spell projectile/VFX triggers.
+/// </summary>
 public class Player_Spells : MonoBehaviour
 {
+    /// <summary>
+    /// Supported directional cast spells selected by vertical movement input.
+    /// </summary>
     public enum SpellCastType
     {
         Fireball,
@@ -11,9 +16,10 @@ public class Player_Spells : MonoBehaviour
         DesolateDive
     }
 
-    private const int SpellSoulCost = 33;
-
     [Header("Spell Details")]
+    [Tooltip("SOUL required and consumed when casting a spell.")]
+    [SerializeField] private int spellSoulCost = 33;
+
     [SerializeField] private GameObject fireballPrefab;
     [SerializeField] private Vector3 fireballOffset = Vector3.zero;
 
@@ -28,14 +34,34 @@ public class Player_Spells : MonoBehaviour
     [SerializeField] private LayerMask whatIsEnemy;
     [SerializeField] private LayerMask whatIsBreakable;
 
+    /// <summary>Gets the configured SOUL cost per spell cast.</summary>
+    public int SpellSoulCost => spellSoulCost;
+
+    /// <summary>Gets initial upward hop velocity for grounded Desolate Dive starts.</summary>
     public float DiveHopForce => diveHopForce;
+
+    /// <summary>Gets the grounded Desolate Dive hop duration in seconds.</summary>
     public float DiveHopDuration => diveHopDuration;
+
+    /// <summary>Gets total Desolate Dive anticipation hover duration in seconds.</summary>
     public float DiveAnticDuration => diveAnticDuration;
+
+    /// <summary>Gets downward plummet velocity during Desolate Dive.</summary>
     public float DiveFallSpeed => diveFallSpeed;
+
+    /// <summary>Gets enemy contact damage dealt during Desolate Dive descent.</summary>
     public float DiveFallDamage => diveFallDamage;
+
+    /// <summary>Gets overlap hitbox offset relative to player center while diving.</summary>
     public Vector2 DiveFallHitboxOffset => diveFallHitboxOffset;
+
+    /// <summary>Gets overlap hitbox size while diving.</summary>
     public Vector2 DiveFallHitboxSize => diveFallHitboxSize;
+
+    /// <summary>Gets layer mask matching enemy damageable targets during Dive.</summary>
     public LayerMask WhatIsEnemy => whatIsEnemy;
+
+    /// <summary>Gets layer mask matching breakable floors shattered by Dive impact.</summary>
     public LayerMask WhatIsBreakable => whatIsBreakable;
 
     private Entity entity;
@@ -51,16 +77,21 @@ public class Player_Spells : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
     }
 
-    // Validates and consumes Soul for casting, returning the resolved spell type for FSM transition.
+    /// <summary>
+    /// Validates and deducts spell SOUL cost, returning the directional spell type to enter via FSM.
+    /// </summary>
+    /// <param name="moveInput">Current directional input vector selecting Scream, Dive, or Fireball.</param>
+    /// <param name="spellType">Resolved <see cref="SpellCastType"/> when SOUL is sufficient.</param>
+    /// <returns><c>true</c> if SOUL was available and consumed; otherwise <c>false</c>.</returns>
     public bool TryConsumeSpell(Vector2 moveInput, out SpellCastType spellType)
     {
         spellType = SpellCastType.Fireball;
-        if (soul != null && !soul.HasEnoughSoul(SpellSoulCost))
+        if (soul != null && !soul.HasEnoughSoul(spellSoulCost))
         {
             return false;
         }
 
-        soul?.ConsumeSoul(SpellSoulCost);
+        soul?.ConsumeSoul(spellSoulCost);
 
         if (moveInput.y > 0.5f)
         {
@@ -74,19 +105,26 @@ public class Player_Spells : MonoBehaviour
         return true;
     }
 
-    // Spawns the upward Scream burst VFX.
+    /// <summary>
+    /// Spawns the upward Howling Wraiths Scream burst VFX.
+    /// </summary>
     public void TriggerScreamCast()
     {
         playerVfx.PlayScreamVfx();
     }
 
-    // Spawns the Desolate Dive landing shockwave and returns its instance, or null if unassigned.
+    /// <summary>
+    /// Spawns the Desolate Dive landing shockwave instance.
+    /// </summary>
+    /// <returns>The spawned shockwave GameObject, or <c>null</c> when the prefab is unassigned.</returns>
     public GameObject TriggerDiveShockwave()
     {
         return playerVfx.PlayDiveShockwaveVfx();
     }
 
-    // Checks a box directly below the player and breaks matching breakable floor colliders.
+    /// <summary>
+    /// Checks an overlap box directly beneath the player and breaks matching breakable floor colliders.
+    /// </summary>
     public void CheckAndBreakFloor()
     {
         if (whatIsBreakable == 0) return;
@@ -101,13 +139,17 @@ public class Player_Spells : MonoBehaviour
         }
     }
 
-    // Spawns the Fireball muzzle flash VFX.
+    /// <summary>
+    /// Spawns the Fireball muzzle flash VFX whose animation event fires the projectile.
+    /// </summary>
     public void TriggerFireballCast()
     {
         playerVfx.PlayFireballMuzzleVfx();
     }
 
-    // Spawns a pooled Fireball projectile and applies horizontal cast recoil to the Rigidbody2D.
+    /// <summary>
+    /// Spawns a pooled Fireball projectile and applies horizontal cast recoil to the player rigidbody.
+    /// </summary>
     public void SpawnFireballProjectile()
     {
         if (fireballPrefab == null || entity == null) return;

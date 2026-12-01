@@ -4,11 +4,16 @@ using UnityEngine.UI;
 using DG.Tweening;
 using Lumenfall.Core;
 
-// Persistent HUD coordinator managing canvas camera binding and EventBus-driven HUD visibility/refresh.
+/// <summary>
+/// Persistent HUD coordinator managing canvas camera binding and <see cref="EventBus"/>-driven HUD visibility and refresh.
+/// </summary>
 public class UIManager : PersistentSingleton<UIManager>
 {
     [SerializeField] private Image fadeIn;
 
+    /// <summary>
+    /// Initializes persistent singleton state and binds child HUD canvases to the active main camera.
+    /// </summary>
     protected override void Awake()
     {
         base.Awake();
@@ -17,7 +22,9 @@ public class UIManager : PersistentSingleton<UIManager>
         SetupCanvasCamera();
     }
 
-    // Binds child ScreenSpaceCamera canvases to the active main camera without querying scene-specific controllers.
+    /// <summary>
+    /// Binds child canvases to ScreenSpaceCamera using the active main camera without querying scene-specific controllers.
+    /// </summary>
     public void SetupCanvasCamera()
     {
         Camera targetCamera = Camera.main;
@@ -35,7 +42,10 @@ public class UIManager : PersistentSingleton<UIManager>
         }
     }
 
-    // Shows or hides all child HUD canvases and triggers a HUD refresh when activated.
+    /// <summary>
+    /// Shows or hides all child HUD canvases and triggers a HUD refresh when activated.
+    /// </summary>
+    /// <param name="active"><c>true</c> to show HUD canvases; <c>false</c> to hide them.</param>
     public void SetHUDActive(bool active)
     {
         Canvas[] canvases = GetComponentsInChildren<Canvas>(true);
@@ -50,7 +60,9 @@ public class UIManager : PersistentSingleton<UIManager>
         }
     }
 
-    // Rebinds canvas cameras and broadcasts HudRefreshRequestedEvent so gameplay components re-publish HUD state.
+    /// <summary>
+    /// Rebinds canvas cameras and broadcasts <see cref="HudRefreshRequestedEvent"/> so gameplay components re-publish HUD state.
+    /// </summary>
     public void RefreshHUD()
     {
         SetupCanvasCamera();

@@ -1,7 +1,9 @@
 using System;
 using UnityEngine;
 
-// Evaluates look-up and look-down vertical camera scouting offsets while standing still.
+/// <summary>
+/// Evaluates look-up and look-down vertical camera scouting offsets while standing still.
+/// </summary>
 [Serializable]
 public class CameraScoutingModule
 {
@@ -24,7 +26,9 @@ public class CameraScoutingModule
     private float lookDownTimer;
     private float currentOffsetY;
 
-    // Clears pending scouting timers and vertical offset immediately (e.g., on camera snap).
+    /// <summary>
+    /// Clears pending scouting timers and vertical offset immediately (for example on camera snap).
+    /// </summary>
     public void Reset()
     {
         lookUpTimer = 0f;
@@ -32,7 +36,13 @@ public class CameraScoutingModule
         currentOffsetY = 0f;
     }
 
-    // Updates hold timers and returns the smoothed vertical scouting offset for this frame.
+    /// <summary>
+    /// Updates hold timers and returns the smoothed vertical scouting offset for the current frame.
+    /// </summary>
+    /// <param name="deltaTime">Frame delta time in seconds.</param>
+    /// <param name="player">Tracked player reference used for input and ground state checks.</param>
+    /// <param name="targetRb">Tracked target rigidbody used to verify stationary grounding.</param>
+    /// <returns>Current smoothed vertical world-space camera offset.</returns>
     public float Evaluate(float deltaTime, Player player, Rigidbody2D targetRb)
     {
         if (!enableScouting)

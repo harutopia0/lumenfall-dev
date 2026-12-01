@@ -1,19 +1,30 @@
 using System.Collections;
 using UnityEngine;
 
-// Controls screen fade overlay alpha and transition fade coroutines for SceneTransitionManager.
+/// <summary>
+/// Controls screen fade overlay alpha and unscaled transition fade coroutines for <see cref="SceneTransitionManager"/>.
+/// </summary>
 public class TransitionFadeHelper
 {
     private readonly CanvasGroup fadeCanvasGroup;
     private readonly float fadeDuration;
 
+    /// <summary>
+    /// Initializes a fade helper bound to a persistent <see cref="CanvasGroup"/>.
+    /// </summary>
+    /// <param name="fadeCanvasGroup">Target overlay CanvasGroup.</param>
+    /// <param name="fadeDuration">Fade transition duration in seconds.</param>
     public TransitionFadeHelper(CanvasGroup fadeCanvasGroup, float fadeDuration)
     {
         this.fadeCanvasGroup = fadeCanvasGroup;
         this.fadeDuration = fadeDuration;
     }
 
-    // Sets fade overlay alpha and raycast blocking immediately.
+    /// <summary>
+    /// Sets fade overlay opacity and raycast blocking immediately.
+    /// </summary>
+    /// <param name="alpha">Normalized alpha value in [0, 1].</param>
+    /// <param name="blockRaycasts">Whether pointer raycasts should be intercepted by the overlay.</param>
     public void SetAlpha(float alpha, bool blockRaycasts)
     {
         if (fadeCanvasGroup == null) return;
@@ -22,7 +33,12 @@ public class TransitionFadeHelper
         fadeCanvasGroup.blocksRaycasts = blockRaycasts;
     }
 
-    // Interpolates fade overlay alpha between fromAlpha and toAlpha over fadeDuration using unscaled time.
+    /// <summary>
+    /// Interpolates fade overlay opacity from <paramref name="fromAlpha"/> to <paramref name="toAlpha"/> using unscaled time.
+    /// </summary>
+    /// <param name="fromAlpha">Starting alpha opacity.</param>
+    /// <param name="toAlpha">Target alpha opacity.</param>
+    /// <returns>Coroutine enumerator advancing over <see cref="fadeDuration"/> seconds.</returns>
     public IEnumerator FadeRoutine(float fromAlpha, float toAlpha)
     {
         if (fadeCanvasGroup == null) yield break;

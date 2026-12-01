@@ -1,11 +1,23 @@
 using UnityEngine;
 
+/// <summary>
+/// Shared grounded state handling spell casting, Focus entry, falling off ledges, buffered jumps, attacks, and Super Dash.
+/// </summary>
 public class Player_GroundedState : PlayerState
 {
+    /// <summary>
+    /// Initializes a new grounded state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_GroundedState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Restores air-dash and double-jump availability upon entering any grounded state.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -15,6 +27,9 @@ public class Player_GroundedState : PlayerState
 
     }
 
+    /// <summary>
+    /// Checks grounded ability inputs and transition conditions for spells, Focus, falling, jumping, slashing, and Super Dash.
+    /// </summary>
     public override void Update()
     {
         base.Update();
@@ -28,7 +43,7 @@ public class Player_GroundedState : PlayerState
 
         if (input.Player.Focus.WasPressedThisFrame() && player.health.CanHeal())
         {
-            if (player.soul != null && player.soul.HasEnoughSoul(Player_Soul.FocusSoulCost))
+            if (player.soul != null && player.soul.HasEnoughSoul(player.soul.FocusSoulCost))
             {
                 stateMachine.ChangeState(player.focusChargeState);
                 return;

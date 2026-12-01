@@ -2,10 +2,16 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
-// Resolves room spawn points, player activation/input gating, and initial camera lock area placement.
+/// <summary>
+/// Resolves room spawn points, player activation/input gating, and initial camera lock area placement.
+/// </summary>
 public static class PlayerSpawnResolver
 {
-    // Enables or disables the Player GameObject and synchronizes input state accordingly.
+    /// <summary>
+    /// Enables or disables the active <see cref="Player"/> GameObject and synchronizes input state accordingly.
+    /// </summary>
+    /// <param name="active"><c>true</c> to activate the player GameObject; <c>false</c> to deactivate it.</param>
+    /// <param name="enableInput">Whether input should also be enabled when activating the player.</param>
     public static void SetPlayerActive(bool active, bool enableInput = true)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
@@ -15,14 +21,22 @@ public static class PlayerSpawnResolver
         SetPlayerInputEnabled(player, active && enableInput);
     }
 
-    // Enables or disables player input actions on the active Player instance.
+    /// <summary>
+    /// Enables or disables player input actions on the active <see cref="Player"/> instance.
+    /// </summary>
+    /// <param name="enabled"><c>true</c> to enable player input actions; <c>false</c> to disable them.</param>
     public static void SetPlayerInputEnabled(bool enabled)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
         SetPlayerInputEnabled(player, enabled);
     }
 
-    // Places the Player at the matching SpawnPoint in targetScene and notifies camera bounds via EventBus.
+    /// <summary>
+    /// Places the <see cref="Player"/> at the resolved <see cref="SpawnPoint"/> in <paramref name="targetScene"/> and notifies camera bounds via <see cref="EventBus"/>.
+    /// </summary>
+    /// <param name="spawnPointName">Primary spawn point object name requested by the incoming transition.</param>
+    /// <param name="defaultSpawnPointName">Fallback spawn point object name when <paramref name="spawnPointName"/> is missing.</param>
+    /// <param name="targetScene">Newly loaded destination scene to search for spawn markers and camera zones.</param>
     public static void PlacePlayerInScene(string spawnPointName, string defaultSpawnPointName, Scene targetScene)
     {
         GameObject spawnPoint = ResolveSpawnPointObject(spawnPointName, defaultSpawnPointName, targetScene);

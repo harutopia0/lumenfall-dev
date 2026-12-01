@@ -1,10 +1,15 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-// Pure FSM state handling spike hazard impact, quick screen fade, teleport to respawn marker, and return to idle.
-// Driven via Phase + stateTimer in Update/PhysicsUpdate with full cleanup in Exit.
+/// <summary>
+/// Pure FSM state handling spike hazard impact, quick screen fade via <see cref="EventBus"/>, teleport to respawn marker, and return to idle.
+/// Driven via internal phase and <c>stateTimer</c> with full physics and input restoration in <see cref="Exit"/>.
+/// </summary>
 public class Player_SpikeHitState : PlayerState
 {
+    /// <summary>
+    /// Gets whether dashing is permitted during hazard respawn; always <c>false</c>.
+    /// </summary>
     public override bool CanDashDuringState => false;
 
     private enum Phase
@@ -21,16 +26,29 @@ public class Player_SpikeHitState : PlayerState
     private Vector3 respawnPosition;
     private Phase currentPhase;
 
+    /// <summary>
+    /// Initializes a new spike hazard respawn state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_SpikeHitState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Assigns the target world coordinate to teleport to once the screen fades out.
+    /// </summary>
+    /// <param name="position">Safe ground respawn world position.</param>
     public void SetRespawnPosition(Vector3 position)
     {
         respawnPosition = position;
     }
 
+    /// <summary>
+    /// Disables input and physics simulation, plays hit-flash/shake feedback, and starts the impact phase timer.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -47,6 +65,9 @@ public class Player_SpikeHitState : PlayerState
         stateTimer = ImpactDuration;
     }
 
+    /// <summary>
+    /// Keeps rigidbody velocity zeroed throughout the spike hit sequence.
+    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
@@ -54,6 +75,9 @@ public class Player_SpikeHitState : PlayerState
         rb.linearVelocity = Vector2.zero;
     }
 
+    /// <summary>
+    /// Advances impact -> fade-out -> respawn teleport -> fade-in phases cleanly across frames.
+    /// </summary>
     public override void Update()
     {
         base.Update();
@@ -72,31 +96,44 @@ public class Player_SpikeHitState : PlayerState
                 break;
 
             case Phase.FadeOut:
-                float fadeOutProgress = 1f - Mathf.Clamp01(stateTimer / FadeDuration);
-                EventBus.Publish(new ScreenFadeSetEvent(fadeOutProgress, true));
-
-                if (stateTimer <= 0f)
-                {
-                    TeleportPlayerToSafePoint();
-                    currentPhase = Phase.FadeIn;
-                    stateTimer = FadeDuration;
-                }
+                StepFadeOut();
                 break;
 
             case Phase.FadeIn:
-                float fadeInAlpha = Mathf.Clamp01(stateTimer / FadeDuration);
-                EventBus.Publish(new ScreenFadeSetEvent(fadeInAlpha, fadeInAlpha > 0f));
-
-                if (stateTimer <= 0f)
-                {
-                    EventBus.Publish(new ScreenFadeSetEvent(0f, false));
-                    player.health?.GrantHazardRespawnInvincibility();
-                    stateMachine.ChangeState(player.idleState);
-                }
+                StepFadeIn();
                 break;
         }
     }
 
+    private void StepFadeOut()
+    {
+        float fadeOutProgress = 1f - Mathf.Clamp01(stateTimer / FadeDuration);
+        EventBus.Publish(new ScreenFadeSetEvent(fadeOutProgress, true));
+
+        if (stateTimer <= 0f)
+        {
+            TeleportPlayerToSafePoint();
+            currentPhase = Phase.FadeIn;
+            stateTimer = FadeDuration;
+        }
+    }
+
+    private void StepFadeIn()
+    {
+        float fadeInAlpha = Mathf.Clamp01(stateTimer / FadeDuration);
+        EventBus.Publish(new ScreenFadeSetEvent(fadeInAlpha, fadeInAlpha > 0f));
+
+        if (stateTimer <= 0f)
+        {
+            EventBus.Publish(new ScreenFadeSetEvent(0f, false));
+            player.health?.GrantHazardRespawnInvincibility();
+            stateMachine.ChangeState(player.idleState);
+        }
+    }
+
+    /// <summary>
+    /// Restores gravity scale, physics simulation, overlay alpha, and player input if still alive.
+    /// </summary>
     public override void Exit()
     {
         base.Exit();

@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
-// Orchestrates additive room loading, scene transitions, fade overlays, and transition events via EventBus.
+/// <summary>
+/// Orchestrates additive room loading, scene transitions, screen fade overlays, and transition events via <see cref="EventBus"/>.
+/// </summary>
 public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager>
 {
     [Header("Scene Configuration")]
@@ -26,6 +28,9 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
     private string currentLoadedRoomScene;
     private string persistentSceneName;
 
+    /// <summary>
+    /// Initializes persistent singleton ownership and the fade helper overlay.
+    /// </summary>
     protected override void Awake()
     {
         persistentSceneName = gameObject.scene.name;
@@ -87,14 +92,22 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         }
     }
 
-    // Returns true if sceneName matches the configured Main Menu scene.
+    /// <summary>
+    /// Determines whether <paramref name="sceneName"/> matches the configured Main Menu scene.
+    /// </summary>
+    /// <param name="sceneName">Scene name to check.</param>
+    /// <returns><c>true</c> if <paramref name="sceneName"/> matches <see cref="menuSceneName"/>.</returns>
     public bool IsMenuScene(string sceneName)
     {
         return !string.IsNullOrEmpty(sceneName) &&
                string.Equals(sceneName, menuSceneName, System.StringComparison.OrdinalIgnoreCase);
     }
 
-    // Returns true when sceneName represents a playable room (neither menu nor persistent core).
+    /// <summary>
+    /// Determines whether <paramref name="sceneName"/> represents a playable gameplay room (neither menu nor persistent core).
+    /// </summary>
+    /// <param name="sceneName">Scene name to classify.</param>
+    /// <returns><c>true</c> for playable room scenes; otherwise <c>false</c>.</returns>
     public bool IsGameplayScene(string sceneName)
     {
         if (string.IsNullOrEmpty(sceneName)) return false;
@@ -103,13 +116,21 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         return true;
     }
 
-    // Fades out the current room, unloads it, loads nextSceneName additively, places the player, and fades back in.
+    /// <summary>
+    /// Fades out the active room, unloads it, loads <paramref name="nextSceneName"/> additively, places the player, and fades back in.
+    /// </summary>
+    /// <param name="nextSceneName">Destination scene name to load.</param>
+    /// <param name="targetSpawnPointName">Spawn point identifier inside <paramref name="nextSceneName"/>.</param>
     public void TransitionToScene(string nextSceneName, string targetSpawnPointName)
     {
         StartCoroutine(TransitionRoutine(nextSceneName, targetSpawnPointName));
     }
 
-    // Sets the persistent transition fade overlay alpha and raycast blocking directly.
+    /// <summary>
+    /// Sets the persistent transition fade overlay alpha and raycast blocking immediately.
+    /// </summary>
+    /// <param name="alpha">Fade overlay opacity clamped to [0, 1].</param>
+    /// <param name="blockRaycasts">Whether UI raycasts should be blocked while faded.</param>
     public void SetFadeAlpha(float alpha, bool blockRaycasts)
     {
         fadeHelper?.SetAlpha(alpha, blockRaycasts);

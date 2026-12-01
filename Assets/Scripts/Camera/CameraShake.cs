@@ -1,7 +1,9 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-// Perlin-noise trauma camera shake component decoupled from gameplay callers via EventBus.
+/// <summary>
+/// Perlin-noise trauma camera shake component decoupled from gameplay callers via <see cref="EventBus"/>.
+/// </summary>
 public class CameraShake : MonoBehaviour
 {
     [Header("Trauma Shake Model")]
@@ -34,13 +36,21 @@ public class CameraShake : MonoBehaviour
         AddTrauma(evt.Trauma);
     }
 
-    // Adds trauma intensity in [0, 1] to the active shake impulse.
+    /// <summary>
+    /// Adds trauma intensity clamped to [0, 1] to the active camera shake impulse.
+    /// </summary>
+    /// <param name="amount">Trauma intensity impulse to accumulate.</param>
     public void AddTrauma(float amount)
     {
         trauma = Mathf.Clamp01(trauma + amount);
     }
 
-    // Advances trauma decay and outputs translational and Z-rotational offsets for this frame.
+    /// <summary>
+    /// Advances trauma decay and outputs translational and Z-rotational shake offsets for the current frame.
+    /// </summary>
+    /// <param name="deltaTime">Frame delta time in seconds.</param>
+    /// <param name="posOffset">Resulting world-space XY shake offset.</param>
+    /// <param name="angleZ">Resulting Z-axis roll angle in degrees.</param>
     public void EvaluateShake(float deltaTime, out Vector3 posOffset, out float angleZ)
     {
         posOffset = Vector3.zero;

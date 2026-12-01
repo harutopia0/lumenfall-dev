@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Marks a safe ground position where the player respawns after touching a spike hazard.
-// Tracks active markers in loaded scenes to resolve the nearest point without allocations.
+/// <summary>
+/// Marks a safe ground position where the player respawns after touching a spike hazard.
+/// Automatically tracks active markers in loaded scenes to resolve the nearest point without allocations.
+/// </summary>
 public class HazardRespawnMarker : MonoBehaviour
 {
     private static readonly List<HazardRespawnMarker> activeMarkers = new List<HazardRespawnMarker>();
@@ -32,6 +34,9 @@ public class HazardRespawnMarker : MonoBehaviour
 
     private readonly PlayerSilhouetteGizmoDrawer silhouetteDrawer = new PlayerSilhouetteGizmoDrawer();
 
+    /// <summary>
+    /// Gets the world-space respawn position marked by this transform.
+    /// </summary>
     public Vector3 RespawnPosition => transform.position;
 
 #if UNITY_EDITOR
@@ -60,7 +65,11 @@ public class HazardRespawnMarker : MonoBehaviour
         activeMarkers.Remove(this);
     }
 
-    // Returns the nearest active HazardRespawnMarker to the specified world position, or null if none exist.
+    /// <summary>
+    /// Finds the nearest active <see cref="HazardRespawnMarker"/> to <paramref name="worldPosition"/>.
+    /// </summary>
+    /// <param name="worldPosition">Reference world position used for distance comparison.</param>
+    /// <returns>The closest enabled marker, or <c>null</c> if none are active.</returns>
     public static HazardRespawnMarker FindNearest(Vector2 worldPosition)
     {
         HazardRespawnMarker bestMarker = null;

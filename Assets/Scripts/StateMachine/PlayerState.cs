@@ -1,12 +1,25 @@
 using UnityEngine;
 
+/// <summary>
+/// Abstract base class for all <see cref="Player"/> FSM states providing shared dash checks,
+/// vertical velocity animator syncing, and spell cast dispatch.
+/// </summary>
 public abstract class PlayerState : EntityState
 {
     protected Player player;
     protected PlayerInputSet input;
 
+    /// <summary>
+    /// Gets whether the player can initiate a regular dash while in this state.
+    /// </summary>
     public virtual bool CanDashDuringState => true;
 
+    /// <summary>
+    /// Initializes a new player state bound to <paramref name="player"/> and <paramref name="stateMachine"/>.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> controller.</param>
+    /// <param name="stateMachine">Parent FSM controller.</param>
+    /// <param name="animBoolName">Animator boolean parameter controlled by this state.</param>
     public PlayerState(Player player, StateMachine stateMachine, string animBoolName) : base(stateMachine, animBoolName)
     {
         this.player = player;
@@ -16,6 +29,9 @@ public abstract class PlayerState : EntityState
         this.input = player.input;
     }
 
+    /// <summary>
+    /// Runs base entity state updates and transitions to <see cref="Player.dashState"/> if dash input is valid.
+    /// </summary>
     public override void Update()
     {
         base.Update();
@@ -26,6 +42,9 @@ public abstract class PlayerState : EntityState
         }
     }
 
+    /// <summary>
+    /// Synchronizes animator <c>yVelocity</c> float parameter from the player rigidbody.
+    /// </summary>
     public override void UpdateAnimationParameters()
     {
         base.UpdateAnimationParameters();
@@ -33,6 +52,10 @@ public abstract class PlayerState : EntityState
         anim.SetFloat("yVelocity", rb.linearVelocity.y);
     }
 
+    /// <summary>
+    /// Attempts to consume spell SOUL cost via <see cref="Player_Spells.TryConsumeSpell"/> and transition to the resolved spell state.
+    /// </summary>
+    /// <returns><c>true</c> if a spell was cast and state transitioned; otherwise <c>false</c>.</returns>
     protected bool TryTransitionToSpellState()
     {
         if (!player.spells.TryConsumeSpell(player.moveInput, out Player_Spells.SpellCastType spellType))

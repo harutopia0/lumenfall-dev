@@ -1,43 +1,81 @@
 using UnityEngine;
 
-public class Player_FocusGetOnceState : PlayerState
+/// <summary>
+/// Plays the post-heal recovery beat after the first Focus mask and transitions into continuous healing if held.
+/// </summary>
+public class Player_FocusGetOnceState : Player_FocusState
 {
-    public override bool CanDashDuringState => false;
+    private bool isDrainingNextMask;
 
+    /// <summary>
+    /// Initializes a new Focus single-heal recovery state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_FocusGetOnceState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Begins progressive SOUL drain for the next mask immediately when Focus stays held and more healing is available.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
-        player.SetVelocity(0f, 0f);
+
+        isDrainingNextMask = input.Player.Focus.IsPressed()
+            && player.health.CanHeal()
+            && HasEnoughSoulForFullCost();
+
+        if (isDrainingNextMask)
+        {
+            BeginSoulDrain(FOCUS_GET_LOOP_DURATION);
+        }
     }
 
-    public override void PhysicsUpdate()
-    {
-        base.PhysicsUpdate();
-        player.SetVelocity(0f, 0f);
-    }
-
+    /// <summary>
+    /// Steps any active continuation drain, stops draining without cutting the clip if released,
+    /// and transitions either to <see cref="Player.focusGetState"/> or <see cref="Player.idleState"/> on trigger.
+    /// </summary>
     public override void Update()
     {
         base.Update();
 
         if (stateMachine.currentState != this) return;
 
-        if (triggerCalled)
+        if (isDrainingNextMask)
         {
-            bool hasEnoughSoul = player.soul == null || player.soul.HasEnoughSoul(Player_Soul.FocusSoulCost);
-            if (input.Player.Focus.IsPressed() && player.health.CanHeal() && hasEnoughSoul)
+            if (!input.Player.Focus.IsPressed())
             {
-                stateMachine.ChangeState(player.focusGetState);
+                isDrainingNextMask = false;
+                RefundIfWithinReactionGrace();
             }
-            else
+            else if (!StepSoulDrain(Time.deltaTime))
             {
-                stateMachine.ChangeState(player.idleState);
+                isDrainingNextMask = false;
             }
         }
+
+        if (triggerCalled)
+        {
+            CompleteRecoveryPhase();
+        }
+    }
+
+    private void CompleteRecoveryPhase()
+    {
+        if (isDrainingNextMask
+            && input.Player.Focus.IsPressed()
+            && player.health.CanHeal()
+            && HasAvailableSoul(RemainingDrainCost))
+        {
+            TransferSoulDrainTo(player.focusGetState);
+            stateMachine.ChangeState(player.focusGetState);
+            return;
+        }
+
+        stateMachine.ChangeState(player.idleState);
     }
 }

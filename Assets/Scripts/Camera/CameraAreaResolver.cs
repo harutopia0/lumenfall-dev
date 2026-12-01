@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Manages CameraLockArea overlap resolution, room transitions, and viewport clamping.
+/// <summary>
+/// Manages <see cref="CameraLockArea"/> overlap resolution, room transition blending, and viewport clamping.
+/// </summary>
 public class CameraAreaResolver : MonoBehaviour
 {
     [Header("Room Transition Smoothing")]
@@ -18,16 +20,24 @@ public class CameraAreaResolver : MonoBehaviour
     private float transitionTimer;
     private Vector2 transitionStartPos;
 
+    /// <summary>
+    /// Gets whether a room-to-room camera transition blend is currently active.
+    /// </summary>
     public bool IsTransitioning => isTransitioning;
 
-    // Aborts any active room transition blend without changing the current lock area.
+    /// <summary>
+    /// Aborts any active room transition blend without modifying the resolved <see cref="CameraLockArea"/>.
+    /// </summary>
     public void CancelTransition()
     {
         isTransitioning = false;
         transitionTimer = 0f;
     }
 
-    // Scans active CameraLockArea triggers at scene startup to lock onto the area containing target.
+    /// <summary>
+    /// Scans active <see cref="CameraLockArea"/> triggers at scene startup to lock onto zones containing <paramref name="target"/>.
+    /// </summary>
+    /// <param name="target">Tracked target transform used to determine initial enclosing areas.</param>
     public void InitializeAreasForTarget(Transform target)
     {
         if (target == null) return;
@@ -43,7 +53,11 @@ public class CameraAreaResolver : MonoBehaviour
         }
     }
 
-    // Registers an overlapping CameraLockArea and updates the resolved active zone.
+    /// <summary>
+    /// Registers an overlapping <see cref="CameraLockArea"/> candidate and updates the active zone.
+    /// </summary>
+    /// <param name="area">Zone trigger overlapping the target.</param>
+    /// <param name="target">Tracked target transform for seam evaluation.</param>
     public void RegisterArea(CameraLockArea area, Transform target)
     {
         if (area == null) return;
@@ -55,7 +69,11 @@ public class CameraAreaResolver : MonoBehaviour
         UpdateCurrentArea(target);
     }
 
-    // Removes a CameraLockArea from active overlaps and re-evaluates the active zone.
+    /// <summary>
+    /// Removes a <see cref="CameraLockArea"/> candidate from active overlaps and re-evaluates the active zone.
+    /// </summary>
+    /// <param name="area">Zone trigger exited or disabled.</param>
+    /// <param name="target">Tracked target transform for seam evaluation.</param>
     public void UnregisterArea(CameraLockArea area, Transform target)
     {
         if (activeAreas.Contains(area))
@@ -65,7 +83,10 @@ public class CameraAreaResolver : MonoBehaviour
         UpdateCurrentArea(target);
     }
 
-    // Forces the active camera area to newArea immediately and cancels pending transitions.
+    /// <summary>
+    /// Forces the active camera area to <paramref name="newArea"/> immediately and cancels any ongoing transition blend.
+    /// </summary>
+    /// <param name="newArea">Explicit zone to lock onto, or null to clear zone bounds.</param>
     public void ForceSetArea(CameraLockArea newArea)
     {
         activeAreas.Clear();
@@ -77,7 +98,10 @@ public class CameraAreaResolver : MonoBehaviour
         CancelTransition();
     }
 
-    // Re-evaluates which overlapping CameraLockArea owns the player when standing inside multiple areas.
+    /// <summary>
+    /// Re-evaluates which overlapping <see cref="CameraLockArea"/> owns <paramref name="target"/> when multiple zones overlap.
+    /// </summary>
+    /// <param name="target">Tracked target transform positioned across overlapping seams.</param>
     public void RefreshOverlapIfNeeded(Transform target)
     {
         if (activeAreas.Count > 1 && target != null)
@@ -86,7 +110,14 @@ public class CameraAreaResolver : MonoBehaviour
         }
     }
 
-    // Clamps position to stay inside the current CameraLockArea viewport bounds (centered if smaller than view).
+    /// <summary>
+    /// Clamps <paramref name="position"/> inside the active <see cref="CameraLockArea"/> viewport bounds, centering axes smaller than the view.
+    /// </summary>
+    /// <param name="position">Unclamped desired camera XY position.</param>
+    /// <param name="cam">Active camera providing orthographic size or FOV and aspect ratio.</param>
+    /// <param name="target">Tracked target transform used for perspective depth fallback.</param>
+    /// <param name="cameraDistanceZ">Camera world Z coordinate.</param>
+    /// <returns>Viewport-clamped XY position within current bounds.</returns>
     public Vector2 ClampToCurrentArea(Vector2 position, Camera cam, Transform target, float cameraDistanceZ)
     {
         if (currentArea == null || cam == null) return position;
@@ -107,14 +138,17 @@ public class CameraAreaResolver : MonoBehaviour
         return new Vector2(clampedX, clampedY);
     }
 
-    // Advances room-to-room curve interpolation while transitioning; returns false when idle.
-    public bool TryStepTransition(
-        Vector2 desiredCameraPos,
-        Rigidbody2D targetRb,
-        float fallVelocityThreshold,
-        float deltaTime,
-        out float outX,
-        out float outY)
+    /// <summary>
+    /// Advances room-to-room curve interpolation while transitioning between camera lock zones.
+    /// </summary>
+    /// <param name="desiredCameraPos">Target clamped camera XY position for the new area.</param>
+    /// <param name="targetRb">Optional target <see cref="Rigidbody2D"/> used to accelerate blends during fast traversal.</param>
+    /// <param name="fallVelocityThreshold">Downward velocity threshold triggering faster vertical catch-up.</param>
+    /// <param name="deltaTime">Frame delta time in seconds.</param>
+    /// <param name="outX">Interpolated camera X position when transitioning.</param>
+    /// <param name="outY">Interpolated camera Y position when transitioning.</param>
+    /// <returns><c>true</c> while a transition is active; <c>false</c> when idle.</returns>
+    public bool TryStepTransition(Vector2 desiredCameraPos, Rigidbody2D targetRb, float fallVelocityThreshold, float deltaTime, out float outX, out float outY)
     {
         if (!isTransitioning)
         {
@@ -123,36 +157,34 @@ public class CameraAreaResolver : MonoBehaviour
             return false;
         }
 
-        float transitionSpeedMult = 1f;
-        if (targetRb != null)
-        {
-            float vy = targetRb.linearVelocity.y;
-            float vx = Mathf.Abs(targetRb.linearVelocity.x);
-            if (vy < fallVelocityThreshold)
-            {
-                transitionSpeedMult += Mathf.Abs(vy) * 0.08f;
-            }
-            if (vx > 15f)
-            {
-                transitionSpeedMult += vx * 0.08f;
-            }
-        }
-
-        transitionTimer += deltaTime * transitionSpeedMult;
+        transitionTimer += deltaTime * ComputeTransitionSpeedMultiplier(targetRb, fallVelocityThreshold);
         float t = transitionDuration > 0f ? Mathf.Clamp01(transitionTimer / transitionDuration) : 1f;
-        float curveT = (transitionCurve != null && transitionCurve.length > 0)
-            ? transitionCurve.Evaluate(t)
-            : Mathf.SmoothStep(0f, 1f, t);
+        float curveT = EvaluateTransitionCurve(t);
 
         outX = Mathf.Lerp(transitionStartPos.x, desiredCameraPos.x, curveT);
         outY = Mathf.Lerp(transitionStartPos.y, desiredCameraPos.y, curveT);
 
-        if (t >= 1f)
-        {
-            isTransitioning = false;
-        }
-
+        if (t >= 1f) isTransitioning = false;
         return true;
+    }
+
+    private static float ComputeTransitionSpeedMultiplier(Rigidbody2D targetRb, float fallVelocityThreshold)
+    {
+        if (targetRb == null) return 1f;
+
+        float multiplier = 1f;
+        float vy = targetRb.linearVelocity.y;
+        float vx = Mathf.Abs(targetRb.linearVelocity.x);
+        if (vy < fallVelocityThreshold) multiplier += Mathf.Abs(vy) * 0.08f;
+        if (vx > 15f) multiplier += vx * 0.08f;
+        return multiplier;
+    }
+
+    private float EvaluateTransitionCurve(float normalizedTime)
+    {
+        return (transitionCurve != null && transitionCurve.length > 0)
+            ? transitionCurve.Evaluate(normalizedTime)
+            : Mathf.SmoothStep(0f, 1f, normalizedTime);
     }
 
     private void ChangeArea(CameraLockArea newArea)

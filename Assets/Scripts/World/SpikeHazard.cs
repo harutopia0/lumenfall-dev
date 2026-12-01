@@ -1,7 +1,9 @@
 using UnityEngine;
 
-// Trigger hazard for spike tilemaps or spike colliders (Layer 9: Spikes).
-// Deals hazard damage to the player and triggers FSM respawn to the nearest HazardRespawnMarker.
+/// <summary>
+/// Trigger hazard for spike tilemaps or spike colliders (Layer 9: Spikes).
+/// Deals hazard damage to the player and triggers FSM respawn to the nearest <see cref="HazardRespawnMarker"/>.
+/// </summary>
 public class SpikeHazard : MonoBehaviour
 {
     [Header("Hazard Settings")]
