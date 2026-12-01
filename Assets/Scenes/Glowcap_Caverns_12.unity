@@ -102065,7 +102065,7 @@ GameObject:
   - component: {fileID: 457659560}
   - component: {fileID: 457659559}
   m_Layer: 0
-  m_Name: Gate_L_To_Glowcap_Caverns_11
+  m_Name: Gate_To_Return
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -102101,7 +102101,7 @@ MonoBehaviour:
   targetSceneName: Glowcap_Caverns_11
   targetSpawnPointName: _Spawns/Right_Door
   showGizmos: 1
-  drawMode: 2
+  drawMode: 0
   gizmoColor: {r: 0, g: 0.7, b: 1, a: 0.25}
 --- !u!61 &457659560
 BoxCollider2D:
@@ -148116,37 +148116,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5090102614649292168, guid: 7f7d29cac4d6df043a318648fba8b6cc, type: 3}
   m_PrefabInstance: {fileID: 1114614680}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1121546407
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1121546408}
-  m_Layer: 0
-  m_Name: _HazardRespawns
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1121546408
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1121546407}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1123859075
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -166701,7 +166670,7 @@ GameObject:
   - component: {fileID: 1405927398}
   - component: {fileID: 1405927397}
   m_Layer: 0
-  m_Name: Gate_R_To_Glowcap_Caverns_13
+  m_Name: Gate_To_NextRoom
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -166737,7 +166706,7 @@ MonoBehaviour:
   targetSceneName: Glowcap_Caverns_13
   targetSpawnPointName: _Spawns/Left_Door
   showGizmos: 1
-  drawMode: 2
+  drawMode: 0
   gizmoColor: {r: 0, g: 0.7, b: 1, a: 0.25}
 --- !u!61 &1405927398
 BoxCollider2D:
@@ -249352,7 +249321,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraLockArea
   showGizmos: 1
-  drawMode: 2
+  drawMode: 0
   gizmoColor: {r: 0, g: 1, b: 0.5, a: 0.2}
 --- !u!61 &1866753036
 BoxCollider2D:
@@ -250163,6 +250132,20 @@ Tilemap:
     e31: 0
     e32: 0
     e33: 1
+--- !u!114 &1870068447
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1870068347}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 512acc603f0c4619ad7e85e644c74ebc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpikeHazard
+  damage: 1
+  overrideRespawnPoint: {fileID: 0}
 --- !u!1001 &1872212101
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -270587,18 +270570,3 @@ SceneRoots:
   - {fileID: 19056877}
   - {fileID: 311575331}
   - {fileID: 1629269170}
-  - {fileID: 1121546408}
---- !u!114 &1870068447
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1870068347}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 512acc603f0c4619ad7e85e644c74ebc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SpikeHazard
-  damage: 1
-  overrideRespawnPoint: {fileID: 0}
