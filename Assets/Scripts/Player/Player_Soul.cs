@@ -4,6 +4,8 @@ using Lumenfall.Core;
 
 public class Player_Soul : MonoBehaviour
 {
+    public const int FocusSoulCost = 33;
+
     [Header("Soul Settings")]
     [SerializeField] private int maxSoul = 99;
     [SerializeField] private int currentSoul = 0;

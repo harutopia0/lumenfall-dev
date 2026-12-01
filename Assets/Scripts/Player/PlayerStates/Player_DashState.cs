@@ -29,8 +29,10 @@ public class Player_DashState : PlayerState
         rb.gravityScale = 0;
 
         player.SetVelocity(player.dashSpeed * dashDir, 0);
+        player.HandleFlip(dashDir);
+        player.RefreshWallDetection();
 
-        player.playerVfx?.PlayDashVfx(player.transform.position, player.transform.rotation, player.facingDir);
+        player.playerVfx.PlayDashVfx(player.transform.position, player.transform.rotation, player.facingDir);
     }
 
     public override void PhysicsUpdate()
@@ -75,7 +77,7 @@ public class Player_DashState : PlayerState
 
     private void CancelDashIfNeeded()
     {
-        if (player.wallDetected)
+        if (player.wallDetected && player.facingDir == dashDir)
         {
             if (player.groundDetected)
             {

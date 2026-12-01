@@ -7,20 +7,28 @@ using UnityEngine.UI;
 public class StardustUIParticles : MaskableGraphic
 {
     [Header("Particle Settings")]
+    [Tooltip("Sprite texture used for stardust particles.")]
     [SerializeField] private Sprite particleSprite;
 
+    [Tooltip("Maximum number of particles emitted simultaneously.")]
     [SerializeField] private int maxParticles = 18;
 
+    [Tooltip("Center offset of the particle emission box.")]
     [SerializeField] private Vector2 emitterCenter = new Vector2(84f, -368.8f);
 
+    [Tooltip("Dimensions (width, height) of the particle emission box.")]
     [SerializeField] private Vector2 emitterSize = new Vector2(1200f, 450f);
 
+    [Tooltip("Minimum velocity (X, Y) for particles.")]
     [SerializeField] private Vector2 minSpeed = new Vector2(-70f, 30f);
 
+    [Tooltip("Maximum velocity (X, Y) for particles.")]
     [SerializeField] private Vector2 maxSpeed = new Vector2(-35f, 80f);
 
+    [Tooltip("Particle size range (min, max).")]
     [SerializeField] private Vector2 sizeRange = new Vector2(18f, 32f);
 
+    [Tooltip("Particle lifetime range in seconds (min, max).")]
     [SerializeField] private Vector2 lifetimeRange = new Vector2(7f, 11f);
 
     public override Texture mainTexture => particleSprite != null ? particleSprite.texture : s_WhiteTexture;

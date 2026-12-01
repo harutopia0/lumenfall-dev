@@ -1,6 +1,7 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+// Resets Animator and SpriteRenderer state when SD_Crystal_Prefab instances are recycled through PoolManager.
 [RequireComponent(typeof(PooledObject))]
 public class CrystalPooledObject : MonoBehaviour, IPoolable
 {

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
+// Shared hit-flash VFX component used across Player, Enemy, and Chest props.
 public class Entity_VFX : MonoBehaviour
 {
     [Header("On Damage VFX")]
@@ -17,7 +18,7 @@ public class Entity_VFX : MonoBehaviour
         sr = GetComponentInChildren<SpriteRenderer>();
         if (sr != null)
         {
-            originalMaterial = sr.material;
+            originalMaterial = sr.sharedMaterial;
         }
 
         if (onDamageMaterial != null)
@@ -26,6 +27,7 @@ public class Entity_VFX : MonoBehaviour
         }
     }
 
+    // Briefly swaps the entity renderer material to onDamageMaterial for onDamageVfxDuration seconds.
     public void PlayOnDamageVfx()
     {
         if (sr == null || runtimeDamageMaterial == null) return;

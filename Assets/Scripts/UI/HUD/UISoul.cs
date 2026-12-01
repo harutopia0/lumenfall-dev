@@ -48,9 +48,13 @@ public class UISoul : MonoBehaviour
     bool auraInitialized = false;
 
     [Header("Fill Mapping")]
+    [Tooltip("Shader _fillAmount at low soul level (lifted to prevent soul from appearing too low).")]
     [SerializeField] private float minShaderFill = 0.05f;
+    [Tooltip("Shader _fillAmount around 88% soul (keeps waves visible before max).")]
     [SerializeField] private float midShaderFill = 0.72f;
+    [Tooltip("Shader _fillAmount when soul is 100% max (submerges vessel so waves completely disappear).")]
     [SerializeField] private float maxShaderFill = 1.02f;
+    [Tooltip("Curvature exponent (< 1.0 lifts 33-soul / spell charges to match spherical volume).")]
     [SerializeField] private float fillCurvePower = 0.85f;
 
     [Header("Liquid Skin")]
@@ -99,6 +103,8 @@ public class UISoul : MonoBehaviour
             {
                 soulImage.material = soulMaterialInstance;
             }
+
+            ResetSoulMaterialDefaults();
         }
 
         if (chargeAura != null)
@@ -114,22 +120,28 @@ public class UISoul : MonoBehaviour
 
     private void Start()
     {
-        UpdateFluidColor(0f);
-
-        if (soulMaterial != null)
+        if (!isInitialized)
         {
-            currentFill = 0f;
-            newFill = 0f;
-            soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(0f));
-            soulMaterial.SetFloat("_fillAlpha", 0f);
-            soulMaterial.SetFloat("_glowMultiplier", 0f);
-            soulMaterial.SetFloat("_waveMultiplier", 1f);
-        }
+            UpdateFluidColor(0f);
+            ResetSoulMaterialDefaults();
 
-        if (pulseAnimation == null || !pulseAnimation.IsActive())
-        {
-            glowStrenght = 0f;
+            if (pulseAnimation == null || !pulseAnimation.IsActive())
+            {
+                glowStrenght = 0f;
+            }
         }
+    }
+
+    private void ResetSoulMaterialDefaults()
+    {
+        currentFill = 0f;
+        newFill = 0f;
+        if (soulMaterial == null) return;
+
+        soulMaterial.SetFloat("_fillAmount", RemapSoulToShaderFill(0f));
+        soulMaterial.SetFloat("_fillAlpha", 0f);
+        soulMaterial.SetFloat("_glowMultiplier", 0f);
+        soulMaterial.SetFloat("_waveMultiplier", 1f);
     }
 
     private void OnDisable()

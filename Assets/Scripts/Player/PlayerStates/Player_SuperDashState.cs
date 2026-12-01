@@ -21,11 +21,15 @@ public class Player_SuperDashState : PlayerState
         {
             player.Flip();
         }
+        else
+        {
+            player.RefreshWallDetection();
+        }
 
         launchDir = player.facingDir;
 
-        player.playerVfx?.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
-        player.playerVfx?.SetSuperDashTrail(true);
+        player.playerVfx.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
+        player.playerVfx.SetSuperDashTrail(true);
     }
 
     public override void PhysicsUpdate()
@@ -45,7 +49,7 @@ public class Player_SuperDashState : PlayerState
             return;
         }
 
-        if (player.wallDetected)
+        if (player.wallDetected && player.facingDir == launchDir)
         {
             stateMachine.ChangeState(player.superDashHitWallState);
             return;
@@ -56,7 +60,7 @@ public class Player_SuperDashState : PlayerState
     {
         base.Exit();
 
-        player.playerVfx?.SetSuperDashTrail(false);
+        player.playerVfx.SetSuperDashTrail(false);
         rb.gravityScale = player.defaultGravityScale;
     }
 }

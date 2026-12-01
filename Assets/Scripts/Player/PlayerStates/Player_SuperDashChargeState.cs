@@ -22,7 +22,7 @@ public class Player_SuperDashChargeState : PlayerState
         player.SetVelocity(0, 0);
 
         anim.SetBool("isWallCharge", isFromWall);
-        player.playerVfx?.SetSuperDashCharging(true, isFromWall);
+        player.playerVfx.SetSuperDashCharging(true, isFromWall);
     }
 
     public override void PhysicsUpdate()
@@ -63,6 +63,6 @@ public class Player_SuperDashChargeState : PlayerState
     {
         base.Exit();
         anim.SetBool("isWallCharge", false);
-        player.playerVfx?.SetSuperDashCharging(false);
+        player.playerVfx.SetSuperDashCharging(false);
     }
 }

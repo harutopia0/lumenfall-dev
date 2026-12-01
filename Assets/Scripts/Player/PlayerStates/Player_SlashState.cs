@@ -29,7 +29,7 @@ public class Player_SlashState : PlayerState
             anim.SetInteger("slashDirY", 0);
         }
 
-        player.playerVfx?.PlaySlashVfx(combat.currentAttackDir);
+        player.playerVfx.PlaySlashVfx(combat.currentAttackDir);
     }
 
     public override void PhysicsUpdate()

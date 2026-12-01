@@ -23,7 +23,7 @@ public class Player_ScreamState : PlayerState
         base.AnimationTrigger(triggerName);
         if (triggerName == "ScreamCast")
         {
-            player.spells?.TriggerScreamCast();
+            player.spells.TriggerScreamCast();
             EventBus.Publish(new CameraShakeEvent(0.45f));
         }
     }

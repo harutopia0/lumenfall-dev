@@ -20,10 +20,10 @@ public class Player_DiveLandState : PlayerState
 
         EventBus.Publish(new CameraShakeEvent(0.75f));
 
-        GameObject shockwave = player.spells?.TriggerDiveShockwave();
+        GameObject shockwave = player.spells.TriggerDiveShockwave();
         if (shockwave == null)
         {
-            player.spells?.CheckAndBreakFloor();
+            player.spells.CheckAndBreakFloor();
         }
     }
 

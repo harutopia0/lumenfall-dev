@@ -1,6 +1,8 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+// Pure FSM state handling spike hazard impact, quick screen fade, teleport to respawn marker, and return to idle.
+// Driven via Phase + stateTimer in Update/PhysicsUpdate with full cleanup in Exit.
 public class Player_SpikeHitState : PlayerState
 {
     public override bool CanDashDuringState => false;
@@ -65,13 +67,13 @@ public class Player_SpikeHitState : PlayerState
                 {
                     currentPhase = Phase.FadeOut;
                     stateTimer = FadeDuration;
-                    SceneTransitionManager.Instance?.SetFadeAlpha(0f, true);
+                    EventBus.Publish(new ScreenFadeSetEvent(0f, true));
                 }
                 break;
 
             case Phase.FadeOut:
                 float fadeOutProgress = 1f - Mathf.Clamp01(stateTimer / FadeDuration);
-                SceneTransitionManager.Instance?.SetFadeAlpha(fadeOutProgress, true);
+                EventBus.Publish(new ScreenFadeSetEvent(fadeOutProgress, true));
 
                 if (stateTimer <= 0f)
                 {
@@ -83,11 +85,11 @@ public class Player_SpikeHitState : PlayerState
 
             case Phase.FadeIn:
                 float fadeInAlpha = Mathf.Clamp01(stateTimer / FadeDuration);
-                SceneTransitionManager.Instance?.SetFadeAlpha(fadeInAlpha, fadeInAlpha > 0f);
+                EventBus.Publish(new ScreenFadeSetEvent(fadeInAlpha, fadeInAlpha > 0f));
 
                 if (stateTimer <= 0f)
                 {
-                    SceneTransitionManager.Instance?.SetFadeAlpha(0f, false);
+                    EventBus.Publish(new ScreenFadeSetEvent(0f, false));
                     player.health?.GrantHazardRespawnInvincibility();
                     stateMachine.ChangeState(player.idleState);
                 }
@@ -101,7 +103,7 @@ public class Player_SpikeHitState : PlayerState
 
         rb.gravityScale = player.defaultGravityScale;
         rb.simulated = true;
-        SceneTransitionManager.Instance?.SetFadeAlpha(0f, false);
+        EventBus.Publish(new ScreenFadeSetEvent(0f, false));
 
         if (player.health == null || !player.health.IsDead)
         {

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class Player_FocusGetOnceState : Player_GroundedState
+public class Player_FocusGetOnceState : PlayerState
 {
     public override bool CanDashDuringState => false;
 
@@ -29,7 +29,8 @@ public class Player_FocusGetOnceState : Player_GroundedState
 
         if (triggerCalled)
         {
-            if (input.Player.Focus.IsPressed() && player.health.CanHeal())
+            bool hasEnoughSoul = player.soul == null || player.soul.HasEnoughSoul(Player_Soul.FocusSoulCost);
+            if (input.Player.Focus.IsPressed() && player.health.CanHeal() && hasEnoughSoul)
             {
                 stateMachine.ChangeState(player.focusGetState);
             }

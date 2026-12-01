@@ -1,23 +1,28 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Lumenfall.Core;
 
+// Resolves room spawn points, player activation/input gating, and initial camera lock area placement.
 public static class PlayerSpawnResolver
 {
-    public static void SetPlayerActive(bool active)
+    // Enables or disables the Player GameObject and synchronizes input state accordingly.
+    public static void SetPlayerActive(bool active, bool enableInput = true)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
         if (player == null) return;
 
         player.gameObject.SetActive(active);
-        SetPlayerInputEnabled(player, active);
+        SetPlayerInputEnabled(player, active && enableInput);
     }
 
+    // Enables or disables player input actions on the active Player instance.
     public static void SetPlayerInputEnabled(bool enabled)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
         SetPlayerInputEnabled(player, enabled);
     }
 
+    // Places the Player at the matching SpawnPoint in targetScene and notifies camera bounds via EventBus.
     public static void PlacePlayerInScene(string spawnPointName, string defaultSpawnPointName, Scene targetScene)
     {
         GameObject spawnPoint = ResolveSpawnPointObject(spawnPointName, defaultSpawnPointName, targetScene);
@@ -50,9 +55,9 @@ public static class PlayerSpawnResolver
         Physics2D.SyncTransforms();
 
         CameraLockArea area = FindTargetAreaInScene(targetScene, targetPosition);
-        if (CameraController.Instance != null && area != null)
+        if (area != null)
         {
-            CameraController.Instance.ForceSetArea(area);
+            EventBus.Publish(new CameraForceAreaEvent(area));
         }
     }
 

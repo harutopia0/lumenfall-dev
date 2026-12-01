@@ -1,6 +1,8 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+// Core Player entity holding input bindings, FSM states, and coordinating Player components.
+[RequireComponent(typeof(Player_Spells), typeof(Player_VFX))]
 public class Player : Entity
 {
     public PlayerInputSet input { get; private set; }
@@ -86,6 +88,11 @@ public class Player : Entity
         spells = GetComponent<Player_Spells>();
         defaultGravityScale = rb.gravityScale;
 
+        InitializeStates();
+    }
+
+    private void InitializeStates()
+    {
         idleState = new Player_IdleState(this, stateMachine, "idle");
         runState = new Player_RunState(this, stateMachine, "run");
         jumpState = new Player_JumpState(this, stateMachine, "isMidAir");
@@ -137,14 +144,7 @@ public class Player : Entity
         stateMachine.Initalize(idleState);
     }
 
-    public void ChangeState(EntityState nextState)
-    {
-        if (nextState != null)
-        {
-            stateMachine.ChangeState(nextState);
-        }
-    }
-
+    // Broadcasts player death via EventBus and switches FSM to deadState.
     public override void EntityDeath()
     {
         base.EntityDeath();
@@ -152,6 +152,7 @@ public class Player : Entity
         stateMachine.ChangeState(deadState);
     }
 
+    // Returns true when the player is alive and not already dead or in spikeHitState.
     public bool CanTriggerSpikeHazard()
     {
         return stateMachine != null &&
@@ -161,6 +162,7 @@ public class Player : Entity
                !health.IsDead;
     }
 
+    // Applies spike hazard damage and transitions through FSM to Player_SpikeHitState if the player survives.
     public void TriggerSpikeHazard(Vector3 respawnPosition, int damage = 1)
     {
         if (!CanTriggerSpikeHazard()) return;

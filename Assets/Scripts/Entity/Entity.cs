@@ -139,6 +139,27 @@ public class Entity : MonoBehaviour, IKnockbackable
 
         float scaleX = (facingDirection == defaultFacing) ? 1f : -1f;
         transform.localScale = new Vector3(scaleX * Mathf.Abs(transform.localScale.x), transform.localScale.y, transform.localScale.z);
+        RefreshWallDetection();
+    }
+
+    // Re-evaluates wall detection immediately for the current facing direction (prevents stale FixedUpdate state after mid-frame flips).
+    public void RefreshWallDetection()
+    {
+        Vector2 originBase = rb != null ? rb.position : (Vector2)transform.position;
+        Vector2 wallOrigin = primaryWallCheck != null
+            ? originBase + (Vector2)(primaryWallCheck.position - transform.position)
+            : originBase;
+
+        if (secondaryWallCheck != null)
+        {
+            Vector2 secondaryWallOrigin = originBase + (Vector2)(secondaryWallCheck.position - transform.position);
+            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround)
+                    && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
+        }
+        else
+        {
+            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
+        }
     }
 
     private void HandleCollisionDetection()
@@ -157,20 +178,7 @@ public class Entity : MonoBehaviour, IKnockbackable
         RaycastHit2D groundHit = Physics2D.BoxCast(groundOrigin, groundBoxSize, 0f, Vector2.down, groundCheckDistance, whatIsGround);
         groundDetected = groundHit.collider != null;
 
-        Vector2 wallOrigin = primaryWallCheck != null
-            ? originBase + (Vector2)(primaryWallCheck.position - transform.position)
-            : originBase;
-
-        if (secondaryWallCheck != null)
-        {
-            Vector2 secondaryWallOrigin = originBase + (Vector2)(secondaryWallCheck.position - transform.position);
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround)
-                    && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
-        }
-        else
-        {
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
-        }
+        RefreshWallDetection();
     }
 
     protected virtual void OnDrawGizmos()

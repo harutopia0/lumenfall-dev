@@ -7,8 +7,10 @@ using UnityEngine;
 public class EditorPreviewCamera : MonoBehaviour
 {
     [Header("Tracking")]
+    [Tooltip("Toggles automatic tracking of Scene view center while in Edit mode.")]
     [SerializeField] private bool followSceneView = true;
 
+    [Tooltip("Camera distance on Z-axis relative to target plane.")]
     [SerializeField] private float cameraDistanceZ = -10f;
 
     private void OnEnable()

@@ -1,43 +1,59 @@
 using UnityEngine;
 using Lumenfall.Core;
 
-[RequireComponent(typeof(Camera))]
+// Core camera follow coordinator combining Cinemachine exponential damping, vertical asymmetry,
+// scouting offsets, area bounds via CameraAreaResolver, and trauma shake via CameraShake.
+[RequireComponent(typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake))]
 public class CameraController : Singleton<CameraController>
 {
     [Header("1. Tracking Target & Offset")]
+    [Tooltip("Target transform that the camera follows.")]
     [SerializeField] private Transform target;
 
+    [Tooltip("World-space offset applied to the target focus point.")]
     [SerializeField] private Vector2 targetOffset = new Vector2(0f, 3f);
 
     [Header("2. Cinemachine Damping")]
+    [Tooltip("Horizontal damping time using Cinemachine exponential decay.")]
     [SerializeField] private float dampingX = 1f;
 
+    [Tooltip("Vertical damping time for normal traversal.")]
     [SerializeField] private float dampingY = 1f;
 
     [Header("3. Vertical Asymmetry")]
+    [Tooltip("Enables distinct vertical damping and look-ahead logic for jumping and falling.")]
     [SerializeField] private bool enableVerticalAsymmetry = true;
 
+    [Tooltip("Vertical damping time when the target is ascending (jumping).")]
     [SerializeField] private float jumpDampingY = 1.4f;
 
+    [Tooltip("Base vertical damping time when the target begins falling.")]
     [SerializeField] private float fallDampingY = 0.25f;
 
+    [Tooltip("Tight vertical damping time during fast free fall to stay glued to the target.")]
     [SerializeField] private float fastFallDampingY = 0.05f;
 
+    [Tooltip("Maximum allowed vertical distance the target can drop below camera view before hard-locking.")]
     [SerializeField] private float maxFallLagDistance = 2.5f;
 
+    [Tooltip("Downwards look-ahead distance applied during rapid descent.")]
     [SerializeField] private float fallLeadDistance = 2.5f;
 
+    [Tooltip("Speed at which the fall lead offset smoothly glides back to zero upon landing.")]
     [SerializeField] private float fallLeadReturnSpeed = 6f;
 
+    [Tooltip("Downward vertical velocity threshold required to trigger falling camera behavior.")]
     [SerializeField] private float fallVelocityThreshold = -4f;
 
     [Header("4. Look Up & Look Down Scouting")]
     [SerializeField] private CameraScoutingModule scouting = new CameraScoutingModule();
 
     [Header("5. Anti-Jitter")]
+    [Tooltip("Automatically sets Rigidbody2D interpolation to Interpolate on target to eliminate physics jitter.")]
     [SerializeField] private bool autoEnableRigidbodyInterpolation = true;
 
     [Header("6. Camera Distance")]
+    [Tooltip("Z-axis world position of the camera relative to target.")]
     [SerializeField] private float cameraDistanceZ = -10f;
 
     private Camera cam;
@@ -63,17 +79,26 @@ public class CameraController : Singleton<CameraController>
     private void OnEnable()
     {
         EventBus.Subscribe<CameraSnapRequestedEvent>(OnSnapRequested);
+        EventBus.Subscribe<CameraAreaChangedEvent>(OnAreaChanged);
+        EventBus.Subscribe<CameraForceAreaEvent>(OnForceArea);
     }
 
     private void OnDisable()
     {
         EventBus.Unsubscribe<CameraSnapRequestedEvent>(OnSnapRequested);
+        EventBus.Unsubscribe<CameraAreaChangedEvent>(OnAreaChanged);
+        EventBus.Unsubscribe<CameraForceAreaEvent>(OnForceArea);
     }
 
-    private void OnSnapRequested(CameraSnapRequestedEvent _)
+    private void OnSnapRequested(CameraSnapRequestedEvent _) => SnapToTarget();
+
+    private void OnAreaChanged(CameraAreaChangedEvent evt)
     {
-        SnapToTarget();
+        if (evt.IsRegistered) RegisterArea(evt.Area);
+        else UnregisterArea(evt.Area);
     }
+
+    private void OnForceArea(CameraForceAreaEvent evt) => ForceSetArea(evt.Area);
 
     private void Start()
     {
@@ -85,10 +110,11 @@ public class CameraController : Singleton<CameraController>
             targetRb.interpolation = RigidbodyInterpolation2D.Interpolate;
         }
 
-        areaResolver?.InitializeAreasForTarget(target);
+        areaResolver.InitializeAreasForTarget(target);
         SnapToTarget();
     }
 
+    // Resolves target Transform, Rigidbody2D, and Player references if not yet assigned.
     public void EnsureTargetReferences()
     {
         if (target == null)
@@ -104,16 +130,20 @@ public class CameraController : Singleton<CameraController>
         }
     }
 
-    public void RegisterArea(CameraLockArea area) => areaResolver?.RegisterArea(area, target);
-    public void UnregisterArea(CameraLockArea area) => areaResolver?.UnregisterArea(area, target);
-    public void AddTrauma(float amount) => cameraShake?.AddTrauma(amount);
+    // Registers an active CameraLockArea overlap candidate.
+    public void RegisterArea(CameraLockArea area) => areaResolver.RegisterArea(area, target);
 
+    // Unregisters a CameraLockArea overlap candidate.
+    public void UnregisterArea(CameraLockArea area) => areaResolver.UnregisterArea(area, target);
+
+    // Replaces active areas with the specified lock area and snaps immediately to target.
     public void ForceSetArea(CameraLockArea newArea)
     {
-        areaResolver?.ForceSetArea(newArea);
+        areaResolver.ForceSetArea(newArea);
         SnapToTarget();
     }
 
+    // Cancels active transitions/scouting and snaps the camera directly to the clamped target position.
     public void SnapToTarget()
     {
         EnsureTargetReferences();
@@ -121,16 +151,11 @@ public class CameraController : Singleton<CameraController>
 
         if (cam == null) cam = GetComponent<Camera>();
 
-        areaResolver?.CancelTransition();
-        scouting?.Reset();
+        areaResolver.CancelTransition();
+        scouting.Reset();
         currentFallLeadOffset = 0f;
 
-        Vector2 desiredPos = (Vector2)target.position + targetOffset;
-        if (areaResolver != null)
-        {
-            desiredPos = areaResolver.ClampToCurrentArea(desiredPos, cam, target, cameraDistanceZ);
-        }
-
+        Vector2 desiredPos = areaResolver.ClampToCurrentArea((Vector2)target.position + targetOffset, cam, target, cameraDistanceZ);
         transform.position = new Vector3(desiredPos.x, desiredPos.y, cameraDistanceZ);
     }
 
@@ -140,25 +165,28 @@ public class CameraController : Singleton<CameraController>
         if (target == null) return;
         if (cam == null) cam = GetComponent<Camera>();
 
-        areaResolver?.RefreshOverlapIfNeeded(target);
-
         float deltaTime = Time.deltaTime;
-        float scoutOffsetY = scouting != null ? scouting.Evaluate(deltaTime, player, targetRb) : 0f;
-        float activeDampingY = EvaluateVerticalAsymmetry(deltaTime);
+        areaResolver.RefreshOverlapIfNeeded(target);
 
-        Vector2 desiredPos = (Vector2)target.position + targetOffset + new Vector2(0f, scoutOffsetY + currentFallLeadOffset);
-        if (areaResolver != null)
-        {
-            desiredPos = areaResolver.ClampToCurrentArea(desiredPos, cam, target, cameraDistanceZ);
-        }
+        Vector2 desiredPos = ComputeDesiredCameraPos(deltaTime, out float activeDampingY);
+        Vector2 followedPos = ResolveFollowPosition(desiredPos, activeDampingY, deltaTime);
+        ApplyTransformAndShake(followedPos, deltaTime);
+    }
 
+    private Vector2 ComputeDesiredCameraPos(float deltaTime, out float activeDampingY)
+    {
+        float scoutOffsetY = scouting.Evaluate(deltaTime, player, targetRb);
+        activeDampingY = EvaluateVerticalAsymmetry(deltaTime);
+
+        Vector2 rawDesired = (Vector2)target.position + targetOffset + new Vector2(0f, scoutOffsetY + currentFallLeadOffset);
+        return areaResolver.ClampToCurrentArea(rawDesired, cam, target, cameraDistanceZ);
+    }
+
+    private Vector2 ResolveFollowPosition(Vector2 desiredPos, float activeDampingY, float deltaTime)
+    {
         float newX;
         float newY;
-        if (areaResolver != null && areaResolver.TryStepTransition(desiredPos, targetRb, fallVelocityThreshold, deltaTime, out newX, out newY))
-        {
-            // Area transition handles position interpolation.
-        }
-        else
+        if (!areaResolver.TryStepTransition(desiredPos, targetRb, fallVelocityThreshold, deltaTime, out newX, out newY))
         {
             StepDampedFollow(desiredPos, activeDampingY, deltaTime, out newX, out newY);
         }
@@ -169,18 +197,13 @@ public class CameraController : Singleton<CameraController>
             if (newY > maxYPos) newY = maxYPos;
         }
 
-        if (areaResolver != null)
-        {
-            Vector2 clamped = areaResolver.ClampToCurrentArea(new Vector2(newX, newY), cam, target, cameraDistanceZ);
-            newX = clamped.x;
-            newY = clamped.y;
-        }
+        return areaResolver.ClampToCurrentArea(new Vector2(newX, newY), cam, target, cameraDistanceZ);
+    }
 
-        Vector3 shakeOffset = Vector3.zero;
-        float shakeAngleZ = 0f;
-        cameraShake?.EvaluateShake(deltaTime, out shakeOffset, out shakeAngleZ);
-
-        transform.position = new Vector3(newX, newY, cameraDistanceZ) + shakeOffset;
+    private void ApplyTransformAndShake(Vector2 basePos, float deltaTime)
+    {
+        cameraShake.EvaluateShake(deltaTime, out Vector3 shakeOffset, out float shakeAngleZ);
+        transform.position = new Vector3(basePos.x, basePos.y, cameraDistanceZ) + shakeOffset;
         transform.localRotation = Quaternion.Euler(0f, 0f, shakeAngleZ);
     }
 

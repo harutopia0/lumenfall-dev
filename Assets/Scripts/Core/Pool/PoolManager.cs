@@ -8,6 +8,7 @@ namespace Lumenfall.Core
     {
         private readonly Dictionary<GameObject, Queue<GameObject>> poolDictionary = new Dictionary<GameObject, Queue<GameObject>>();
         private readonly Dictionary<GameObject, GameObject> instanceToPrefabMap = new Dictionary<GameObject, GameObject>();
+        private readonly Dictionary<GameObject, PooledObject> instanceToPooledMap = new Dictionary<GameObject, PooledObject>();
 
         [Header("Pool Settings")]
         [SerializeField] private int defaultPoolSize = 10;
@@ -58,10 +59,9 @@ namespace Lumenfall.Core
             obj.transform.rotation = rotation;
             obj.SetActive(true);
 
-            IPoolable[] poolables = obj.GetComponentsInChildren<IPoolable>(true);
-            for (int i = 0; i < poolables.Length; i++)
+            if (instanceToPooledMap.TryGetValue(obj, out PooledObject pooled) && pooled != null)
             {
-                poolables[i].OnSpawnFromPool();
+                pooled.NotifySpawnFromPool();
             }
 
             return obj;
@@ -77,10 +77,9 @@ namespace Lumenfall.Core
                 return;
             }
 
-            IPoolable[] poolables = instance.GetComponentsInChildren<IPoolable>(true);
-            for (int i = 0; i < poolables.Length; i++)
+            if (instanceToPooledMap.TryGetValue(instance, out PooledObject pooled) && pooled != null)
             {
-                poolables[i].OnReturnToPool();
+                pooled.NotifyReturnToPool();
             }
 
             instance.SetActive(false);
@@ -101,6 +100,13 @@ namespace Lumenfall.Core
             StartCoroutine(DespawnRoutine(instance, delay));
         }
 
+        internal void UnregisterDestroyedInstance(GameObject instance)
+        {
+            if (ReferenceEquals(instance, null)) return;
+            instanceToPrefabMap.Remove(instance);
+            instanceToPooledMap.Remove(instance);
+        }
+
         private IEnumerator DespawnRoutine(GameObject instance, float delay)
         {
             yield return new WaitForSeconds(delay);
@@ -116,7 +122,9 @@ namespace Lumenfall.Core
                 pooled = obj.AddComponent<PooledObject>();
             }
             pooled.SourcePrefab = prefab;
+            pooled.EnsurePoolablesCached();
             instanceToPrefabMap[obj] = prefab;
+            instanceToPooledMap[obj] = pooled;
             return obj;
         }
 
@@ -132,6 +140,7 @@ namespace Lumenfall.Core
             }
             poolDictionary.Clear();
             instanceToPrefabMap.Clear();
+            instanceToPooledMap.Clear();
         }
     }
 }

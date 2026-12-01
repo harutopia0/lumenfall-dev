@@ -89,6 +89,8 @@ public class Player_Health : Entity_Health, IHealable
         EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
     }
 
+    // Applies environmental hazard damage, bypassing combat and spell i-frames so diving into spikes cannot stall.
+    // Returns true if the player survived and should respawn; false if fatal or already dead.
     public bool ApplyHazardDamage(int maskAmount = 1)
     {
         if (isDead || maskAmount <= 0) return false;
@@ -105,6 +107,7 @@ public class Player_Health : Entity_Health, IHealable
         return true;
     }
 
+    // Grants post-hazard invincibility frames after returning to a safe respawn marker.
     public void GrantHazardRespawnInvincibility()
     {
         if (!isDead && gameObject.activeInHierarchy)

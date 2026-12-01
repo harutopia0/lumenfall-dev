@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
 
+// Spawns and animates the Super Dash criss-cross crystal arch along nearby ground or wall corners.
+// Reuses active shrinking crystals when re-charged within the shrink window and recycles via PoolManager.
 public class SuperDashCrystalVFX : MonoBehaviour
 {
     private const float ShrinkDespawnDelay = 0.25f;
@@ -14,6 +16,24 @@ public class SuperDashCrystalVFX : MonoBehaviour
         public CornerType type;
         public float distance;
         public float edgeCoordinate;
+    }
+
+    private struct SurfaceContext
+    {
+        public bool isWallCharge;
+        public int facingDir;
+        public Vector2 centerPoint;
+        public bool hasNegativeCorner;
+        public bool hasPositiveCorner;
+        public CornerInfo negativeCorner;
+        public CornerInfo positiveCorner;
+    }
+
+    private struct CrystalHandle
+    {
+        public GameObject Obj;
+        public SpriteRenderer Sr;
+        public Animator Anim;
     }
 
     [Header("Super Dash Crystal Arch")]
@@ -28,7 +48,8 @@ public class SuperDashCrystalVFX : MonoBehaviour
     [SerializeField] private LayerMask surfaceLayer;
 
     private Entity entity;
-    private readonly List<GameObject> activeCrystals = new List<GameObject>();
+    private readonly List<CrystalHandle> activeCrystals = new List<CrystalHandle>();
+    private readonly List<int> sortedIndicesBuffer = new List<int>();
     private Coroutine spawnWaveCoroutine;
     private Coroutine disableCrystalsCoroutine;
     private bool hasPrewarmed;
@@ -43,48 +64,44 @@ public class SuperDashCrystalVFX : MonoBehaviour
         TryPrewarmPool();
     }
 
+    // Starts the wave growth routine when charging begins, or triggers shrink animation before pooling.
     public void SetCharging(bool charging, bool isWallCharge = false)
     {
+        StopRunningCoroutines();
+
         if (charging)
         {
-            if (disableCrystalsCoroutine != null)
-            {
-                StopCoroutine(disableCrystalsCoroutine);
-                disableCrystalsCoroutine = null;
-            }
-            if (spawnWaveCoroutine != null)
-            {
-                StopCoroutine(spawnWaveCoroutine);
-                spawnWaveCoroutine = null;
-            }
-
-            DespawnAllActiveCrystals();
             spawnWaveCoroutine = StartCoroutine(SpawnCrissCrossUArchWaveRoutine(isWallCharge));
+            return;
         }
-        else
+
+        ShrinkActiveCrystals();
+        disableCrystalsCoroutine = StartCoroutine(DespawnCrystalsAfterShrink(ShrinkDespawnDelay));
+    }
+
+    private void StopRunningCoroutines()
+    {
+        if (disableCrystalsCoroutine != null)
         {
-            if (spawnWaveCoroutine != null)
-            {
-                StopCoroutine(spawnWaveCoroutine);
-                spawnWaveCoroutine = null;
-            }
+            StopCoroutine(disableCrystalsCoroutine);
+            disableCrystalsCoroutine = null;
+        }
+        if (spawnWaveCoroutine != null)
+        {
+            StopCoroutine(spawnWaveCoroutine);
+            spawnWaveCoroutine = null;
+        }
+    }
 
-            for (int i = 0; i < activeCrystals.Count; i++)
+    private void ShrinkActiveCrystals()
+    {
+        for (int i = 0; i < activeCrystals.Count; i++)
+        {
+            CrystalHandle handle = activeCrystals[i];
+            if (handle.Obj != null && handle.Obj.activeSelf && handle.Anim != null)
             {
-                GameObject obj = activeCrystals[i];
-                if (obj == null) continue;
-                Animator anim = obj.GetComponent<Animator>();
-                if (anim != null && obj.activeSelf)
-                {
-                    anim.SetBool("charging", false);
-                }
+                handle.Anim.SetBool("charging", false);
             }
-
-            if (disableCrystalsCoroutine != null)
-            {
-                StopCoroutine(disableCrystalsCoroutine);
-            }
-            disableCrystalsCoroutine = StartCoroutine(DespawnCrystalsAfterShrink(ShrinkDespawnDelay));
         }
     }
 
@@ -106,33 +123,18 @@ public class SuperDashCrystalVFX : MonoBehaviour
     {
         for (int i = activeCrystals.Count - 1; i >= 0; i--)
         {
-            GameObject obj = activeCrystals[i];
+            GameObject obj = activeCrystals[i].Obj;
             if (obj == null) continue;
 
-            if (PoolManager.HasInstance)
-            {
-                PoolManager.Instance.Despawn(obj);
-            }
-            else
-            {
-                Destroy(obj);
-            }
+            if (PoolManager.HasInstance) PoolManager.Instance.Despawn(obj);
+            else Destroy(obj);
         }
         activeCrystals.Clear();
     }
 
     private void OnDisable()
     {
-        if (spawnWaveCoroutine != null)
-        {
-            StopCoroutine(spawnWaveCoroutine);
-            spawnWaveCoroutine = null;
-        }
-        if (disableCrystalsCoroutine != null)
-        {
-            StopCoroutine(disableCrystalsCoroutine);
-            disableCrystalsCoroutine = null;
-        }
+        StopRunningCoroutines();
         DespawnAllActiveCrystals();
     }
 
@@ -141,49 +143,16 @@ public class SuperDashCrystalVFX : MonoBehaviour
         if (crystalPrefab == null || crystalCount <= 0) yield break;
 
         TryPrewarmPool();
+        if (!TryResolveSurfaceContext(isWallCharge, out SurfaceContext context)) yield break;
 
-        LayerMask mask = surfaceLayer.value != 0 ? surfaceLayer : LayerMask.GetMask("Ground");
-        Vector2 origin = transform.position;
-        int facingDir = entity != null ? entity.facingDir : (transform.localScale.x < 0f ? 1 : -1);
-
-        Vector2 centerPoint;
-        bool hasLeftCorner = false, hasRightCorner = false;
-        CornerInfo leftCorner = default, rightCorner = default;
-
-        bool hasCornerUp = false, hasCornerDown = false;
-        CornerInfo cornerUp = default, cornerDown = default;
-
-        if (!isWallCharge)
-        {
-            RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, 2.5f, mask);
-            if (hit.collider == null) yield break;
-            centerPoint = hit.point;
-
-            hasLeftCorner = TryFindGroundCorner(centerPoint, -1f, groundSpreadWidth * 0.5f, mask, out leftCorner);
-            hasRightCorner = TryFindGroundCorner(centerPoint, 1f, groundSpreadWidth * 0.5f, mask, out rightCorner);
-        }
-        else
-        {
-            Vector2 wallDir = Vector2.right * facingDir;
-            RaycastHit2D hit = Physics2D.Raycast(origin, wallDir, 2.0f, mask);
-            if (hit.collider == null) yield break;
-            centerPoint = hit.point;
-
-            hasCornerUp = TryFindWallCorner(centerPoint, 1f, facingDir, wallSpreadHeight * 0.5f, mask, out cornerUp);
-            hasCornerDown = TryFindWallCorner(centerPoint, -1f, facingDir, wallSpreadHeight * 0.5f, mask, out cornerDown);
-        }
-
-        List<int> sortedIndices = new List<int>(crystalCount);
-        for (int i = 0; i < crystalCount; i++) sortedIndices.Add(i);
-
+        BuildSortedIndices();
         int midIndex = crystalCount / 2;
-        sortedIndices.Sort((a, b) => Mathf.Abs(a - midIndex).CompareTo(Mathf.Abs(b - midIndex)));
-
         int currentStep = 0;
 
-        foreach (int i in sortedIndices)
+        for (int slot = 0; slot < sortedIndicesBuffer.Count; slot++)
         {
-            int distFromCenter = Mathf.Abs(i - midIndex);
+            int index = sortedIndicesBuffer[slot];
+            int distFromCenter = Mathf.Abs(index - midIndex);
 
             if (distFromCenter > currentStep)
             {
@@ -191,116 +160,196 @@ public class SuperDashCrystalVFX : MonoBehaviour
                 currentStep = distFromCenter;
             }
 
-            ComputeCrystalPlacement(
-                i, isWallCharge, facingDir, centerPoint,
-                hasLeftCorner, hasRightCorner, leftCorner, rightCorner,
-                hasCornerUp, hasCornerDown, cornerUp, cornerDown,
-                out Vector3 targetPos, out Quaternion targetRot, out Vector3 targetScale, out Color tierColor);
-
-            GameObject crystalObj = PoolManager.HasInstance
-                ? PoolManager.Instance.Spawn(crystalPrefab, targetPos, targetRot)
-                : Instantiate(crystalPrefab, targetPos, targetRot);
-
-            if (crystalObj == null) continue;
-            activeCrystals.Add(crystalObj);
-
-            crystalObj.transform.localScale = targetScale;
-
-            SpriteRenderer crystalSr = crystalObj.GetComponent<SpriteRenderer>();
-            if (crystalSr != null)
-            {
-                crystalSr.sortingOrder = 0;
-                crystalSr.color = tierColor;
-            }
-
-            Animator crystalAnim = crystalObj.GetComponent<Animator>();
-            if (crystalAnim != null)
-            {
-                crystalAnim.SetBool("charging", true);
-            }
+            PlaceAndActivateCrystal(index, in context);
         }
     }
 
-    private void ComputeCrystalPlacement(
-        int i, bool isWallCharge, int facingDir, Vector2 centerPoint,
-        bool hasLeftCorner, bool hasRightCorner, CornerInfo leftCorner, CornerInfo rightCorner,
-        bool hasCornerUp, bool hasCornerDown, CornerInfo cornerUp, CornerInfo cornerDown,
-        out Vector3 targetPos, out Quaternion targetRot, out Vector3 targetScale, out Color tierColor)
+    private void BuildSortedIndices()
     {
-        float t = crystalCount > 1 ? ((float)i / (crystalCount - 1)) - 0.5f : 0f;
-        float normalizedDist = Mathf.Abs(t) * 2f;
-        float arcCurve = Mathf.Pow(normalizedDist, 1.5f);
+        sortedIndicesBuffer.Clear();
+        for (int i = 0; i < crystalCount; i++) sortedIndicesBuffer.Add(i);
 
-        float finalScaleY = Mathf.Max(0.35f, Mathf.Lerp(centerScale.y, edgeScale.y, arcCurve) + Random.Range(-0.25f, 0.25f));
-        float finalScaleX = Mathf.Max(0.4f, Mathf.Lerp(centerScale.x, edgeScale.x, arcCurve) + Random.Range(-0.12f, 0.12f));
-        bool randomFlip = Random.value > 0.5f;
-        targetScale = new Vector3(randomFlip ? -finalScaleX : finalScaleX, finalScaleY, 1f);
+        int midIndex = crystalCount / 2;
+        sortedIndicesBuffer.Sort((a, b) => Mathf.Abs(a - midIndex).CompareTo(Mathf.Abs(b - midIndex)));
+    }
 
-        float crossDirection = (i % 2 == 0) ? 1f : -1f;
-        float finalAngle = (-t * 10f) + crossDirection * Random.Range(12f, 24f);
+    private bool TryResolveSurfaceContext(bool isWallCharge, out SurfaceContext context)
+    {
+        context = default;
+        LayerMask mask = surfaceLayer.value != 0 ? surfaceLayer : LayerMask.GetMask("Ground");
+        Vector2 origin = transform.position;
+        int facingDir = entity != null ? entity.facingDir : (transform.localScale.x < 0f ? 1 : -1);
 
-        GetDepthTier(i, out float baseZ, out tierColor);
-        float zMicroJitter = ((i * 0.000017f) % 0.00004f) - 0.00002f;
-        float zPos = transform.position.z + baseZ + zMicroJitter;
-
-        float totalTargetDist = Mathf.Abs(t) * (!isWallCharge ? groundSpreadWidth : wallSpreadHeight) + Random.Range(-0.04f, 0.04f);
-        float sign = t == 0f ? 0f : Mathf.Sign(t);
-        const float cornerBuffer = 0.08f;
+        context.isWallCharge = isWallCharge;
+        context.facingDir = facingDir;
 
         if (!isWallCharge)
         {
-            bool hasCorner = (t < 0f) ? hasLeftCorner : hasRightCorner;
-            CornerInfo corner = (t < 0f) ? leftCorner : rightCorner;
+            RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, 2.5f, mask);
+            if (hit.collider == null) return false;
 
-            if (!hasCorner || totalTargetDist < corner.distance - cornerBuffer)
-            {
-                targetPos = new Vector3(centerPoint.x + (sign * totalTargetDist), centerPoint.y, zPos);
-                targetRot = Quaternion.Euler(0f, 0f, finalAngle);
-            }
-            else if (totalTargetDist <= corner.distance + cornerBuffer)
-            {
-                targetPos = new Vector3(corner.edgeCoordinate, centerPoint.y, zPos);
-                Vector2 cornerNormal = (corner.type == CornerType.DropCliff)
-                    ? (Vector2.up + (Vector2.right * sign)).normalized
-                    : (Vector2.up - (Vector2.right * sign)).normalized;
-                targetRot = Quaternion.FromToRotation(Vector2.up, cornerNormal) * Quaternion.Euler(0f, 0f, finalAngle);
-            }
-            else
-            {
-                float overflow = totalTargetDist - corner.distance;
-                bool isDrop = corner.type == CornerType.DropCliff;
-                targetPos = new Vector3(corner.edgeCoordinate, centerPoint.y + (isDrop ? -overflow : overflow), zPos);
-                Vector2 sideNormal = isDrop ? (Vector2.right * sign) : (-Vector2.right * sign);
-                targetRot = Quaternion.FromToRotation(Vector2.up, sideNormal) * Quaternion.Euler(0f, 0f, finalAngle);
-            }
+            context.centerPoint = hit.point;
+            context.hasNegativeCorner = TryFindGroundCorner(hit.point, -1f, groundSpreadWidth * 0.5f, mask, out context.negativeCorner);
+            context.hasPositiveCorner = TryFindGroundCorner(hit.point, 1f, groundSpreadWidth * 0.5f, mask, out context.positiveCorner);
+            return true;
+        }
+
+        RaycastHit2D wallHit = Physics2D.Raycast(origin, Vector2.right * facingDir, 2.0f, mask);
+        if (wallHit.collider == null) return false;
+
+        context.centerPoint = wallHit.point;
+        context.hasNegativeCorner = TryFindWallCorner(wallHit.point, -1f, facingDir, wallSpreadHeight * 0.5f, mask, out context.negativeCorner);
+        context.hasPositiveCorner = TryFindWallCorner(wallHit.point, 1f, facingDir, wallSpreadHeight * 0.5f, mask, out context.positiveCorner);
+        return true;
+    }
+
+    private void PlaceAndActivateCrystal(int index, in SurfaceContext context)
+    {
+        ComputeCrystalPose(index, in context, out Vector3 targetPos, out Quaternion targetRot, out Vector3 targetScale, out Color tierColor);
+
+        CrystalHandle handle = GetOrReuseCrystalHandle(index, targetPos, targetRot);
+        if (handle.Obj == null) return;
+
+        handle.Obj.transform.SetPositionAndRotation(targetPos, targetRot);
+        handle.Obj.transform.localScale = targetScale;
+
+        if (handle.Sr != null)
+        {
+            handle.Sr.sortingOrder = 0;
+            handle.Sr.color = tierColor;
+        }
+
+        if (handle.Anim != null)
+        {
+            handle.Anim.SetBool("charging", true);
+        }
+    }
+
+    private CrystalHandle GetOrReuseCrystalHandle(int index, Vector3 targetPos, Quaternion targetRot)
+    {
+        while (activeCrystals.Count <= index)
+        {
+            activeCrystals.Add(default);
+        }
+
+        CrystalHandle existing = activeCrystals[index];
+        if (existing.Obj != null)
+        {
+            existing.Obj.SetActive(true);
+            return existing;
+        }
+
+        GameObject obj = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(crystalPrefab, targetPos, targetRot)
+            : Instantiate(crystalPrefab, targetPos, targetRot);
+
+        if (obj == null) return default;
+
+        CrystalHandle handle = new CrystalHandle
+        {
+            Obj = obj,
+            Sr = obj.GetComponent<SpriteRenderer>(),
+            Anim = obj.GetComponent<Animator>()
+        };
+        activeCrystals[index] = handle;
+        return handle;
+    }
+
+    private void ComputeCrystalPose(int index, in SurfaceContext context, out Vector3 targetPos, out Quaternion targetRot, out Vector3 targetScale, out Color tierColor)
+    {
+        float t = crystalCount > 1 ? ((float)index / (crystalCount - 1)) - 0.5f : 0f;
+        targetScale = EvaluateArcScale(t);
+
+        float crossDir = (index % 2 == 0) ? 1f : -1f;
+        float finalAngle = (-t * 10f) + crossDir * Random.Range(12f, 24f);
+
+        GetDepthTier(index, out float baseZ, out tierColor);
+        float zJitter = ((index * 0.000017f) % 0.00004f) - 0.00002f;
+        float zPos = transform.position.z + baseZ + zJitter;
+
+        float spread = !context.isWallCharge ? groundSpreadWidth : wallSpreadHeight;
+        float totalDist = Mathf.Abs(t) * spread + Random.Range(-0.04f, 0.04f);
+
+        if (!context.isWallCharge)
+        {
+            ComputeGroundPlacement(t, totalDist, finalAngle, zPos, in context, out targetPos, out targetRot);
         }
         else
         {
-            Vector2 wallOutNormal = -Vector2.right * facingDir;
-            bool hasCorner = (t > 0f) ? hasCornerUp : hasCornerDown;
-            CornerInfo corner = (t > 0f) ? cornerUp : cornerDown;
-
-            if (!hasCorner || totalTargetDist < corner.distance - cornerBuffer)
-            {
-                targetPos = new Vector3(centerPoint.x, centerPoint.y + (sign * totalTargetDist), zPos);
-                targetRot = Quaternion.FromToRotation(Vector2.up, wallOutNormal) * Quaternion.Euler(0f, 0f, finalAngle);
-            }
-            else if (totalTargetDist <= corner.distance + cornerBuffer)
-            {
-                targetPos = new Vector3(centerPoint.x, corner.edgeCoordinate, zPos);
-                Vector2 cornerNormal = (wallOutNormal + Vector2.up).normalized;
-                targetRot = Quaternion.FromToRotation(Vector2.up, cornerNormal) * Quaternion.Euler(0f, 0f, finalAngle);
-            }
-            else
-            {
-                float overflow = totalTargetDist - corner.distance;
-                float xShift = (t < 0f) ? -(facingDir * overflow) : (facingDir * overflow);
-                targetPos = new Vector3(centerPoint.x + xShift, corner.edgeCoordinate, zPos);
-                targetRot = Quaternion.Euler(0f, 0f, finalAngle);
-            }
+            ComputeWallPlacement(t, totalDist, finalAngle, zPos, in context, out targetPos, out targetRot);
         }
 
-        targetPos += new Vector3(crystalOffset.x * facingDir, crystalOffset.y, crystalOffset.z);
+        targetPos += new Vector3(crystalOffset.x * context.facingDir, crystalOffset.y, crystalOffset.z);
+    }
+
+    private Vector3 EvaluateArcScale(float t)
+    {
+        float arcCurve = Mathf.Pow(Mathf.Abs(t) * 2f, 1.5f);
+        float scaleY = Mathf.Max(0.35f, Mathf.Lerp(centerScale.y, edgeScale.y, arcCurve) + Random.Range(-0.25f, 0.25f));
+        float scaleX = Mathf.Max(0.4f, Mathf.Lerp(centerScale.x, edgeScale.x, arcCurve) + Random.Range(-0.12f, 0.12f));
+        return new Vector3(Random.value > 0.5f ? -scaleX : scaleX, scaleY, 1f);
+    }
+
+    private static void ComputeGroundPlacement(float t, float totalDist, float finalAngle, float zPos, in SurfaceContext context, out Vector3 targetPos, out Quaternion targetRot)
+    {
+        const float cornerBuffer = 0.08f;
+        float sign = t == 0f ? 0f : Mathf.Sign(t);
+        bool hasCorner = t < 0f ? context.hasNegativeCorner : context.hasPositiveCorner;
+        CornerInfo corner = t < 0f ? context.negativeCorner : context.positiveCorner;
+        Vector2 center = context.centerPoint;
+
+        if (!hasCorner || totalDist < corner.distance - cornerBuffer)
+        {
+            targetPos = new Vector3(center.x + (sign * totalDist), center.y, zPos);
+            targetRot = Quaternion.Euler(0f, 0f, finalAngle);
+            return;
+        }
+
+        if (totalDist <= corner.distance + cornerBuffer)
+        {
+            targetPos = new Vector3(corner.edgeCoordinate, center.y, zPos);
+            Vector2 normal = (corner.type == CornerType.DropCliff)
+                ? (Vector2.up + Vector2.right * sign).normalized
+                : (Vector2.up - Vector2.right * sign).normalized;
+            targetRot = Quaternion.FromToRotation(Vector2.up, normal) * Quaternion.Euler(0f, 0f, finalAngle);
+            return;
+        }
+
+        float overflow = totalDist - corner.distance;
+        bool isDrop = corner.type == CornerType.DropCliff;
+        targetPos = new Vector3(corner.edgeCoordinate, center.y + (isDrop ? -overflow : overflow), zPos);
+        Vector2 sideNormal = isDrop ? (Vector2.right * sign) : (-Vector2.right * sign);
+        targetRot = Quaternion.FromToRotation(Vector2.up, sideNormal) * Quaternion.Euler(0f, 0f, finalAngle);
+    }
+
+    private static void ComputeWallPlacement(float t, float totalDist, float finalAngle, float zPos, in SurfaceContext context, out Vector3 targetPos, out Quaternion targetRot)
+    {
+        const float cornerBuffer = 0.08f;
+        float sign = t == 0f ? 0f : Mathf.Sign(t);
+        Vector2 wallOutNormal = -Vector2.right * context.facingDir;
+        bool hasCorner = t > 0f ? context.hasPositiveCorner : context.hasNegativeCorner;
+        CornerInfo corner = t > 0f ? context.positiveCorner : context.negativeCorner;
+        Vector2 center = context.centerPoint;
+
+        if (!hasCorner || totalDist < corner.distance - cornerBuffer)
+        {
+            targetPos = new Vector3(center.x, center.y + (sign * totalDist), zPos);
+            targetRot = Quaternion.FromToRotation(Vector2.up, wallOutNormal) * Quaternion.Euler(0f, 0f, finalAngle);
+            return;
+        }
+
+        if (totalDist <= corner.distance + cornerBuffer)
+        {
+            targetPos = new Vector3(center.x, corner.edgeCoordinate, zPos);
+            Vector2 cornerNormal = (wallOutNormal + Vector2.up).normalized;
+            targetRot = Quaternion.FromToRotation(Vector2.up, cornerNormal) * Quaternion.Euler(0f, 0f, finalAngle);
+            return;
+        }
+
+        float overflow = totalDist - corner.distance;
+        float xShift = (t < 0f) ? -(context.facingDir * overflow) : (context.facingDir * overflow);
+        targetPos = new Vector3(center.x + xShift, corner.edgeCoordinate, zPos);
+        targetRot = Quaternion.Euler(0f, 0f, finalAngle);
     }
 
     private static void GetDepthTier(int index, out float baseZ, out Color tierColor)
@@ -330,32 +379,23 @@ public class SuperDashCrystalVFX : MonoBehaviour
     {
         corner = default;
         const float step = 0.08f;
-        float currentDist = 0f;
 
-        while (currentDist < maxRange)
+        for (float currentDist = 0f; currentDist < maxRange; currentDist += step)
         {
-            float nextDist = currentDist + step;
-            float checkX = startPos.x + (dirX * nextDist);
-
             RaycastHit2D wallCheck = Physics2D.Raycast(new Vector2(startPos.x + (dirX * currentDist), startPos.y + 0.2f), Vector2.right * dirX, step + 0.05f, mask);
             if (wallCheck.collider != null)
             {
-                corner.type = CornerType.ClimbWall;
-                corner.distance = currentDist;
-                corner.edgeCoordinate = wallCheck.point.x;
+                corner = new CornerInfo { type = CornerType.ClimbWall, distance = currentDist, edgeCoordinate = wallCheck.point.x };
                 return true;
             }
 
+            float checkX = startPos.x + (dirX * (currentDist + step));
             RaycastHit2D floorCheck = Physics2D.Raycast(new Vector2(checkX, startPos.y + 0.4f), Vector2.down, 0.8f, mask);
             if (floorCheck.collider == null || Mathf.Abs(floorCheck.point.y - startPos.y) > 0.35f)
             {
-                corner.type = CornerType.DropCliff;
-                corner.distance = currentDist;
-                corner.edgeCoordinate = startPos.x + (dirX * currentDist);
+                corner = new CornerInfo { type = CornerType.DropCliff, distance = currentDist, edgeCoordinate = startPos.x + (dirX * currentDist) };
                 return true;
             }
-
-            currentDist += step;
         }
 
         return false;
@@ -364,35 +404,27 @@ public class SuperDashCrystalVFX : MonoBehaviour
     private bool TryFindWallCorner(Vector2 startPos, float dirY, int facingDir, float maxRange, LayerMask mask, out CornerInfo corner)
     {
         corner = default;
-        Vector2 wallDir = Vector2.right * facingDir;
-
         if (dirY < 0f)
         {
             RaycastHit2D floorHit = Physics2D.Raycast(new Vector2(startPos.x - facingDir * 0.15f, startPos.y), Vector2.down, maxRange, mask);
             if (floorHit.collider != null)
             {
-                corner.type = CornerType.ClimbWall;
-                corner.distance = startPos.y - floorHit.point.y;
-                corner.edgeCoordinate = floorHit.point.y;
+                corner = new CornerInfo { type = CornerType.ClimbWall, distance = startPos.y - floorHit.point.y, edgeCoordinate = floorHit.point.y };
                 return true;
             }
+            return false;
         }
-        else
+
+        Vector2 wallDir = Vector2.right * facingDir;
+        const float step = 0.08f;
+        for (float currentDist = 0f; currentDist < maxRange; currentDist += step)
         {
-            const float step = 0.08f;
-            float currentDist = 0f;
-            while (currentDist < maxRange)
+            float checkY = startPos.y + currentDist + step;
+            RaycastHit2D wallCheck = Physics2D.Raycast(new Vector2(startPos.x - facingDir * 0.2f, checkY), wallDir, 0.5f, mask);
+            if (wallCheck.collider == null)
             {
-                float checkY = startPos.y + (currentDist + step);
-                RaycastHit2D wallCheck = Physics2D.Raycast(new Vector2(startPos.x - facingDir * 0.2f, checkY), wallDir, 0.5f, mask);
-                if (wallCheck.collider == null)
-                {
-                    corner.type = CornerType.DropCliff;
-                    corner.distance = currentDist;
-                    corner.edgeCoordinate = checkY - step * 0.5f;
-                    return true;
-                }
-                currentDist += step;
+                corner = new CornerInfo { type = CornerType.DropCliff, distance = currentDist, edgeCoordinate = checkY - step * 0.5f };
+                return true;
             }
         }
 

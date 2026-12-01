@@ -23,12 +23,12 @@ public class Player_GroundedState : PlayerState
 
         if (input.Player.Cast.WasPressedThisFrame())
         {
-            if (player.spells != null && player.spells.TryCastSpell()) return;
+            if (TryTransitionToSpellState()) return;
         }
 
         if (input.Player.Focus.WasPressedThisFrame() && player.health.CanHeal())
         {
-            if (player.soul != null && player.soul.HasEnoughSoul(33))
+            if (player.soul != null && player.soul.HasEnoughSoul(Player_Soul.FocusSoulCost))
             {
                 stateMachine.ChangeState(player.focusChargeState);
                 return;

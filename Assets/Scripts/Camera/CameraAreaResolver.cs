@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// Manages CameraLockArea overlap resolution, room transitions, and viewport clamping.
 public class CameraAreaResolver : MonoBehaviour
 {
     [Header("Room Transition Smoothing")]
+    [Tooltip("Duration in seconds for smooth blending when transitioning between camera zones.")]
     [SerializeField] private float transitionDuration = 1.0f;
 
+    [Tooltip("Animation curve defining the easing profile when blending between camera zones.")]
     [SerializeField] private AnimationCurve transitionCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     private readonly List<CameraLockArea> activeAreas = new List<CameraLockArea>();
@@ -17,12 +20,14 @@ public class CameraAreaResolver : MonoBehaviour
 
     public bool IsTransitioning => isTransitioning;
 
+    // Aborts any active room transition blend without changing the current lock area.
     public void CancelTransition()
     {
         isTransitioning = false;
         transitionTimer = 0f;
     }
 
+    // Scans active CameraLockArea triggers at scene startup to lock onto the area containing target.
     public void InitializeAreasForTarget(Transform target)
     {
         if (target == null) return;
@@ -38,6 +43,7 @@ public class CameraAreaResolver : MonoBehaviour
         }
     }
 
+    // Registers an overlapping CameraLockArea and updates the resolved active zone.
     public void RegisterArea(CameraLockArea area, Transform target)
     {
         if (area == null) return;
@@ -49,6 +55,7 @@ public class CameraAreaResolver : MonoBehaviour
         UpdateCurrentArea(target);
     }
 
+    // Removes a CameraLockArea from active overlaps and re-evaluates the active zone.
     public void UnregisterArea(CameraLockArea area, Transform target)
     {
         if (activeAreas.Contains(area))
@@ -58,6 +65,7 @@ public class CameraAreaResolver : MonoBehaviour
         UpdateCurrentArea(target);
     }
 
+    // Forces the active camera area to newArea immediately and cancels pending transitions.
     public void ForceSetArea(CameraLockArea newArea)
     {
         activeAreas.Clear();
@@ -69,6 +77,7 @@ public class CameraAreaResolver : MonoBehaviour
         CancelTransition();
     }
 
+    // Re-evaluates which overlapping CameraLockArea owns the player when standing inside multiple areas.
     public void RefreshOverlapIfNeeded(Transform target)
     {
         if (activeAreas.Count > 1 && target != null)
@@ -77,6 +86,7 @@ public class CameraAreaResolver : MonoBehaviour
         }
     }
 
+    // Clamps position to stay inside the current CameraLockArea viewport bounds (centered if smaller than view).
     public Vector2 ClampToCurrentArea(Vector2 position, Camera cam, Transform target, float cameraDistanceZ)
     {
         if (currentArea == null || cam == null) return position;
@@ -97,6 +107,7 @@ public class CameraAreaResolver : MonoBehaviour
         return new Vector2(clampedX, clampedY);
     }
 
+    // Advances room-to-room curve interpolation while transitioning; returns false when idle.
     public bool TryStepTransition(
         Vector2 desiredCameraPos,
         Rigidbody2D targetRb,
@@ -166,10 +177,7 @@ public class CameraAreaResolver : MonoBehaviour
     {
         for (int i = activeAreas.Count - 1; i >= 0; i--)
         {
-            if (activeAreas[i] == null)
-            {
-                activeAreas.RemoveAt(i);
-            }
+            if (activeAreas[i] == null) activeAreas.RemoveAt(i);
         }
 
         if (activeAreas.Count == 0) return;
@@ -180,32 +188,28 @@ public class CameraAreaResolver : MonoBehaviour
             return;
         }
 
-        if (target == null) return;
+        if (target != null)
+        {
+            ChangeArea(ResolveSeamArea(activeAreas[0], activeAreas[1], target.position));
+        }
+    }
 
-        CameraLockArea areaA = activeAreas[0];
-        CameraLockArea areaB = activeAreas[1];
-
+    private static CameraLockArea ResolveSeamArea(CameraLockArea areaA, CameraLockArea areaB, Vector3 targetPos)
+    {
         float overlapMinX = Mathf.Max(areaA.MinX, areaB.MinX);
         float overlapMaxX = Mathf.Min(areaA.MaxX, areaB.MaxX);
-        float overlapWidth = overlapMaxX - overlapMinX;
-
         float overlapMinY = Mathf.Max(areaA.MinY, areaB.MinY);
         float overlapMaxY = Mathf.Min(areaA.MaxY, areaB.MaxY);
-        float overlapHeight = overlapMaxY - overlapMinY;
 
-        if (overlapWidth <= overlapHeight)
+        if (overlapMaxX - overlapMinX <= overlapMaxY - overlapMinY)
         {
             float seamX = (overlapMinX + overlapMaxX) * 0.5f;
-            ChangeArea(target.position.x < seamX
-                ? (areaA.MinX < areaB.MinX ? areaA : areaB)
-                : (areaA.MinX < areaB.MinX ? areaB : areaA));
+            bool useMinX = targetPos.x < seamX;
+            return (areaA.MinX < areaB.MinX) == useMinX ? areaA : areaB;
         }
-        else
-        {
-            float seamY = (overlapMinY + overlapMaxY) * 0.5f;
-            ChangeArea(target.position.y < seamY
-                ? (areaA.MinY < areaB.MinY ? areaA : areaB)
-                : (areaA.MinY < areaB.MinY ? areaB : areaA));
-        }
+
+        float seamY = (overlapMinY + overlapMaxY) * 0.5f;
+        bool useMinY = targetPos.y < seamY;
+        return (areaA.MinY < areaB.MinY) == useMinY ? areaA : areaB;
     }
 }

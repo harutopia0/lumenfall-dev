@@ -1,8 +1,16 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+// Owns Player spell configuration, Soul consumption, and spell projectile/VFX triggers.
 public class Player_Spells : MonoBehaviour
 {
+    public enum SpellCastType
+    {
+        Fireball,
+        Scream,
+        DesolateDive
+    }
+
     private const int SpellSoulCost = 33;
 
     [Header("Spell Details")]
@@ -30,22 +38,23 @@ public class Player_Spells : MonoBehaviour
     public LayerMask WhatIsEnemy => whatIsEnemy;
     public LayerMask WhatIsBreakable => whatIsBreakable;
 
-    private Player player;
+    private Entity entity;
     private Player_Soul soul;
     private Player_VFX playerVfx;
     private Rigidbody2D rb;
 
     private void Awake()
     {
-        player = GetComponent<Player>();
+        entity = GetComponent<Entity>();
         soul = GetComponent<Player_Soul>();
         playerVfx = GetComponent<Player_VFX>();
         rb = GetComponent<Rigidbody2D>();
     }
 
-    public bool TryCastSpell()
+    // Validates and consumes Soul for casting, returning the resolved spell type for FSM transition.
+    public bool TryConsumeSpell(Vector2 moveInput, out SpellCastType spellType)
     {
-        if (player == null) return false;
+        spellType = SpellCastType.Fireball;
         if (soul != null && !soul.HasEnoughSoul(SpellSoulCost))
         {
             return false;
@@ -53,32 +62,31 @@ public class Player_Spells : MonoBehaviour
 
         soul?.ConsumeSoul(SpellSoulCost);
 
-        if (player.moveInput.y > 0.5f)
+        if (moveInput.y > 0.5f)
         {
-            player.ChangeState(player.screamState);
+            spellType = SpellCastType.Scream;
         }
-        else if (player.moveInput.y < -0.5f)
+        else if (moveInput.y < -0.5f)
         {
-            player.ChangeState(player.diveAnticState);
-        }
-        else
-        {
-            player.ChangeState(player.fireballState);
+            spellType = SpellCastType.DesolateDive;
         }
 
         return true;
     }
 
+    // Spawns the upward Scream burst VFX.
     public void TriggerScreamCast()
     {
-        playerVfx?.PlayScreamVfx();
+        playerVfx.PlayScreamVfx();
     }
 
+    // Spawns the Desolate Dive landing shockwave and returns its instance, or null if unassigned.
     public GameObject TriggerDiveShockwave()
     {
-        return playerVfx?.PlayDiveShockwaveVfx();
+        return playerVfx.PlayDiveShockwaveVfx();
     }
 
+    // Checks a box directly below the player and breaks matching breakable floor colliders.
     public void CheckAndBreakFloor()
     {
         if (whatIsBreakable == 0) return;
@@ -93,33 +101,37 @@ public class Player_Spells : MonoBehaviour
         }
     }
 
+    // Spawns the Fireball muzzle flash VFX.
     public void TriggerFireballCast()
     {
-        playerVfx?.PlayFireballMuzzleVfx();
+        playerVfx.PlayFireballMuzzleVfx();
     }
 
+    // Spawns a pooled Fireball projectile and applies horizontal cast recoil to the Rigidbody2D.
     public void SpawnFireballProjectile()
     {
-        if (fireballPrefab == null || player == null) return;
+        if (fireballPrefab == null || entity == null) return;
 
-        Vector3 spawnPos = transform.position + new Vector3(fireballOffset.x * player.facingDir, fireballOffset.y, fireballOffset.z);
+        Vector3 spawnPos = transform.position + new Vector3(fireballOffset.x * entity.facingDir, fireballOffset.y, fireballOffset.z);
         GameObject fireball = PoolManager.HasInstance
             ? PoolManager.Instance.Spawn(fireballPrefab, spawnPos, Quaternion.identity)
             : Instantiate(fireballPrefab, spawnPos, Quaternion.identity);
 
         Fireball_Projectile proj = fireball.GetComponent<Fireball_Projectile>();
-        proj?.Initialize(player.facingDir);
+        proj?.Initialize(entity.facingDir);
 
         if (rb != null)
         {
-            float recoilSpeed = player.groundDetected ? 4f : 5.5f;
-            rb.linearVelocity = new Vector2(-player.facingDir * recoilSpeed, 0f);
+            float recoilSpeed = entity.groundDetected ? 4f : 5.5f;
+            rb.linearVelocity = new Vector2(-entity.facingDir * recoilSpeed, 0f);
         }
     }
 
     private void OnDrawGizmosSelected()
     {
-        int dir = player != null && player.facingDir != 0 ? player.facingDir : 1;
+        Entity targetEntity = entity != null ? entity : GetComponent<Entity>();
+        int dir = targetEntity != null && targetEntity.facingDir != 0 ? targetEntity.facingDir : -1;
+
         Gizmos.color = Color.cyan;
         Vector3 fbPos = transform.position + new Vector3(fireballOffset.x * dir, fireballOffset.y, fireballOffset.z);
         Gizmos.DrawWireSphere(fbPos, 0.15f);

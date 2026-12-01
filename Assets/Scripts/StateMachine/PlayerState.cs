@@ -33,6 +33,29 @@ public abstract class PlayerState : EntityState
         anim.SetFloat("yVelocity", rb.linearVelocity.y);
     }
 
+    protected bool TryTransitionToSpellState()
+    {
+        if (!player.spells.TryConsumeSpell(player.moveInput, out Player_Spells.SpellCastType spellType))
+        {
+            return false;
+        }
+
+        switch (spellType)
+        {
+            case Player_Spells.SpellCastType.Scream:
+                stateMachine.ChangeState(player.screamState);
+                break;
+            case Player_Spells.SpellCastType.DesolateDive:
+                stateMachine.ChangeState(player.diveAnticState);
+                break;
+            default:
+                stateMachine.ChangeState(player.fireballState);
+                break;
+        }
+
+        return true;
+    }
+
     private bool CanDash()
     {
         if (stateMachine.currentState is PlayerState playerState && !playerState.CanDashDuringState)

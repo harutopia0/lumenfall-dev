@@ -18,8 +18,7 @@ public class Player_DiveFallState : PlayerState
 
         hitTargets.Clear();
         rb.gravityScale = 0f;
-        float diveSpeed = player.spells != null ? player.spells.DiveFallSpeed : -38f;
-        rb.linearVelocity = new Vector2(0f, diveSpeed);
+        rb.linearVelocity = new Vector2(0f, player.spells.DiveFallSpeed);
 
         player.health.SetInvincible(true);
     }
@@ -29,8 +28,6 @@ public class Player_DiveFallState : PlayerState
         base.PhysicsUpdate();
 
         Player_Spells spells = player.spells;
-        if (spells == null) return;
-
         rb.linearVelocity = new Vector2(0f, spells.DiveFallSpeed);
 
         Vector2 boxCenter = (Vector2)player.transform.position + spells.DiveFallHitboxOffset;

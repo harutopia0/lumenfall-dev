@@ -88,6 +88,28 @@ namespace Lumenfall.Core
     {
     }
 
+    public readonly struct CameraAreaChangedEvent
+    {
+        public readonly CameraLockArea Area;
+        public readonly bool IsRegistered;
+
+        public CameraAreaChangedEvent(CameraLockArea area, bool isRegistered)
+        {
+            Area = area;
+            IsRegistered = isRegistered;
+        }
+    }
+
+    public readonly struct CameraForceAreaEvent
+    {
+        public readonly CameraLockArea Area;
+
+        public CameraForceAreaEvent(CameraLockArea area)
+        {
+            Area = area;
+        }
+    }
+
     public readonly struct SceneTransitionCompletedEvent
     {
         public readonly Scene TargetScene;
@@ -100,7 +122,29 @@ namespace Lumenfall.Core
         }
     }
 
+    public readonly struct HudVisibilityChangedEvent
+    {
+        public readonly bool IsVisible;
+
+        public HudVisibilityChangedEvent(bool isVisible)
+        {
+            IsVisible = isVisible;
+        }
+    }
+
     public readonly struct HudRefreshRequestedEvent
     {
+    }
+
+    public readonly struct ScreenFadeSetEvent
+    {
+        public readonly float Alpha;
+        public readonly bool BlockRaycasts;
+
+        public ScreenFadeSetEvent(float alpha, bool blockRaycasts)
+        {
+            Alpha = alpha;
+            BlockRaycasts = blockRaycasts;
+        }
     }
 }

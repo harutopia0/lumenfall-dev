@@ -1,5 +1,7 @@
 using UnityEngine;
+using Lumenfall.Core;
 
+// Defines a rectangular camera clamping zone and notifies the camera system via EventBus on player entry/exit.
 [RequireComponent(typeof(BoxCollider2D))]
 public class CameraLockArea : MonoBehaviour
 {
@@ -11,10 +13,13 @@ public class CameraLockArea : MonoBehaviour
     }
 
     [Header("Gizmos")]
+    [Tooltip("Toggles rendering of boundary gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
 
+    [Tooltip("Gizmo rendering style (Wireframe, Fill, or Both).")]
     [SerializeField] private GizmoDrawMode drawMode = GizmoDrawMode.Both;
 
+    [Tooltip("Color and opacity of the boundary gizmo.")]
     [SerializeField] private Color gizmoColor = new Color(0f, 1f, 0.5f, 0.2f);
 
     private BoxCollider2D box;
@@ -41,25 +46,22 @@ public class CameraLockArea : MonoBehaviour
 
     private void OnDisable()
     {
-        if (CameraController.Instance != null)
-        {
-            CameraController.Instance.UnregisterArea(this);
-        }
+        EventBus.Publish(new CameraAreaChangedEvent(this, false));
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (IsPlayer(other) && CameraController.Instance != null)
+        if (IsPlayer(other))
         {
-            CameraController.Instance.RegisterArea(this);
+            EventBus.Publish(new CameraAreaChangedEvent(this, true));
         }
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (IsPlayer(other) && CameraController.Instance != null)
+        if (IsPlayer(other))
         {
-            CameraController.Instance.UnregisterArea(this);
+            EventBus.Publish(new CameraAreaChangedEvent(this, false));
         }
     }
 

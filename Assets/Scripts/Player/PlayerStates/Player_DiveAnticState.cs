@@ -18,11 +18,11 @@ public class Player_DiveAnticState : PlayerState
 
         wasGroundedOnEnter = player.groundDetected;
         Player_Spells spells = player.spells;
-        stateTimer = spells != null ? spells.DiveAnticDuration : 0.28f;
-        hopTimer = wasGroundedOnEnter && spells != null ? spells.DiveHopDuration : 0f;
+        stateTimer = spells.DiveAnticDuration;
+        hopTimer = wasGroundedOnEnter ? spells.DiveHopDuration : 0f;
 
         rb.gravityScale = 0f;
-        if (wasGroundedOnEnter && spells != null)
+        if (wasGroundedOnEnter)
         {
             rb.linearVelocity = new Vector2(0f, spells.DiveHopForce);
         }

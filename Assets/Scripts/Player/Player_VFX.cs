@@ -1,10 +1,13 @@
 using UnityEngine;
 using Lumenfall.Core;
 
+// Handles Player-specific ability, spell, and movement visual effects via PoolManager.
+[RequireComponent(typeof(SuperDashCrystalVFX))]
 public class Player_VFX : MonoBehaviour
 {
     private Entity entity;
     private Entity_Combat combat;
+    private Player_Spells spells;
     private SuperDashCrystalVFX crystalVfx;
 
     [Header("Movement VFX")]
@@ -58,6 +61,7 @@ public class Player_VFX : MonoBehaviour
     {
         entity = GetComponent<Entity>();
         combat = GetComponent<Entity_Combat>();
+        spells = GetComponent<Player_Spells>();
         crystalVfx = GetComponent<SuperDashCrystalVFX>();
 
         if (superDashChargeObj != null)
@@ -72,6 +76,7 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Plays the double-jump wing animation clip if assigned.
     public void PlayDoubleJumpWingsVfx()
     {
         if (doubleJumpWingsAnim != null)
@@ -80,6 +85,7 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Positions slashVfxAnim to the active attack check and plays the clip for dir.
     public void PlaySlashVfx(Entity_Combat.AttackDirection dir)
     {
         if (slashVfxAnim == null || combat == null) return;
@@ -104,11 +110,13 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Spawns the directional dash trail VFX oriented to facingDir.
     public void PlayDashVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
         SpawnDirectionalVfx(dashVfxPrefab, position, dashVfxOffset, rotation, facingDir);
     }
 
+    // Spawns the wall-jump dust puff oriented away from the wall in jumpDirection.
     public void PlayWallJumpPuffVfx(Vector3 position, int jumpDirection)
     {
         if (wallJumpPuffPrefab == null) return;
@@ -118,6 +126,7 @@ public class Player_VFX : MonoBehaviour
         SpawnPooledVfx(wallJumpPuffPrefab, spawnPos, rotation);
     }
 
+    // Toggles the focus charging overlay and seeks the charge animation to normalizedStartTime.
     public void SetFocusCharging(bool isCharging, float normalizedStartTime = 0f)
     {
         if (focusChargeObj == null) return;
@@ -129,6 +138,7 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Spawns the focus heal completion burst at position.
     public void PlayFocusBurstVfx(Vector3 position)
     {
         if (focusBurstPrefab == null || entity == null) return;
@@ -138,6 +148,7 @@ public class Player_VFX : MonoBehaviour
         SpawnPooledVfx(focusBurstPrefab, spawnPos, vfxRot);
     }
 
+    // Spawns the fireball muzzle flash and binds Player_Spells so the animation event spawns the projectile.
     public void PlayFireballMuzzleVfx()
     {
         if (fireballMuzzlePrefab == null || entity == null) return;
@@ -147,12 +158,14 @@ public class Player_VFX : MonoBehaviour
         if (muzzle == null) return;
 
         muzzle.transform.localScale = new Vector3(entity.facingDir, 1f, 1f);
-        if (entity is Player player)
+        Fireball_Muzzle muzzleBridge = muzzle.GetComponent<Fireball_Muzzle>();
+        if (muzzleBridge != null && spells != null)
         {
-            muzzle.GetComponent<Fireball_Muzzle>()?.Setup(player);
+            muzzleBridge.Setup(spells);
         }
     }
 
+    // Spawns the upward Scream / Howling Wraiths burst VFX scaled to the entity facing direction.
     public void PlayScreamVfx()
     {
         if (screamPrefab == null || entity == null) return;
@@ -165,6 +178,7 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Spawns and returns the Desolate Dive landing shockwave prefab instance.
     public GameObject PlayDiveShockwaveVfx()
     {
         if (diveShockwavePrefab == null) return null;
@@ -173,9 +187,10 @@ public class Player_VFX : MonoBehaviour
         return SpawnPooledVfx(diveShockwavePrefab, spawnPos, Quaternion.identity);
     }
 
+    // Updates both the Super Dash charge overlay orientation and crystal arch wave.
     public void SetSuperDashCharging(bool charging, bool isWallCharge = false)
     {
-        crystalVfx?.SetCharging(charging, isWallCharge);
+        crystalVfx.SetCharging(charging, isWallCharge);
 
         if (superDashChargeObj == null) return;
 
@@ -193,6 +208,7 @@ public class Player_VFX : MonoBehaviour
         superDashChargeObj.SetActive(charging);
     }
 
+    // Enables or disables the active Super Dash speed trail object.
     public void SetSuperDashTrail(bool active)
     {
         if (superDashTrailObj != null)
@@ -201,16 +217,19 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    // Spawns the Super Dash launch burst VFX.
     public void PlaySuperDashBurstVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
         SpawnDirectionalVfx(superDashBurstPrefab, position, superDashBurstOffset, rotation, facingDir);
     }
 
+    // Spawns the Super Dash air-brake trail end VFX.
     public void PlaySuperDashTrailEndVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
         SpawnDirectionalVfx(superDashTrailEndPrefab, position, superDashTrailEndOffset, rotation, facingDir);
     }
 
+    // Spawns the Super Dash wall-impact crystal break VFX.
     public void PlaySuperDashBreakVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
         SpawnDirectionalVfx(superDashBreakPrefab, position, superDashBreakOffset, rotation, facingDir);

@@ -5,8 +5,10 @@ using UnityEngine.Tilemaps;
 [DisallowMultipleComponent]
 public class HideTilemap : MonoBehaviour
 {
+    [Tooltip("If enabled, hides renderers of child GameObjects as well.")]
     [SerializeField] private bool hideChildren = false;
 
+    [Tooltip("Toggles hiding in Edit mode for previewing final visuals.")]
     [SerializeField] private bool hideInEditMode = true;
 
     private void Awake()

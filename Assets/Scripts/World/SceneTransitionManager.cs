@@ -3,9 +3,11 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
+// Orchestrates additive room loading, scene transitions, fade overlays, and transition events via EventBus.
 public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager>
 {
     [Header("Scene Configuration")]
+    [Tooltip("Scene name identifying the Main Menu / Non-gameplay screen.")]
     [SerializeField] private string menuSceneName = SceneNames.MainMenu;
 
     [Header("Fade Settings")]
@@ -13,9 +15,11 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
     [SerializeField] private float fadeDuration = 0.35f;
 
     [Header("Spawn Settings")]
+    [Tooltip("Default spawn point identifier to search for when entering a room.")]
     [SerializeField] private string defaultSpawnPointName = SceneNames.DefaultSpawnPoint;
 
     [Header("Startup")]
+    [Tooltip("Initial room scene to load when starting from persistent core.")]
     [SerializeField] private string initialRoomScene = SceneNames.MainMenu;
 
     private TransitionFadeHelper fadeHelper;
@@ -30,6 +34,28 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         fadeHelper = new TransitionFadeHelper(fadeCanvasGroup, fadeDuration);
         fadeHelper.SetAlpha(0f, false);
+    }
+
+    private void OnEnable()
+    {
+        EventBus.Subscribe<SceneTransitionEvent>(OnSceneTransitionRequested);
+        EventBus.Subscribe<ScreenFadeSetEvent>(OnScreenFadeSetRequested);
+    }
+
+    private void OnDisable()
+    {
+        EventBus.Unsubscribe<SceneTransitionEvent>(OnSceneTransitionRequested);
+        EventBus.Unsubscribe<ScreenFadeSetEvent>(OnScreenFadeSetRequested);
+    }
+
+    private void OnSceneTransitionRequested(SceneTransitionEvent evt)
+    {
+        TransitionToScene(evt.SceneName, evt.SpawnPointName);
+    }
+
+    private void OnScreenFadeSetRequested(ScreenFadeSetEvent evt)
+    {
+        SetFadeAlpha(evt.Alpha, evt.BlockRaycasts);
     }
 
     private void Start()
@@ -55,18 +81,20 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
             if (IsMenuScene(initialRoomScene))
             {
                 PlayerSpawnResolver.SetPlayerActive(false);
-                EventBus.Publish(new SceneTransitionCompletedEvent(default, false));
+                EventBus.Publish(new HudVisibilityChangedEvent(false));
             }
             StartCoroutine(LoadInitialRoomRoutine(initialRoomScene, defaultSpawnPointName));
         }
     }
 
+    // Returns true if sceneName matches the configured Main Menu scene.
     public bool IsMenuScene(string sceneName)
     {
         return !string.IsNullOrEmpty(sceneName) &&
                string.Equals(sceneName, menuSceneName, System.StringComparison.OrdinalIgnoreCase);
     }
 
+    // Returns true when sceneName represents a playable room (neither menu nor persistent core).
     public bool IsGameplayScene(string sceneName)
     {
         if (string.IsNullOrEmpty(sceneName)) return false;
@@ -75,22 +103,16 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         return true;
     }
 
-    public void SetPlayerActive(bool active) => PlayerSpawnResolver.SetPlayerActive(active);
-
+    // Fades out the current room, unloads it, loads nextSceneName additively, places the player, and fades back in.
     public void TransitionToScene(string nextSceneName, string targetSpawnPointName)
     {
         StartCoroutine(TransitionRoutine(nextSceneName, targetSpawnPointName));
     }
 
+    // Sets the persistent transition fade overlay alpha and raycast blocking directly.
     public void SetFadeAlpha(float alpha, bool blockRaycasts)
     {
         fadeHelper?.SetAlpha(alpha, blockRaycasts);
-    }
-
-    public void InitializePlayerPosition(string spawnPointName, Scene targetScene)
-    {
-        currentLoadedRoomScene = targetScene.name;
-        PlayerSpawnResolver.PlacePlayerInScene(spawnPointName, defaultSpawnPointName, targetScene);
     }
 
     private IEnumerator LoadInitialRoomRoutine(string sceneName, string spawnPointName)
@@ -131,7 +153,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         Scene newScene = SceneManager.GetSceneByName(nextSceneName);
 
         bool isGameplay = IsGameplayScene(nextSceneName);
-        PlayerSpawnResolver.SetPlayerActive(isGameplay);
+        PlayerSpawnResolver.SetPlayerActive(isGameplay, enableInput: false);
         if (isGameplay)
         {
             PlayerSpawnResolver.PlacePlayerInScene(targetSpawnPointName, defaultSpawnPointName, newScene);

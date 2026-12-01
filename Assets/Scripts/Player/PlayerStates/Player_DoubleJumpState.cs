@@ -25,7 +25,7 @@ public class Player_DoubleJumpState : Player_AiredState
             player.SetVelocity(rb.linearVelocity.x, player.doubleJumpForce);
         }
 
-        player.playerVfx?.PlayDoubleJumpWingsVfx();
+        player.playerVfx.PlayDoubleJumpWingsVfx();
     }
 
     public override void PhysicsUpdate()
