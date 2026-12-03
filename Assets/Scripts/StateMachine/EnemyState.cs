@@ -1,25 +1,50 @@
 using UnityEngine;
 
+/// <summary>
+/// Shared base FSM state for Hollow Knight enemy archetypes with safe animator parameter synchronization.
+/// </summary>
 public abstract class EnemyState : EntityState
 {
     protected Enemy enemy;
 
-    public EnemyState(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(stateMachine, animBoolName)
+    /// <summary>
+    /// Initializes a new enemy state bound to <paramref name="enemy"/> and <paramref name="stateMachine"/>.
+    /// </summary>
+    /// <param name="enemy">Owning <see cref="Enemy"/> controller.</param>
+    /// <param name="stateMachine">Parent FSM managing enemy transitions.</param>
+    /// <param name="animBoolName">Optional Animator boolean parameter toggled by this state.</param>
+    protected EnemyState(Enemy enemy, StateMachine stateMachine, string animBoolName) : base(stateMachine, animBoolName)
     {
         this.enemy = enemy;
-
-        this.rb = enemy.rb;
-        this.anim = enemy.anim;
+        rb = enemy.rb;
+        anim = enemy.anim;
     }
 
+    /// <summary>
+    /// Resets animation completion flag and safely activates <see cref="EntityState.animBoolName"/>.
+    /// </summary>
+    public override void Enter()
+    {
+        triggerCalled = false;
+        enemy.SetAnimBoolSafe(animBoolName, true);
+    }
+
+    /// <summary>
+    /// Safely clears <see cref="EntityState.animBoolName"/> on state exit.
+    /// </summary>
+    public override void Exit()
+    {
+        enemy.SetAnimBoolSafe(animBoolName, false);
+    }
+
+    /// <summary>
+    /// Safely synchronizes optional horizontal speed parameters present on the enemy animator.
+    /// </summary>
     public override void UpdateAnimationParameters()
     {
-        base.UpdateAnimationParameters();
-
-        float battleAnimSpeedMultiplier = enemy.battleMoveSpeed / enemy.moveSpeed;
-
-        anim.SetFloat("battleAnimSpeedMultiplier", battleAnimSpeedMultiplier);
-        anim.SetFloat("moveAnimSpeedMultiplier", enemy.moveAnimSpeedMultiplier);
-        anim.SetFloat("xVelocity", rb.linearVelocity.x);
+        if (rb != null)
+        {
+            enemy.SetAnimFloatSafe("xVelocity", rb.linearVelocity.x);
+        }
     }
 }

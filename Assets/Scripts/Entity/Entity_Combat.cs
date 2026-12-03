@@ -18,11 +18,9 @@ public class Entity_Combat : MonoBehaviour
     }
 
     /// <summary>Damage inflicted per melee hit against matching targets.</summary>
-    public float damage = 1f;
+    public float damage = 5f;
 
-    /// <summary>
-    /// Active melee strike direction used when evaluating hitboxes.
-    /// </summary>
+    /// <summary>Active melee strike direction used when evaluating hitboxes.</summary>
     [Header("Attack Directions Setup")]
     public AttackDirection currentAttackDir = AttackDirection.Side;
     [SerializeField] private Transform targetCheckSide;
@@ -57,17 +55,11 @@ public class Entity_Combat : MonoBehaviour
         Vector2 boxSize = GetCurrentBoxSize();
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(checkPoint.position, boxSize, 0f, whatIsTarget);
+        bool hitLivingTarget = DamageLivingTargets(targets);
 
-        if (targets.Length > 0)
+        if (hitLivingTarget)
         {
-            if (currentAttackDir == AttackDirection.Side)
-            {
-                ApplyRecoil();
-            }
-            else if (currentAttackDir == AttackDirection.Down)
-            {
-                ApplyPogo();
-            }
+            ApplyHitFeedback();
         }
         else if (currentAttackDir == AttackDirection.Down && whatIsPogoable != 0)
         {
@@ -76,20 +68,46 @@ public class Entity_Combat : MonoBehaviour
                 ApplyPogo();
             }
         }
+    }
+
+    private bool DamageLivingTargets(Collider2D[] targets)
+    {
+        bool hitAny = false;
 
         foreach (Collider2D target in targets)
         {
-            IDamageable damageable = target.GetComponent<IDamageable>();
-            if (damageable != null)
-            {
-                damageable.TakeDamage(damage, transform);
+            if (!TryGetLivingDamageable(target, out IDamageable damageable)) continue;
 
-                if (entity is Player player && player.soul != null)
-                {
-                    player.soul.GainSoul(player.soul.SoulPerHit);
-                }
+            hitAny = true;
+            damageable.TakeDamage(damage, transform);
+
+            if (entity is Player player && player.soul != null)
+            {
+                player.soul.GainSoul(player.soul.SoulPerHit);
             }
         }
+
+        return hitAny;
+    }
+
+    private void ApplyHitFeedback()
+    {
+        if (currentAttackDir == AttackDirection.Side)
+        {
+            ApplyRecoil();
+        }
+        else if (currentAttackDir == AttackDirection.Down)
+        {
+            ApplyPogo();
+        }
+    }
+
+    private static bool TryGetLivingDamageable(Collider2D target, out IDamageable damageable)
+    {
+        damageable = target.GetComponent<IDamageable>();
+        if (damageable == null) return false;
+        if (damageable is Entity_Health health && health.IsDead) return false;
+        return true;
     }
 
     /// <summary>

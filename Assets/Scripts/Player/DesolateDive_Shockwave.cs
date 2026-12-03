@@ -63,20 +63,19 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
         if (!hitTargets.Add(collision)) return;
 
         IDamageable damageable = collision.GetComponent<IDamageable>();
-        if (damageable != null)
-        {
-            damageable.TakeDamage(damage, transform);
+        if (damageable == null || (damageable is Entity_Health health && health.IsDead)) return;
 
-            if (hitImpactPrefab != null)
+        damageable.TakeDamage(damage, transform);
+
+        if (hitImpactPrefab != null)
+        {
+            if (PoolManager.HasInstance)
             {
-                if (PoolManager.HasInstance)
-                {
-                    PoolManager.Instance.Spawn(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
-                }
-                else
-                {
-                    Instantiate(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
-                }
+                PoolManager.Instance.Spawn(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
+            }
+            else
+            {
+                Instantiate(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
             }
         }
     }
