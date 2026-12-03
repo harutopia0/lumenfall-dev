@@ -7,6 +7,9 @@ using Lumenfall.Core;
 /// </summary>
 public class Enemy_DeadState : EnemyState
 {
+    private const float MinLaunchAirTime = 0.05f;
+
+    private float airTime;
     private float settleTimer;
     private bool corpseSettled;
 
@@ -28,6 +31,7 @@ public class Enemy_DeadState : EnemyState
         base.Enter();
 
         corpseSettled = false;
+        airTime = 0f;
         settleTimer = enemy.CorpseSettleDelay;
 
         if (enemy.ContactDamage != null)
@@ -36,20 +40,30 @@ public class Enemy_DeadState : EnemyState
         }
 
         enemy.transform.rotation = Quaternion.identity;
+        if (rb != null) rb.rotation = 0f;
+
+        enemy.ApplyCorpseColliderOverride();
         SpawnDeathVfx();
         LaunchCorpsePhysics();
+        Physics2D.SyncTransforms();
         stateMachine.SwitchOffStateMachine();
     }
 
     /// <summary>
-    /// Settles the corpse rigidbody once it lands on ground or after the settle timeout expires.
+    /// Settles the corpse rigidbody once its collider makes real upward floor contact or after timeout.
     /// </summary>
-    public override void Update()
+    public override void PhysicsUpdate()
     {
+        base.PhysicsUpdate();
         if (corpseSettled || !enemy.KeepCorpse) return;
 
-        settleTimer -= Time.deltaTime;
-        bool landed = enemy.groundDetected && rb != null && rb.linearVelocity.y <= 0.1f;
+        airTime += Time.fixedDeltaTime;
+        settleTimer -= Time.fixedDeltaTime;
+
+        bool landed = airTime >= MinLaunchAirTime
+            && enemy.HasGroundFloorContact()
+            && rb != null
+            && rb.linearVelocity.y <= 0.1f;
 
         if (landed || settleTimer <= 0f)
         {

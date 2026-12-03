@@ -75,7 +75,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: -0.14}
+  m_Offset: {x: 0, y: -0.12}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -181,7 +181,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 6208
   groundCheck: {fileID: 5492123868538452306}
-  groundCheckDistance: 0.28
+  groundCheckDistance: 0.14
   groundBoxSize: {x: 1.1, y: 0.1}
   ceilingCheck: {fileID: 0}
   ceilingCheckDistance: 0.85
@@ -212,6 +212,9 @@ MonoBehaviour:
   corpseSettleDelay: 1.5
   corpseLifetime: 0
   deathVfxPrefab: {fileID: 0}
+  overrideCorpseCollider: 0
+  corpseColliderOffset: {x: 0, y: 0}
+  corpseColliderSize: {x: 1.4, y: 1.44}
 --- !u!1 &2289196564457287658
 GameObject:
   m_ObjectHideFlags: 0

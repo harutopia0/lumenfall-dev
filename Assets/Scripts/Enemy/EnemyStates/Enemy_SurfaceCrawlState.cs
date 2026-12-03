@@ -95,22 +95,23 @@ public class Enemy_SurfaceCrawlState : EnemyState
 
     private bool TryHandleCorners(Vector2 forward, Vector2 down)
     {
-        Vector2 origin = enemy.transform.position;
+        Vector2 origin = rb != null ? rb.position : (Vector2)enemy.transform.position;
+        float surfaceExtent = ResolveColliderBottomExtent();
 
         RaycastHit2D wallHit = Physics2D.Raycast(origin, forward, wallRayDistance, surfaceLayer);
-        if (wallHit.collider != null)
+        if (wallHit.collider != null && wallHit.distance > 0.001f)
         {
-            RotateAroundZ(90f * crawlSign);
+            Vector2 snapPos = wallHit.point - forward * (surfaceExtent + 0.005f);
+            ApplyCornerTransform(snapPos, 90f * crawlSign);
             turnCooldownTimer = turnCooldown;
             return true;
         }
 
         Vector2 ledgeOrigin = origin + forward * forwardFootOffset;
         RaycastHit2D floorHit = Physics2D.Raycast(ledgeOrigin, down, groundRayDistance, surfaceLayer);
-        if (floorHit.collider == null)
+        if (floorHit.collider == null && TryResolveOuterCornerPose(origin, forward, down, surfaceExtent, out Vector2 wrapPos))
         {
-            enemy.transform.position = origin + forward * cornerWrapStep + down * cornerWrapStep;
-            RotateAroundZ(-90f * crawlSign);
+            ApplyCornerTransform(wrapPos, -90f * crawlSign);
             turnCooldownTimer = turnCooldown;
             return true;
         }
@@ -118,11 +119,98 @@ public class Enemy_SurfaceCrawlState : EnemyState
         return false;
     }
 
-    private void RotateAroundZ(float deltaAngle)
+    private bool TryResolveOuterCornerPose(Vector2 origin, Vector2 forward, Vector2 down, float surfaceExtent, out Vector2 wrapPos)
+    {
+        wrapPos = origin + forward * cornerWrapStep + down * cornerWrapStep;
+
+        float supportRayLen = Mathf.Max(groundRayDistance, surfaceExtent + 0.35f);
+        RaycastHit2D supportHit = Physics2D.Raycast(origin, down, supportRayLen, surfaceLayer);
+        if (supportHit.collider == null)
+        {
+            float backOffset = ResolveColliderHalfWidth() * 0.7f;
+            supportHit = Physics2D.Raycast(origin - forward * backOffset, down, supportRayLen, surfaceLayer);
+        }
+
+        if (supportHit.collider == null)
+        {
+            return false;
+        }
+
+        float downToSurface = Vector2.Dot(supportHit.point - origin, down);
+        Vector2 edgeProbeStart = origin + forward * (forwardFootOffset + 0.15f) + down * (downToSurface + 0.05f);
+        float edgeProbeDistance = forwardFootOffset + ResolveColliderHalfWidth() + 0.5f;
+        RaycastHit2D edgeHit = Physics2D.Raycast(edgeProbeStart, -forward, edgeProbeDistance, surfaceLayer);
+
+        if (edgeHit.collider == null || edgeHit.distance <= 0.001f)
+        {
+            return false;
+        }
+
+        Vector2 corner = forward * Vector2.Dot(edgeHit.point, forward) + down * Vector2.Dot(supportHit.point, down);
+        wrapPos = corner + forward * (surfaceExtent + 0.005f) + down * cornerWrapStep;
+        return true;
+    }
+
+    private void ApplyCornerTransform(Vector2 newPosition, float deltaAngle)
     {
         Vector3 euler = enemy.transform.eulerAngles;
         float snapped = Mathf.Round((euler.z + deltaAngle) / 90f) * 90f;
-        enemy.transform.rotation = Quaternion.Euler(0f, 0f, snapped);
-        if (rb != null) rb.linearVelocity = Vector2.zero;
+        Quaternion targetRot = Quaternion.Euler(0f, 0f, snapped);
+
+        enemy.transform.SetPositionAndRotation(newPosition, targetRot);
+        if (rb != null)
+        {
+            rb.position = newPosition;
+            rb.rotation = snapped;
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        Physics2D.SyncTransforms();
+    }
+
+    private float ResolveColliderBottomExtent()
+    {
+        Collider2D col = enemy.BodyCollider;
+        float scaleY = Mathf.Abs(enemy.transform.lossyScale.y);
+
+        if (col is BoxCollider2D box)
+        {
+            return Mathf.Abs(box.size.y * 0.5f - box.offset.y) * scaleY;
+        }
+
+        if (col is CapsuleCollider2D capsule)
+        {
+            return Mathf.Abs(capsule.size.y * 0.5f - capsule.offset.y) * scaleY;
+        }
+
+        if (col is CircleCollider2D circle)
+        {
+            return Mathf.Abs(circle.radius - circle.offset.y) * scaleY;
+        }
+
+        return 0.57f;
+    }
+
+    private float ResolveColliderHalfWidth()
+    {
+        Collider2D col = enemy.BodyCollider;
+        float scaleX = Mathf.Abs(enemy.transform.lossyScale.x);
+
+        if (col is BoxCollider2D box)
+        {
+            return Mathf.Abs(box.size.x * 0.5f) * scaleX;
+        }
+
+        if (col is CapsuleCollider2D capsule)
+        {
+            return Mathf.Abs(capsule.size.x * 0.5f) * scaleX;
+        }
+
+        if (col is CircleCollider2D circle)
+        {
+            return Mathf.Abs(circle.radius) * scaleX;
+        }
+
+        return 0.53f;
     }
 }

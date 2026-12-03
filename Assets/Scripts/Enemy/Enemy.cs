@@ -117,7 +117,14 @@ public abstract class Enemy : Entity
     [SerializeField] private float corpseLifetime = 0f;
     [Tooltip("Optional pooled VFX prefab spawned on death.")]
     [SerializeField] private GameObject deathVfxPrefab;
+    [Tooltip("Overrides BodyCollider offset and size upon entering deadState to match lying corpse poses.")]
+    [SerializeField] private bool overrideCorpseCollider = false;
+    [Tooltip("Collider local offset applied in deadState when overrideCorpseCollider is enabled.")]
+    [SerializeField] private Vector2 corpseColliderOffset;
+    [Tooltip("Collider local size applied in deadState when overrideCorpseCollider is enabled.")]
+    [SerializeField] private Vector2 corpseColliderSize = new Vector2(1.4f, 1.44f);
 
+    private static readonly ContactPoint2D[] groundContactBuffer = new ContactPoint2D[16];
     private readonly HashSet<int> animParameterHashes = new HashSet<int>();
     private Vector2 hitImpulseVelocity;
     private float hitImpulseTimer;
@@ -213,6 +220,58 @@ public abstract class Enemy : Entity
         base.EntityDeath();
         if (ContactDamage != null) ContactDamage.enabled = false;
         if (deadState != null) stateMachine.ChangeState(deadState);
+    }
+
+    /// <summary>
+    /// Applies the configured dead-corpse collider offset and size so corpses rest flush on ground.
+    /// </summary>
+    public void ApplyCorpseColliderOverride()
+    {
+        if (!overrideCorpseCollider || BodyCollider == null) return;
+
+        if (BodyCollider is BoxCollider2D box)
+        {
+            box.offset = corpseColliderOffset;
+            box.size = corpseColliderSize;
+        }
+        else if (BodyCollider is CapsuleCollider2D capsule)
+        {
+            capsule.offset = corpseColliderOffset;
+            capsule.size = corpseColliderSize;
+        }
+        else if (BodyCollider is CircleCollider2D circle)
+        {
+            circle.offset = corpseColliderOffset;
+            circle.radius = Mathf.Max(corpseColliderSize.x, corpseColliderSize.y) * 0.5f;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether <see cref="BodyCollider"/> is physically touching an upward-facing ground contact.
+    /// </summary>
+    /// <param name="minNormalY">Minimum surface normal Y component treated as walkable floor.</param>
+    /// <returns><c>true</c> if a non-trigger ground contact with upward normal exists; otherwise <c>false</c>.</returns>
+    public bool HasGroundFloorContact(float minNormalY = 0.5f)
+    {
+        if (BodyCollider == null) return false;
+
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useLayerMask = true,
+            layerMask = whatIsGround,
+            useTriggers = false
+        };
+
+        int count = BodyCollider.GetContacts(filter, groundContactBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            if (groundContactBuffer[i].normal.y >= minNormalY)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
