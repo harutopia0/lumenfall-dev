@@ -19,6 +19,14 @@ public class Enemy_WanderingHusk : Enemy
     [Tooltip("Minimum delay before turning back if the player jumps over the rushing husk.")]
     [SerializeField] private float turnCommitDuration = 0.3f;
 
+    [Tooltip("Seconds spent idling at a ledge or low wall facing the player before returning to patrol.")]
+    [SerializeField] private float edgeWaitDuration = 1.5f;
+
+    [Tooltip("Cooldown in seconds before rushing again after aborting at an unreachable ledge or wall.")]
+    [SerializeField] private float rushCooldown = 1.5f;
+
+    private float rushCooldownTimer;
+
     /// <summary>Grounded patrol walk state.</summary>
     public Enemy_PatrolState PatrolState { get; private set; }
 
@@ -36,7 +44,7 @@ public class Enemy_WanderingHusk : Enemy
         loseAggroRadius = 11f;
         knockbackMultiplier = 0.8f;
         Enemy_Health hp = GetComponent<Enemy_Health>();
-        if (hp != null) hp.InitializeDefaultHp(15f);
+        if (hp != null) hp.InitializeDefaultHp(20f);
     }
 
     /// <summary>
@@ -57,7 +65,9 @@ public class Enemy_WanderingHusk : Enemy
             rushSpeed,
             anticipationDuration,
             maxVerticalAggroDiff,
-            turnCommitDuration);
+            turnCommitDuration,
+            edgeWaitDuration,
+            () => rushCooldownTimer = rushCooldown);
 
         if (Health != null)
         {
@@ -72,6 +82,19 @@ public class Enemy_WanderingHusk : Enemy
     {
         base.Start();
         stateMachine.Initalize(PatrolState);
+    }
+
+    /// <summary>
+    /// Counts down post-ledge rush cooldown alongside FSM updates.
+    /// </summary>
+    protected override void Update()
+    {
+        if (rushCooldownTimer > 0f)
+        {
+            rushCooldownTimer -= Time.deltaTime;
+        }
+
+        base.Update();
     }
 
     private void OnDestroy()
@@ -95,6 +118,7 @@ public class Enemy_WanderingHusk : Enemy
 
     private bool TryEngagePlayerFromPatrol()
     {
+        if (rushCooldownTimer > 0f) return false;
         if (!TryDetectPlayer(out Transform playerTarget)) return false;
 
         float verticalDiff = Mathf.Abs(playerTarget.position.y - transform.position.y);

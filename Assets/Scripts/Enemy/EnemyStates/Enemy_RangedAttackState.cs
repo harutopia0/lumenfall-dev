@@ -45,7 +45,7 @@ public class Enemy_RangedAttackState : EnemyState
         Transform firePoint,
         float windupDuration = 0.35f,
         float recoveryDuration = 0.25f,
-        float projectileSpeed = 9f,
+        float projectileSpeed = 5.5f,
         float projectileDamage = 1f,
         float projectileGravityScale = 0f) : base(enemy, stateMachine, animBoolName)
     {

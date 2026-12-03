@@ -4,11 +4,10 @@ using UnityEngine;
 /// <summary>
 /// Manages enemy hit points, damage flash/knockback dispatch, hit callbacks, and death state transitions.
 /// </summary>
-[RequireComponent(typeof(Enemy))]
 public class Enemy_Health : Entity_Health
 {
     [Header("Enemy HP")]
-    [Tooltip("Maximum hit points (Hollow Knight baseline: 8 for Crawlid/Tiktik/Vengefly, 15 for Aspid/Wandering Husk).")]
+    [Tooltip("Maximum hit points (default: 8 for Crawlid/Tiktik/Vengefly, 15 for Aspid Hunter, 20 for Wandering Husk).")]
     [SerializeField] private float maxHp = 8f;
 
     [Tooltip("Current remaining hit points.")]

@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Pooled projectile fired by ranged Hollow Knight enemies such as <see cref="Enemy_AspidHunter"/>.
+/// Pooled projectile fired by ranged enemies such as <see cref="Enemy_AspidHunter"/>.
 /// </summary>
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(Collider2D))]
 public class EnemyProjectile : MonoBehaviour, IPoolable
@@ -22,7 +22,10 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
 
     private Rigidbody2D rb;
     private PooledObject pooledObject;
+    private TrailRenderer[] trails;
+    private ParticleSystem[] particles;
     private float damage = 1f;
+    private float activeGravityScale;
     private float lifetimeTimer;
     private bool isReleased;
 
@@ -30,6 +33,8 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
     {
         rb = GetComponent<Rigidbody2D>();
         pooledObject = GetComponent<PooledObject>();
+        trails = GetComponentsInChildren<TrailRenderer>(true);
+        particles = GetComponentsInChildren<ParticleSystem>(true);
 
         if (whatIsPlayer == 0)
         {
@@ -48,6 +53,7 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
     public void Initialize(Vector2 velocity, float projectileDamage = 1f, float gravityScale = 0f, float lifetime = 3f)
     {
         damage = projectileDamage;
+        activeGravityScale = gravityScale;
         lifetimeTimer = lifetime;
         isReleased = false;
 
@@ -57,14 +63,17 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
             rb.linearVelocity = velocity;
         }
 
-        if (alignRotationToVelocity && velocity.sqrMagnitude > 0.001f)
+        AlignRotation(velocity);
+        ResetVisualEffects(playParticles: true);
+    }
+
+    private void FixedUpdate()
+    {
+        if (isReleased || rb == null) return;
+
+        if (rb.bodyType == RigidbodyType2D.Kinematic && !Mathf.Approximately(activeGravityScale, 0f))
         {
-            float angle = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg;
-            transform.rotation = Quaternion.Euler(0f, 0f, angle);
-        }
-        else
-        {
-            transform.rotation = Quaternion.identity;
+            rb.linearVelocity += Physics2D.gravity * (activeGravityScale * Time.fixedDeltaTime);
         }
     }
 
@@ -74,8 +83,7 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
 
         if (alignRotationToVelocity && rb != null && rb.linearVelocity.sqrMagnitude > 0.01f)
         {
-            float angle = Mathf.Atan2(rb.linearVelocity.y, rb.linearVelocity.x) * Mathf.Rad2Deg;
-            transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            AlignRotation(rb.linearVelocity);
         }
 
         lifetimeTimer -= Time.deltaTime;
@@ -101,13 +109,51 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
             return;
         }
 
-        if ((layerBit & whatIsPlayer) != 0)
+        if ((layerBit & whatIsPlayer) == 0) return;
+
+        IDamageable damageable = collision.GetComponent<IDamageable>();
+        if (damageable != null && !(damageable is Entity_Health entityHealth && entityHealth.IsDead))
         {
-            Player_Health playerHealth = collision.GetComponent<Player_Health>();
-            if (playerHealth != null && !playerHealth.IsDead)
+            damageable.TakeDamage(damage, transform);
+            ReleaseProjectile();
+        }
+    }
+
+    private void AlignRotation(Vector2 velocity)
+    {
+        if (alignRotationToVelocity && velocity.sqrMagnitude > 0.001f)
+        {
+            float angle = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+        else
+        {
+            transform.rotation = Quaternion.identity;
+        }
+    }
+
+    private void ResetVisualEffects(bool playParticles)
+    {
+        if (trails != null)
+        {
+            foreach (TrailRenderer trail in trails)
             {
-                playerHealth.TakeDamage(damage, transform);
-                ReleaseProjectile();
+                if (trail != null) trail.Clear();
+            }
+        }
+
+        if (particles == null) return;
+        foreach (ParticleSystem ps in particles)
+        {
+            if (ps == null) continue;
+            if (playParticles)
+            {
+                ps.Clear(true);
+                ps.Play(true);
+            }
+            else
+            {
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
         }
     }
@@ -122,17 +168,8 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
             rb.linearVelocity = Vector2.zero;
         }
 
-        if (impactVfxPrefab != null)
-        {
-            if (PoolManager.HasInstance)
-            {
-                PoolManager.Instance.Spawn(impactVfxPrefab, transform.position, Quaternion.identity);
-            }
-            else
-            {
-                Instantiate(impactVfxPrefab, transform.position, Quaternion.identity);
-            }
-        }
+        ResetVisualEffects(playParticles: false);
+        SpawnImpactVfx();
 
         if (pooledObject == null) pooledObject = GetComponent<PooledObject>();
         if (pooledObject != null && PoolManager.HasInstance)
@@ -145,20 +182,36 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
         }
     }
 
+    private void SpawnImpactVfx()
+    {
+        if (impactVfxPrefab == null) return;
+
+        if (PoolManager.HasInstance)
+        {
+            PoolManager.Instance.Spawn(impactVfxPrefab, transform.position, Quaternion.identity);
+        }
+        else
+        {
+            Instantiate(impactVfxPrefab, transform.position, Quaternion.identity);
+        }
+    }
+
     /// <summary>
-    /// Resets transient flight flags when spawned from <see cref="PoolManager"/>.
+    /// Resets transient flight flags and trail emitters when spawned from <see cref="PoolManager"/>.
     /// </summary>
     public void OnSpawnFromPool()
     {
         isReleased = false;
+        ResetVisualEffects(playParticles: true);
     }
 
     /// <summary>
-    /// Stops projectile velocity cleanly when returned to <see cref="PoolManager"/>.
+    /// Stops projectile velocity and particle emissions cleanly when returned to <see cref="PoolManager"/>.
     /// </summary>
     public void OnReturnToPool()
     {
         isReleased = true;
         if (rb != null) rb.linearVelocity = Vector2.zero;
+        ResetVisualEffects(playParticles: false);
     }
 }

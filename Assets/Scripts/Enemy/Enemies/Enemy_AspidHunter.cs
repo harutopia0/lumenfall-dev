@@ -32,13 +32,19 @@ public class Enemy_AspidHunter : Enemy
     [SerializeField] private Transform firePoint;
 
     [Tooltip("Launch speed of fired projectiles.")]
-    [SerializeField] private float projectileSpeed = 9f;
+    [SerializeField] private float projectileSpeed = 5.5f;
 
     [Tooltip("Health masks deducted when a projectile hits the player.")]
     [SerializeField] private float projectileDamage = 1f;
 
     [Tooltip("Gravity scale applied to fired projectiles (0 = straight line, >0 = arc).")]
     [SerializeField] private float projectileGravityScale = 0f;
+
+    [Tooltip("Vertical sinusoidal bobbing speed amplitude during ranged spacing.")]
+    [SerializeField] private float hoverBobAmplitude = 0.7f;
+
+    [Tooltip("Oscillation frequency in radians per second during ranged spacing.")]
+    [SerializeField] private float hoverBobFrequency = 3f;
 
     /// <summary>Idle airborne patrol hover state.</summary>
     public Enemy_FlyHoverState IdleHoverState { get; private set; }
@@ -72,6 +78,16 @@ public class Enemy_AspidHunter : Enemy
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         }
 
+        CreateStates();
+
+        if (Health != null)
+        {
+            Health.OnHit += HandleHitAggro;
+        }
+    }
+
+    private void CreateStates()
+    {
         deadState = new Enemy_DeadState(this, stateMachine, "dead");
         IdleHoverState = new Enemy_FlyHoverState(this, stateMachine, "idle", EngageTarget, hoverWanderRadius);
         RangedAttackState = new Enemy_RangedAttackState(
@@ -95,12 +111,9 @@ public class Enemy_AspidHunter : Enemy
             preferredMinDistance,
             preferredMaxDistance,
             fireCooldown,
-            moveSpeed);
-
-        if (Health != null)
-        {
-            Health.OnHit += HandleHitAggro;
-        }
+            moveSpeed,
+            hoverBobAmplitude,
+            hoverBobFrequency);
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Deals Hollow Knight-style contact damage to the player via zero-allocation collider overlap
+/// Deals contact damage to the player via zero-allocation collider overlap
 /// while keeping Layer 7 (Player) and Layer 8 (Enemy) physically non-solid to each other.
 /// </summary>
 [RequireComponent(typeof(Collider2D), typeof(Enemy_Health))]
@@ -40,20 +40,29 @@ public class Enemy_ContactDamage : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!enabled || health.IsDead || bodyCollider == null || !bodyCollider.enabled) return;
+        if (!CanDealContactDamage()) return;
 
         int hitCount = Physics2D.OverlapCollider(bodyCollider, playerFilter, overlapBuffer);
         for (int i = 0; i < hitCount; i++)
         {
-            Collider2D hit = overlapBuffer[i];
-            if (hit == null) continue;
-
-            Player_Health playerHealth = hit.GetComponent<Player_Health>();
-            if (playerHealth != null && !playerHealth.IsDead && !playerHealth.IsInvincible)
-            {
-                playerHealth.TakeDamage(contactDamage, transform);
-                return;
-            }
+            if (TryApplyContactDamage(overlapBuffer[i])) return;
         }
+    }
+
+    private bool CanDealContactDamage()
+    {
+        return enabled && health != null && !health.IsDead && bodyCollider != null && bodyCollider.enabled;
+    }
+
+    private bool TryApplyContactDamage(Collider2D hit)
+    {
+        if (hit == null) return false;
+
+        IDamageable damageable = hit.GetComponent<IDamageable>();
+        if (damageable == null) return false;
+        if (damageable is Entity_Health targetHealth && targetHealth.IsDead) return false;
+
+        damageable.TakeDamage(contactDamage, transform);
+        return true;
     }
 }

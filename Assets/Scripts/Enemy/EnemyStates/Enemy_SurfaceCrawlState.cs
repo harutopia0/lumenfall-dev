@@ -6,13 +6,12 @@ using UnityEngine;
 /// </summary>
 public class Enemy_SurfaceCrawlState : EnemyState
 {
-    private const float TURN_COOLDOWN = 0.09f;
-    private const float SURFACE_ADHESION_SPEED = 1.5f;
-
     private readonly float wallRayDistance;
     private readonly float groundRayDistance;
     private readonly float forwardFootOffset;
     private readonly float cornerWrapStep;
+    private readonly float turnCooldown;
+    private readonly float surfaceAdhesionSpeed;
     private readonly LayerMask surfaceLayer;
     private readonly int crawlSign;
 
@@ -30,6 +29,8 @@ public class Enemy_SurfaceCrawlState : EnemyState
     /// <param name="groundRayDistance">Downward ray length for outer corner detection.</param>
     /// <param name="forwardFootOffset">Forward offset from center for ledge/corner detection.</param>
     /// <param name="cornerWrapStep">Small translation step when wrapping around outer corners.</param>
+    /// <param name="turnCooldown">Cooldown between consecutive 90-degree corner rotations.</param>
+    /// <param name="surfaceAdhesionSpeed">Inward speed pressing the crawler against its active surface.</param>
     public Enemy_SurfaceCrawlState(
         Enemy enemy,
         StateMachine stateMachine,
@@ -39,7 +40,9 @@ public class Enemy_SurfaceCrawlState : EnemyState
         float wallRayDistance = 0.65f,
         float groundRayDistance = 0.75f,
         float forwardFootOffset = 0.4f,
-        float cornerWrapStep = 0.25f) : base(enemy, stateMachine, animBoolName)
+        float cornerWrapStep = 0.25f,
+        float turnCooldown = 0.09f,
+        float surfaceAdhesionSpeed = 1.5f) : base(enemy, stateMachine, animBoolName)
     {
         this.surfaceLayer = surfaceLayer;
         this.crawlSign = crawlClockwise ? 1 : -1;
@@ -47,6 +50,8 @@ public class Enemy_SurfaceCrawlState : EnemyState
         this.groundRayDistance = groundRayDistance;
         this.forwardFootOffset = forwardFootOffset;
         this.cornerWrapStep = cornerWrapStep;
+        this.turnCooldown = turnCooldown;
+        this.surfaceAdhesionSpeed = surfaceAdhesionSpeed;
     }
 
     /// <summary>
@@ -85,7 +90,7 @@ public class Enemy_SurfaceCrawlState : EnemyState
             return;
         }
 
-        rb.linearVelocity = forward * enemy.MoveSpeed + down * SURFACE_ADHESION_SPEED;
+        rb.linearVelocity = forward * enemy.MoveSpeed + down * surfaceAdhesionSpeed;
     }
 
     private bool TryHandleCorners(Vector2 forward, Vector2 down)
@@ -96,7 +101,7 @@ public class Enemy_SurfaceCrawlState : EnemyState
         if (wallHit.collider != null)
         {
             RotateAroundZ(90f * crawlSign);
-            turnCooldownTimer = TURN_COOLDOWN;
+            turnCooldownTimer = turnCooldown;
             return true;
         }
 
@@ -106,7 +111,7 @@ public class Enemy_SurfaceCrawlState : EnemyState
         {
             enemy.transform.position = origin + forward * cornerWrapStep + down * cornerWrapStep;
             RotateAroundZ(-90f * crawlSign);
-            turnCooldownTimer = TURN_COOLDOWN;
+            turnCooldownTimer = turnCooldown;
             return true;
         }
 

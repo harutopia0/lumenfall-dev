@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Handles Hollow Knight-style enemy death: disables contact damage, launches corpse away from the lethal hit,
+/// Handles enemy death: disables contact damage, launches corpse away from the lethal hit,
 /// spawns optional death VFX, and settles the corpse cleanly onto solid ground.
 /// </summary>
 public class Enemy_DeadState : EnemyState

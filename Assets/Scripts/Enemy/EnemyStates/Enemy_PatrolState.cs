@@ -7,8 +7,6 @@ using UnityEngine;
 /// </summary>
 public class Enemy_PatrolState : EnemyState
 {
-    private const float TURN_COOLDOWN = 0.15f;
-
     private readonly Func<EnemyState> getPauseState;
     private readonly Func<bool> tryEnterAggro;
     private float turnCooldownTimer;
@@ -43,7 +41,7 @@ public class Enemy_PatrolState : EnemyState
         if (enemy.wallDetected || !enemy.HasGroundAhead())
         {
             enemy.Flip();
-            turnCooldownTimer = TURN_COOLDOWN;
+            turnCooldownTimer = enemy.TurnCooldown;
         }
     }
 
@@ -80,6 +78,6 @@ public class Enemy_PatrolState : EnemyState
         }
 
         enemy.Flip();
-        turnCooldownTimer = TURN_COOLDOWN;
+        turnCooldownTimer = enemy.TurnCooldown;
     }
 }

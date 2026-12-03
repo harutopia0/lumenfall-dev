@@ -22,11 +22,18 @@ public class Enemy_Tiktik : Enemy
     [Tooltip("Small translation nudge applied when wrapping around outer 90-degree corners.")]
     [SerializeField] private float cornerWrapStep = 0.25f;
 
+    [Tooltip("Cooldown between consecutive 90-degree corner rotations.")]
+    [SerializeField] private float cornerTurnCooldown = 0.09f;
+
+    [Tooltip("Inward velocity holding the crawler tightly against its active surface.")]
+    [SerializeField] private float surfaceAdhesionSpeed = 1.5f;
+
     /// <summary>Continuous four-way terrain crawling state.</summary>
     public Enemy_SurfaceCrawlState SurfaceCrawlState { get; private set; }
 
     private void Reset()
     {
+        defaultFacing = FacingDirection.Right;
         moveSpeed = 2.2f;
         knockbackMultiplier = 0f;
         Enemy_Health hp = GetComponent<Enemy_Health>();
@@ -57,7 +64,9 @@ public class Enemy_Tiktik : Enemy
             wallRayDistance,
             groundRayDistance,
             forwardFootOffset,
-            cornerWrapStep);
+            cornerWrapStep,
+            cornerTurnCooldown,
+            surfaceAdhesionSpeed);
         deadState = new Enemy_DeadState(this, stateMachine, "dead");
     }
 

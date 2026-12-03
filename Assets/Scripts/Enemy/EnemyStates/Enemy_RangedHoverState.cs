@@ -12,6 +12,8 @@ public class Enemy_RangedHoverState : EnemyState
     private readonly float preferredMaxDistance;
     private readonly float fireCooldown;
     private readonly float hoverSpeed;
+    private readonly float bobAmplitude;
+    private readonly float bobFrequency;
 
     private Transform target;
     private float fireTimer;
@@ -29,6 +31,8 @@ public class Enemy_RangedHoverState : EnemyState
     /// <param name="preferredMaxDistance">Maximum distance before closing toward player.</param>
     /// <param name="fireCooldown">Seconds between ranged attacks.</param>
     /// <param name="hoverSpeed">Airborne spacing adjustment speed.</param>
+    /// <param name="bobAmplitude">Vertical sinusoidal bobbing speed amplitude during ranged spacing.</param>
+    /// <param name="bobFrequency">Oscillation frequency in radians per second.</param>
     public Enemy_RangedHoverState(
         Enemy enemy,
         StateMachine stateMachine,
@@ -38,7 +42,9 @@ public class Enemy_RangedHoverState : EnemyState
         float preferredMinDistance = 4.5f,
         float preferredMaxDistance = 8.5f,
         float fireCooldown = 1.8f,
-        float hoverSpeed = 3.2f) : base(enemy, stateMachine, animBoolName)
+        float hoverSpeed = 3.2f,
+        float bobAmplitude = 0.7f,
+        float bobFrequency = 3f) : base(enemy, stateMachine, animBoolName)
     {
         this.idleHoverState = idleHoverState;
         this.attackState = attackState;
@@ -46,6 +52,8 @@ public class Enemy_RangedHoverState : EnemyState
         this.preferredMaxDistance = preferredMaxDistance;
         this.fireCooldown = fireCooldown;
         this.hoverSpeed = hoverSpeed;
+        this.bobAmplitude = bobAmplitude;
+        this.bobFrequency = bobFrequency;
     }
 
     /// <summary>
@@ -100,7 +108,7 @@ public class Enemy_RangedHoverState : EnemyState
     private Vector2 ComputeSpacingVelocity(Vector2 toTarget, float distance)
     {
         Vector2 dir = distance > 0.001f ? toTarget / distance : Vector2.right * enemy.facingDir;
-        float verticalBob = Mathf.Sin(bobTimer * 3f) * 0.7f;
+        float verticalBob = Mathf.Sin(bobTimer * bobFrequency) * bobAmplitude;
 
         if (distance < preferredMinDistance)
         {

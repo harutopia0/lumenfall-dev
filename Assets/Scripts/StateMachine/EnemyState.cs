@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Shared base FSM state for Hollow Knight enemy archetypes with safe animator parameter synchronization.
+/// Shared base FSM state for enemy archetypes with safe animator parameter synchronization.
 /// </summary>
 public abstract class EnemyState : EntityState
 {

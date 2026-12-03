@@ -3,7 +3,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Base Hollow Knight-style enemy controller providing shared ground/ledge/player sensors,
+/// Base 2D enemy controller providing shared ground/ledge/player sensors,
 /// non-blocking hit knockback impulses, safe animator parameter helpers, and corpse/death configuration.
 /// </summary>
 [RequireComponent(typeof(Enemy_Health), typeof(Enemy_ContactDamage))]
@@ -29,6 +29,9 @@ public abstract class Enemy : Entity
 
     /// <summary>Gets how long the enemy pauses after turning at a wall or ledge.</summary>
     public float TurnPauseDuration => turnPauseDuration;
+
+    /// <summary>Gets minimum cooldown between consecutive patrol flips.</summary>
+    public float TurnCooldown => turnCooldown;
 
     /// <summary>Gets the aggro detection radius in world units.</summary>
     public float DetectionRadius => detectionRadius;
@@ -57,6 +60,9 @@ public abstract class Enemy : Entity
     /// <summary>Gets the world position where this enemy spawned.</summary>
     public Vector3 SpawnPosition { get; private set; }
 
+    /// <summary>Gets the active FSM state currently executing on this enemy.</summary>
+    public EntityState CurrentState => stateMachine?.currentState;
+
     /// <summary>Gets the last transform that damaged this enemy.</summary>
     public Transform LastDamageDealer { get; private set; }
 
@@ -65,6 +71,8 @@ public abstract class Enemy : Entity
     [SerializeField] protected float moveSpeed = 2.5f;
     [Tooltip("Optional pause duration after reaching a wall or ledge before turning around.")]
     [SerializeField] protected float turnPauseDuration = 0f;
+    [Tooltip("Minimum cooldown in seconds between consecutive patrol flips.")]
+    [SerializeField] protected float turnCooldown = 0.15f;
 
     [Header("Ledge Sensing")]
     [Tooltip("Optional front foot check transform used to detect ledges before walking off.")]
@@ -93,6 +101,8 @@ public abstract class Enemy : Entity
     [SerializeField] private float hitKnockbackDuration = 0.12f;
     [Tooltip("Decay rate applied to active hit knockback velocity.")]
     [SerializeField] private float hitKnockbackDecay = 35f;
+    [Tooltip("Fraction of AI movement velocity preserved while hit knockback impulse is active.")]
+    [SerializeField] private float knockbackMoveFactor = 0.25f;
 
     [Header("Death & Corpse")]
     [Tooltip("Keeps the defeated enemy sprite resting on the ground instead of destroying immediately.")]
@@ -152,7 +162,7 @@ public abstract class Enemy : Entity
     }
 
     /// <summary>
-    /// Sets movement velocity blended with any active Hollow Knight hit recoil impulse without stalling FSM updates.
+    /// Sets movement velocity blended with any active hit recoil impulse without stalling FSM updates.
     /// </summary>
     /// <param name="xVelocity">Desired horizontal movement speed.</param>
     /// <param name="yVelocity">Desired vertical movement speed.</param>
@@ -163,7 +173,7 @@ public abstract class Enemy : Entity
 
         if (hitImpulseTimer > 0f && knockbackMultiplier > 0f)
         {
-            rb.linearVelocity = new Vector2(xVelocity * 0.25f + hitImpulseVelocity.x, yVelocity + hitImpulseVelocity.y);
+            rb.linearVelocity = new Vector2(xVelocity * knockbackMoveFactor + hitImpulseVelocity.x, yVelocity + hitImpulseVelocity.y);
             return;
         }
 

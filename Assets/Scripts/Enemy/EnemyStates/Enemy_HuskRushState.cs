@@ -1,8 +1,9 @@
+using System;
 using UnityEngine;
 
 /// <summary>
 /// Grounded aggro rush state for <see cref="Enemy_WanderingHusk"/> that spots the player,
-/// winds up briefly, and charges horizontally along solid ground without walking off ledges.
+/// winds up briefly, charges horizontally along solid ground, and holds cleanly at edges before disengaging.
 /// </summary>
 public class Enemy_HuskRushState : EnemyState
 {
@@ -11,11 +12,16 @@ public class Enemy_HuskRushState : EnemyState
     private readonly float anticipationDuration;
     private readonly float maxVerticalDiff;
     private readonly float turnCommitDuration;
+    private readonly float edgeWaitDuration;
+    private readonly Action onEdgeAbort;
 
     private Transform target;
     private float anticipationTimer;
     private float turnCommitTimer;
+    private float edgeWaitTimer;
     private int rushDirection = 1;
+    private int blockedDirection;
+    private bool isWaitingAtEdge;
 
     /// <summary>
     /// Initializes a grounded rush state.
@@ -23,11 +29,13 @@ public class Enemy_HuskRushState : EnemyState
     /// <param name="enemy">Owning enemy controller.</param>
     /// <param name="stateMachine">Parent state machine.</param>
     /// <param name="animBoolName">Animator bool active while rushing.</param>
-    /// <param name="fallbackPatrolState">Patrol/pause state returned to upon losing aggro or reaching a ledge/wall.</param>
+    /// <param name="fallbackPatrolState">Patrol state returned to upon losing aggro or timing out at a ledge/wall.</param>
     /// <param name="rushSpeed">Horizontal charge speed toward the player.</param>
     /// <param name="anticipationDuration">Brief anticipation pause before starting the rush.</param>
     /// <param name="maxVerticalDiff">Maximum vertical gap before disengaging chase.</param>
     /// <param name="turnCommitDuration">Minimum commit duration before reversing rush direction after overshooting.</param>
+    /// <param name="edgeWaitDuration">Seconds spent idling facing the player at a ledge/wall before walking away.</param>
+    /// <param name="onEdgeAbort">Callback invoked when timing out at an unreachable edge to trigger rush cooldown.</param>
     public Enemy_HuskRushState(
         Enemy enemy,
         StateMachine stateMachine,
@@ -36,13 +44,17 @@ public class Enemy_HuskRushState : EnemyState
         float rushSpeed = 4.8f,
         float anticipationDuration = 0.15f,
         float maxVerticalDiff = 2.5f,
-        float turnCommitDuration = 0.3f) : base(enemy, stateMachine, animBoolName)
+        float turnCommitDuration = 0.3f,
+        float edgeWaitDuration = 1.5f,
+        Action onEdgeAbort = null) : base(enemy, stateMachine, animBoolName)
     {
         this.fallbackPatrolState = fallbackPatrolState;
         this.rushSpeed = rushSpeed;
         this.anticipationDuration = anticipationDuration;
         this.maxVerticalDiff = maxVerticalDiff;
         this.turnCommitDuration = turnCommitDuration;
+        this.edgeWaitDuration = edgeWaitDuration;
+        this.onEdgeAbort = onEdgeAbort;
     }
 
     /// <summary>
@@ -55,13 +67,14 @@ public class Enemy_HuskRushState : EnemyState
     }
 
     /// <summary>
-    /// Faces the player and begins the short anticipation wind-up.
+    /// Faces the player and begins the short anticipation wind-up, or waits at an immediate ledge/wall.
     /// </summary>
     public override void Enter()
     {
         base.Enter();
-        anticipationTimer = anticipationDuration;
         turnCommitTimer = 0f;
+        isWaitingAtEdge = false;
+        edgeWaitTimer = 0f;
 
         if (target != null)
         {
@@ -72,6 +85,13 @@ public class Enemy_HuskRushState : EnemyState
             rushDirection = enemy.facingDir;
         }
 
+        if (enemy.wallDetected || !enemy.HasGroundAhead())
+        {
+            BeginEdgeWait();
+            return;
+        }
+
+        anticipationTimer = anticipationDuration;
         if (anticipationTimer > 0f)
         {
             enemy.SetAnimBoolSafe("anticipation", true);
@@ -79,16 +99,18 @@ public class Enemy_HuskRushState : EnemyState
     }
 
     /// <summary>
-    /// Clears optional anticipation animator flag on exit.
+    /// Clears optional anticipation and edge-idle animator flags on exit.
     /// </summary>
     public override void Exit()
     {
         enemy.SetAnimBoolSafe("anticipation", false);
+        enemy.SetAnimBoolSafe("idle", false);
+        isWaitingAtEdge = false;
         base.Exit();
     }
 
     /// <summary>
-    /// Runs anticipation wind-up, rushes forward horizontally, and disengages at walls, ledges, or escaped targets.
+    /// Runs anticipation wind-up, edge-wait glare, or horizontal rush along solid ground.
     /// </summary>
     public override void Update()
     {
@@ -96,29 +118,95 @@ public class Enemy_HuskRushState : EnemyState
 
         if (ShouldDisengage())
         {
-            enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
-            stateMachine.ChangeState(fallbackPatrolState);
+            AbortToPatrol(triggerCooldown: false);
+            return;
+        }
+
+        if (isWaitingAtEdge)
+        {
+            UpdateEdgeWait();
             return;
         }
 
         if (anticipationTimer > 0f)
         {
-            anticipationTimer -= Time.deltaTime;
-            if (anticipationTimer <= 0f) enemy.SetAnimBoolSafe("anticipation", false);
-            enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+            UpdateAnticipation();
             return;
         }
 
+        UpdateRushCharge();
+    }
+
+    private void UpdateAnticipation()
+    {
+        anticipationTimer -= Time.deltaTime;
+        if (anticipationTimer <= 0f) enemy.SetAnimBoolSafe("anticipation", false);
+        enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+    }
+
+    private void UpdateRushCharge()
+    {
         UpdateRushDirection();
 
         if (enemy.wallDetected || !enemy.HasGroundAhead())
         {
-            enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
-            stateMachine.ChangeState(fallbackPatrolState);
+            BeginEdgeWait();
             return;
         }
 
         enemy.SetMovementVelocity(rushDirection * rushSpeed, rb.linearVelocity.y, allowFlip: false);
+    }
+
+    private void BeginEdgeWait()
+    {
+        isWaitingAtEdge = true;
+        edgeWaitTimer = edgeWaitDuration;
+        blockedDirection = enemy.facingDir;
+        enemy.SetAnimBoolSafe("anticipation", false);
+        enemy.SetAnimBoolSafe(animBoolName, false);
+        enemy.SetAnimBoolSafe("idle", true);
+        enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+    }
+
+    private void UpdateEdgeWait()
+    {
+        enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+
+        if (target != null)
+        {
+            int desiredDir = target.position.x >= enemy.transform.position.x ? 1 : -1;
+            if (desiredDir != blockedDirection)
+            {
+                ResumeRushFromEdge();
+                return;
+            }
+        }
+
+        edgeWaitTimer -= Time.deltaTime;
+        if (edgeWaitTimer <= 0f)
+        {
+            AbortToPatrol(triggerCooldown: true);
+        }
+    }
+
+    private void ResumeRushFromEdge()
+    {
+        isWaitingAtEdge = false;
+        enemy.SetAnimBoolSafe("idle", false);
+        enemy.SetAnimBoolSafe(animBoolName, true);
+        FacePlayerDirection();
+        turnCommitTimer = turnCommitDuration;
+    }
+
+    private void AbortToPatrol(bool triggerCooldown)
+    {
+        if (triggerCooldown)
+        {
+            onEdgeAbort?.Invoke();
+        }
+
+        enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+        stateMachine.ChangeState(fallbackPatrolState);
     }
 
     private void UpdateRushDirection()
