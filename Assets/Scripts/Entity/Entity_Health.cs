@@ -3,6 +3,8 @@ using UnityEngine;
 
 public abstract class Entity_Health : MonoBehaviour, IDamageable
 {
+    private const float CenterOverlapEpsilon = 0.05f;
+
     private Entity_VFX entityVFX;
     private Entity entity;
 
@@ -46,7 +48,18 @@ public abstract class Entity_Health : MonoBehaviour, IDamageable
     protected virtual Vector2 CalculateKnockback(float damage, Transform damageDealer)
     {
         if (damageDealer == null) return knockbackPower;
-        int direction = damageDealer.position.x > transform.position.x ? -1 : 1;
+
+        float deltaX = transform.position.x - damageDealer.position.x;
+        int direction;
+        if (Mathf.Abs(deltaX) < CenterOverlapEpsilon && entity != null)
+        {
+            direction = -entity.facingDir;
+        }
+        else
+        {
+            direction = deltaX >= 0f ? 1 : -1;
+        }
+
         Vector2 knockback = IsHeavyDamage(damage) ? heavyKnockbackPower : knockbackPower;
         knockback.x *= direction;
         return knockback;

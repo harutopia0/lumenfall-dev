@@ -50,6 +50,19 @@ public class Enemy_DeadState : EnemyState
     }
 
     /// <summary>
+    /// Destroys non-persistent corpses immediately after their death clip emits <c>CurrentStateTrigger</c>.
+    /// </summary>
+    public override void Update()
+    {
+        base.Update();
+
+        if (!enemy.KeepCorpse && triggerCalled)
+        {
+            Object.Destroy(enemy.gameObject);
+        }
+    }
+
+    /// <summary>
     /// Settles the corpse rigidbody once its collider makes real upward floor contact or after timeout.
     /// </summary>
     public override void PhysicsUpdate()
@@ -88,15 +101,18 @@ public class Enemy_DeadState : EnemyState
 
     private void LaunchCorpsePhysics()
     {
-        if (rb == null) return;
-
         if (!enemy.KeepCorpse)
         {
             if (enemy.BodyCollider != null) enemy.BodyCollider.enabled = false;
-            rb.simulated = false;
-            Object.Destroy(enemy.gameObject, enemy.CorpseLifetime > 0f ? enemy.CorpseLifetime : 0.5f);
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector2.zero;
+                rb.simulated = false;
+            }
             return;
         }
+
+        if (rb == null) return;
 
         float knockSign = ResolveLaunchDirection();
         rb.bodyType = RigidbodyType2D.Dynamic;
@@ -114,11 +130,6 @@ public class Enemy_DeadState : EnemyState
         {
             rb.linearVelocity = Vector2.zero;
             rb.bodyType = RigidbodyType2D.Kinematic;
-        }
-
-        if (enemy.CorpseLifetime > 0f)
-        {
-            Object.Destroy(enemy.gameObject, enemy.CorpseLifetime);
         }
     }
 

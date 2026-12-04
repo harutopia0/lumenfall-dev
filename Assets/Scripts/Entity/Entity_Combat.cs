@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Handles directional melee hitboxes, target damage, pogo bouncing, hit recoil, and SOUL generation on hit.
@@ -41,6 +42,10 @@ public class Entity_Combat : MonoBehaviour
     [SerializeField] private Vector2 recoilPower = new Vector2(8.25f, 0f);
     [SerializeField] private float recoilDuration = 0.1f;
 
+    [Header("Hit Event Config")]
+    [Tooltip("Blend factor between closest surface contact point (0) and collider center (1) for hit impact VFX.")]
+    [SerializeField] [Range(0f, 1f)] private float hitPointCenterBlend = 0.35f;
+
     private void Awake()
     {
         entity = GetComponent<Entity>();
@@ -55,7 +60,7 @@ public class Entity_Combat : MonoBehaviour
         Vector2 boxSize = GetCurrentBoxSize();
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(checkPoint.position, boxSize, 0f, whatIsTarget);
-        bool hitLivingTarget = DamageLivingTargets(targets);
+        bool hitLivingTarget = DamageLivingTargets(targets, checkPoint.position);
 
         if (hitLivingTarget)
         {
@@ -70,9 +75,11 @@ public class Entity_Combat : MonoBehaviour
         }
     }
 
-    private bool DamageLivingTargets(Collider2D[] targets)
+    private bool DamageLivingTargets(Collider2D[] targets, Vector2 attackOrigin)
     {
         bool hitAny = false;
+        Vector2 hitDirection = ResolveAttackDirectionVector();
+        GameObject attacker = entity != null ? entity.gameObject : gameObject;
 
         foreach (Collider2D target in targets)
         {
@@ -81,6 +88,10 @@ public class Entity_Combat : MonoBehaviour
             hitAny = true;
             damageable.TakeDamage(damage, transform);
 
+            Vector2 closestPoint = target.ClosestPoint(attackOrigin);
+            Vector2 hitPoint = Vector2.Lerp(closestPoint, target.bounds.center, hitPointCenterBlend);
+            EventBus.Publish(new CombatHitEvent(attacker, target, hitPoint, hitDirection, damage));
+
             if (entity is Player player && player.soul != null)
             {
                 player.soul.GainSoul(player.soul.SoulPerHit);
@@ -88,6 +99,21 @@ public class Entity_Combat : MonoBehaviour
         }
 
         return hitAny;
+    }
+
+    private Vector2 ResolveAttackDirectionVector()
+    {
+        switch (currentAttackDir)
+        {
+            case AttackDirection.Up:
+                return Vector2.up;
+            case AttackDirection.Down:
+                return Vector2.down;
+            case AttackDirection.Side:
+            default:
+                int dir = entity != null ? entity.facingDir : 1;
+                return new Vector2(dir, 0f);
+        }
     }
 
     private void ApplyHitFeedback()
@@ -156,7 +182,10 @@ public class Entity_Combat : MonoBehaviour
     private void ApplyRecoil()
     {
         if (recoilPower == Vector2.zero || entity == null) return;
-        Vector2 recoil = new Vector2(-entity.facingDir * recoilPower.x, recoilPower.y);
+        float verticalVelocity = Mathf.Approximately(recoilPower.y, 0f) && entity.rb != null
+            ? entity.rb.linearVelocity.y
+            : recoilPower.y;
+        Vector2 recoil = new Vector2(-entity.facingDir * recoilPower.x, verticalVelocity);
         entity.ReceiveKnockback(recoil, recoilDuration);
     }
 

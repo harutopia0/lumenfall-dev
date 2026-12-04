@@ -57,17 +57,12 @@ public abstract class Player_FocusState : PlayerState
     }
 
     /// <summary>
-    /// Locks player velocity to zero and subscribes to damage interruption callbacks on state entry.
+    /// Locks player velocity to zero on state entry.
     /// </summary>
     public override void Enter()
     {
         base.Enter();
         player.SetVelocity(0f, 0f);
-
-        if (player.health != null)
-        {
-            player.health.OnDamaged += HandleDamaged;
-        }
     }
 
     /// <summary>
@@ -100,17 +95,12 @@ public abstract class Player_FocusState : PlayerState
     protected int RemainingDrainCost => Mathf.Max(0, targetDrainCost - drainedSoul);
 
     /// <summary>
-    /// Unsubscribes damage interruption callbacks and clears any unconsumed drain transfer on state exit.
+    /// Clears any unconsumed drain transfer on state exit.
     /// </summary>
     public override void Exit()
     {
         base.Exit();
         pendingTransfer = null;
-
-        if (player.health != null)
-        {
-            player.health.OnDamaged -= HandleDamaged;
-        }
     }
 
     /// <summary>
@@ -244,11 +234,5 @@ public abstract class Player_FocusState : PlayerState
 
         drainedSoul += remaining;
         return true;
-    }
-
-    private void HandleDamaged()
-    {
-        if (player.health == null || player.health.IsDead || stateMachine.currentState != this) return;
-        stateMachine.ChangeState(player.idleState);
     }
 }

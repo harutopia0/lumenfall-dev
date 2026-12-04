@@ -8,6 +8,8 @@ using Lumenfall.Core;
 /// </summary>
 public class Enemy_RangedAttackState : EnemyState
 {
+    private const float ProjectileZOffset = -0.015f;
+
     private readonly Func<EnemyState> getReturnHoverState;
     private readonly GameObject projectilePrefab;
     private readonly Transform firePoint;
@@ -16,6 +18,7 @@ public class Enemy_RangedAttackState : EnemyState
     private readonly float projectileSpeed;
     private readonly float projectileDamage;
     private readonly float projectileGravityScale;
+    private readonly float maxBallisticSpeedBoost;
 
     private Transform target;
     private float elapsed;
@@ -43,11 +46,12 @@ public class Enemy_RangedAttackState : EnemyState
         Func<EnemyState> getReturnHoverState,
         GameObject projectilePrefab,
         Transform firePoint,
-        float windupDuration = 0.35f,
-        float recoveryDuration = 0.25f,
-        float projectileSpeed = 5.5f,
+        float windupDuration = 0.53f,
+        float recoveryDuration = 0.27f,
+        float projectileSpeed = 9f,
         float projectileDamage = 1f,
-        float projectileGravityScale = 0f) : base(enemy, stateMachine, animBoolName)
+        float projectileGravityScale = 0.75f,
+        float maxBallisticSpeedBoost = 1.35f) : base(enemy, stateMachine, animBoolName)
     {
         this.getReturnHoverState = getReturnHoverState;
         this.projectilePrefab = projectilePrefab;
@@ -57,6 +61,7 @@ public class Enemy_RangedAttackState : EnemyState
         this.projectileSpeed = projectileSpeed;
         this.projectileDamage = projectileDamage;
         this.projectileGravityScale = projectileGravityScale;
+        this.maxBallisticSpeedBoost = maxBallisticSpeedBoost;
     }
 
     /// <summary>
@@ -129,30 +134,38 @@ public class Enemy_RangedAttackState : EnemyState
         if (projectilePrefab == null) return;
 
         Vector3 spawnPos = firePoint != null ? firePoint.position : enemy.transform.position;
-        Vector2 aimDir = ResolveAimDirection(spawnPos);
+        Vector2 launchVelocity = ResolveLaunchVelocity(spawnPos);
+        Vector3 projectilePos = new Vector3(spawnPos.x, spawnPos.y, ProjectileZOffset);
 
         GameObject instance = PoolManager.HasInstance
-            ? PoolManager.Instance.Spawn(projectilePrefab, spawnPos, Quaternion.identity)
-            : UnityEngine.Object.Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
+            ? PoolManager.Instance.Spawn(projectilePrefab, projectilePos, Quaternion.identity)
+            : UnityEngine.Object.Instantiate(projectilePrefab, projectilePos, Quaternion.identity);
 
         if (instance == null) return;
 
         EnemyProjectile projectile = instance.GetComponent<EnemyProjectile>();
         if (projectile != null)
         {
-            projectile.Initialize(aimDir * projectileSpeed, projectileDamage, projectileGravityScale);
+            projectile.Initialize(launchVelocity, projectileDamage, projectileGravityScale);
         }
     }
 
-    private Vector2 ResolveAimDirection(Vector3 spawnPos)
+    private Vector2 ResolveLaunchVelocity(Vector3 spawnPos)
     {
-        if (target == null) return Vector2.right * enemy.facingDir;
+        if (target == null)
+        {
+            return new Vector2(enemy.facingDir * projectileSpeed, 0f);
+        }
 
         Vector3 aimTarget = target.position;
         Collider2D col = target.GetComponent<Collider2D>();
         if (col != null) aimTarget = col.bounds.center;
 
-        Vector2 delta = (Vector2)(aimTarget - spawnPos);
-        return delta.sqrMagnitude > 0.001f ? delta.normalized : Vector2.right * enemy.facingDir;
+        return BallisticUtility.SolveLowArcVelocity(
+            spawnPos,
+            aimTarget,
+            projectileSpeed,
+            projectileGravityScale,
+            maxBallisticSpeedBoost);
     }
 }

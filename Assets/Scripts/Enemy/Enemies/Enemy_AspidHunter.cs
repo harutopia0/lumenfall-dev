@@ -20,10 +20,10 @@ public class Enemy_AspidHunter : Enemy
     [SerializeField] private float fireCooldown = 1.8f;
 
     [Tooltip("Wind-up delay before firing if no AttackTrigger animation event arrives earlier.")]
-    [SerializeField] private float windupDuration = 0.35f;
+    [SerializeField] private float windupDuration = 0.53f;
 
     [Tooltip("Recovery follow-through duration after firing a projectile.")]
-    [SerializeField] private float recoveryDuration = 0.25f;
+    [SerializeField] private float recoveryDuration = 0.27f;
 
     [Tooltip("Pooled projectile prefab spawned when spitting.")]
     [SerializeField] private GameObject projectilePrefab;
@@ -32,13 +32,16 @@ public class Enemy_AspidHunter : Enemy
     [SerializeField] private Transform firePoint;
 
     [Tooltip("Launch speed of fired projectiles.")]
-    [SerializeField] private float projectileSpeed = 5.5f;
+    [SerializeField] private float projectileSpeed = 9f;
 
     [Tooltip("Health masks deducted when a projectile hits the player.")]
     [SerializeField] private float projectileDamage = 1f;
 
-    [Tooltip("Gravity scale applied to fired projectiles (0 = straight line, >0 = arc).")]
-    [SerializeField] private float projectileGravityScale = 0f;
+    [Tooltip("Gravity scale applied to fired projectiles (0 = straight line, >0 = parabolic arc).")]
+    [SerializeField] private float projectileGravityScale = 0.75f;
+
+    [Tooltip("Maximum launch-speed multiplier permitted when solving arcs to elevated targets.")]
+    [SerializeField] private float maxBallisticSpeedBoost = 1.35f;
 
     [Tooltip("Vertical sinusoidal bobbing speed amplitude during ranged spacing.")]
     [SerializeField] private float hoverBobAmplitude = 0.7f;
@@ -101,7 +104,8 @@ public class Enemy_AspidHunter : Enemy
             recoveryDuration,
             projectileSpeed,
             projectileDamage,
-            projectileGravityScale);
+            projectileGravityScale,
+            maxBallisticSpeedBoost);
         RangedHoverState = new Enemy_RangedHoverState(
             this,
             stateMachine,

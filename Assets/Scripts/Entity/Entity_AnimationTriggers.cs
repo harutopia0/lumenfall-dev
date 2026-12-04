@@ -1,5 +1,8 @@
 using UnityEngine;
 
+/// <summary>
+/// Animator child relay forwarding AnimationClip events to the parent <see cref="Entity"/> and <see cref="Entity_Combat"/>.
+/// </summary>
 public class Entity_AnimationTriggers : MonoBehaviour
 {
     private Entity entity;
@@ -13,16 +16,16 @@ public class Entity_AnimationTriggers : MonoBehaviour
 
     private void CurrentStateTrigger()
     {
-        entity.CurrentStateAnimationTrigger();
+        entity?.CurrentState?.AnimationTrigger();
     }
 
     private void CustomAnimationTrigger(string triggerName)
     {
-        entity.CustomAnimationTrigger(triggerName);
+        entity?.CurrentState?.AnimationTrigger(triggerName);
     }
 
     private void AttackTrigger()
     {
-        entityCombat.PerformAttack();
+        entityCombat?.PerformAttack();
     }
 }

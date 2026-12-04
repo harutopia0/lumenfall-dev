@@ -142,7 +142,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: db972a9764414674e9a1fd1e5b4ec5e1, type: 3}
@@ -301,7 +301,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: b8602a9e56bd83f875db4f4044ba1cff, type: 3}
@@ -428,6 +428,11 @@ MonoBehaviour:
   superDashSpeed: 30
   superDashChargeTime: 0.8
   focusChargeTime: 0.88
+  hurtMinDuration: 0.18
+  hazardImpactDuration: 0.38
+  hazardFadeDuration: 0.18
+  hazardRespawnDuration: 0.77
+  hazardImpactCameraTrauma: 0.45
 --- !u!50 &7085973395782500227
 Rigidbody2D:
   serializedVersion: 5
@@ -519,8 +524,9 @@ MonoBehaviour:
   whatIsPogoable:
     serializedVersion: 2
     m_Bits: 512
-  recoilPower: {x: 0, y: 0}
-  recoilDuration: 0
+  recoilPower: {x: 7.2, y: 0}
+  recoilDuration: 0.1
+  hitPointCenterBlend: 0.35
 --- !u!114 &5911922843225754071
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -548,10 +554,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player_Health
   isDead: 0
-  knockbackPower: {x: 2.5, y: 2}
-  heavyKnockbackPower: {x: 7.5, y: 5}
+  knockbackPower: {x: 9, y: 12.5}
+  heavyKnockbackPower: {x: 11, y: 14}
   knockbackDuration: 0.2
-  heavyKnockbackDuration: 0.5
+  heavyKnockbackDuration: 0.28
   maxMasks: 5
   currentMasks: 0
   heavyDamageThreshold: 2
@@ -584,6 +590,114 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Player_Soul
   maxSoul: 99
   currentSoul: 99
+  soulPerHit: 11
+  focusSoulCost: 33
+--- !u!114 &8200000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1610509821231041309}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1f82c4e93a14b068d21e7a50f491001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Player_VFX
+  dashVfxPrefab: {fileID: 8991136664824991262, guid: aba0d07d77894774bb4bb5d98a0a0bd5, type: 3}
+  dashVfxOffset: {x: -1.5, y: 0, z: -0.0001}
+  slashVfxAnim: {fileID: 7876923276723215617}
+  slashHitVfxPrefab: {fileID: 288078549867036107, guid: f0b90659c0960364cb3c13b88f236258, type: 3}
+  slashHitAngleJitter: 15
+  slashHitVfxPrewarmCount: 6
+  focusChargeObj: {fileID: 1230014219322147704}
+  focusBurstPrefab: {fileID: 253283319212568086, guid: 94de1a879915a8b49ab4f4cba6a939b0, type: 3}
+  focusBurstOffset: {x: 0, y: 1, z: -0.0001}
+  fireballMuzzlePrefab: {fileID: 3565353519369074600, guid: f11f0c49af986734988e859350093845, type: 3}
+  fireballMuzzleOffset: {x: 2, y: -0.15, z: -0.0001}
+  screamPrefab: {fileID: 3217570236982166687, guid: 3d780014fc8d5554c9e6322736df9077, type: 3}
+  screamOffset: {x: 0, y: 2.5, z: 0.0001}
+  screamScale: {x: 1.5, y: 1.5}
+  diveShockwavePrefab: {fileID: 4217570236982166687, guid: c6aa28ce5aa14876a733741af8d76685, type: 3}
+  diveShockwaveOffset: {x: 0, y: -0.4, z: 0.0001}
+  wallJumpPuffPrefab: {fileID: 576263223237463726, guid: ac3e06c5202589f499365a3541e19540, type: 3}
+  wallJumpPuffOffset: {x: 0.5, y: 0, z: 0.0001}
+  doubleJumpWingsAnim: {fileID: 8871348018407948615}
+  superDashTrailObj: {fileID: 4167659195034436459}
+  superDashBurstPrefab: {fileID: 4400033791243246886, guid: fee4126941bd39f489ede78fb37cb865, type: 3}
+  superDashBurstOffset: {x: 0, y: 0, z: -0.0005}
+  superDashTrailEndPrefab: {fileID: 1855390392182669023, guid: 13f0277c4dd017c4986ec324380bed95, type: 3}
+  superDashTrailEndOffset: {x: 0, y: 0, z: -0.0001}
+  superDashBreakPrefab: {fileID: 3412074748612761282, guid: 3ad7c8c0754c6f243ac3b42552c59f8e, type: 3}
+  superDashBreakOffset: {x: 1, y: 0, z: -0.0001}
+  superDashChargeObj: {fileID: 5385097977521672502}
+  superDashChargeWallOffset: {x: 1.6, y: 0, z: 0}
+--- !u!114 &8200000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1610509821231041309}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1f82c4e93a14b068d21e7a50f491002, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SuperDashCrystalVFX
+  crystalPrefab: {fileID: 2738377523963846733, guid: 1023713ac91be27499d730122af25196, type: 3}
+  crystalOffset: {x: 0, y: 0, z: 0.0005}
+  crystalCount: 20
+  groundSpreadWidth: 5
+  wallSpreadHeight: 5
+  waveInterval: 0.018
+  centerScale: {x: 0.3, y: 0.45}
+  edgeScale: {x: 1.75, y: 3.5}
+  surfaceLayer:
+    serializedVersion: 2
+    m_Bits: 4160
+--- !u!114 &8200000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1610509821231041309}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3d91f20c4e84a759123d4e5f6a73001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Player_Spells
+  spellSoulCost: 33
+  fireballPrefab: {fileID: 5970705752373946195, guid: fd1b682cb3da58d43b9d31ddb1c6dd4c, type: 3}
+  fireballOffset: {x: 2, y: -0.15, z: -0.0005}
+  diveHopForce: 9.5
+  diveHopDuration: 0.12
+  diveAnticDuration: 0.28
+  diveFallSpeed: -38
+  diveFallDamage: 15
+  diveFallHitboxOffset: {x: 0, y: -0.4}
+  diveFallHitboxSize: {x: 1.2, y: 1.2}
+  whatIsEnemy:
+    serializedVersion: 2
+    m_Bits: 256
+  whatIsBreakable:
+    serializedVersion: 2
+    m_Bits: 4096
+--- !u!114 &8200000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1610509821231041309}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81b48b3b625f4af1a55850124477b2fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Player_DebugTools
+  enableDebugHotkeys: 1
+  soulGainStep: 11
+  maskStep: 1
 --- !u!1 &2430690471103759065
 GameObject:
   m_ObjectHideFlags: 0
@@ -694,7 +808,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: -8128052507107815564, guid: 479a2dfaa2832784b8918951237ec353, type: 3}
@@ -1030,7 +1144,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 0}
@@ -1176,7 +1290,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 0}
@@ -1355,7 +1469,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
-  m_SortingLayer: -2
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 0}
@@ -1422,106 +1536,3 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3173265058692832367}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-
---- !u!114 &8200000000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1610509821231041309}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b1f82c4e93a14b068d21e7a50f491001, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Player_VFX
-  dashVfxPrefab: {fileID: 8991136664824991262, guid: aba0d07d77894774bb4bb5d98a0a0bd5, type: 3}
-  dashVfxOffset: {x: -1.5, y: 0, z: -0.0001}
-  slashVfxAnim: {fileID: 7876923276723215617}
-  focusChargeObj: {fileID: 1230014219322147704}
-  focusBurstPrefab: {fileID: 253283319212568086, guid: 94de1a879915a8b49ab4f4cba6a939b0, type: 3}
-  focusBurstOffset: {x: 0, y: 1, z: -0.0001}
-  fireballMuzzlePrefab: {fileID: 3565353519369074600, guid: f11f0c49af986734988e859350093845, type: 3}
-  fireballMuzzleOffset: {x: 2, y: -0.15, z: -0.0001}
-  screamPrefab: {fileID: 3217570236982166687, guid: 3d780014fc8d5554c9e6322736df9077, type: 3}
-  screamOffset: {x: 0, y: 2.5, z: 0.0001}
-  screamScale: {x: 1.5, y: 1.5}
-  diveShockwavePrefab: {fileID: 4217570236982166687, guid: c6aa28ce5aa14876a733741af8d76685, type: 3}
-  diveShockwaveOffset: {x: 0, y: -0.4, z: 0.0001}
-  wallJumpPuffPrefab: {fileID: 576263223237463726, guid: ac3e06c5202589f499365a3541e19540, type: 3}
-  wallJumpPuffOffset: {x: 0.5, y: 0, z: 0.0001}
-  doubleJumpWingsAnim: {fileID: 8871348018407948615}
-  superDashTrailObj: {fileID: 4167659195034436459}
-  superDashBurstPrefab: {fileID: 4400033791243246886, guid: fee4126941bd39f489ede78fb37cb865, type: 3}
-  superDashBurstOffset: {x: 0, y: 0, z: -0.0005}
-  superDashTrailEndPrefab: {fileID: 1855390392182669023, guid: 13f0277c4dd017c4986ec324380bed95, type: 3}
-  superDashTrailEndOffset: {x: 0, y: 0, z: -0.0001}
-  superDashBreakPrefab: {fileID: 3412074748612761282, guid: 3ad7c8c0754c6f243ac3b42552c59f8e, type: 3}
-  superDashBreakOffset: {x: 1, y: 0, z: -0.0001}
-  superDashChargeObj: {fileID: 5385097977521672502}
-  superDashChargeWallOffset: {x: 1.6, y: 0, z: 0}
---- !u!114 &8200000000000000002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1610509821231041309}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b1f82c4e93a14b068d21e7a50f491002, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SuperDashCrystalVFX
-  crystalPrefab: {fileID: 2738377523963846733, guid: 1023713ac91be27499d730122af25196, type: 3}
-  crystalOffset: {x: 0, y: 0, z: 0.0005}
-  crystalCount: 20
-  groundSpreadWidth: 5
-  wallSpreadHeight: 5
-  waveInterval: 0.018
-  centerScale: {x: 0.3, y: 0.45}
-  edgeScale: {x: 1.75, y: 3.5}
-  surfaceLayer:
-    serializedVersion: 2
-    m_Bits: 4160
---- !u!114 &8200000000000000003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1610509821231041309}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b3d91f20c4e84a759123d4e5f6a73001, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Player_Spells
-  fireballPrefab: {fileID: 5970705752373946195, guid: fd1b682cb3da58d43b9d31ddb1c6dd4c, type: 3}
-  fireballOffset: {x: 2, y: -0.15, z: -0.0005}
-  diveHopForce: 9.5
-  diveHopDuration: 0.12
-  diveAnticDuration: 0.28
-  diveFallSpeed: -38
-  diveFallDamage: 15
-  diveFallHitboxOffset: {x: 0, y: -0.4}
-  diveFallHitboxSize: {x: 1.2, y: 1.2}
-  whatIsEnemy:
-    serializedVersion: 2
-    m_Bits: 256
-  whatIsBreakable:
-    serializedVersion: 2
-    m_Bits: 4096
---- !u!114 &8200000000000000004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1610509821231041309}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 81b48b3b625f4af1a55850124477b2fc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Player_DebugTools
-  enableDebugHotkeys: 1
-  soulGainStep: 11
-  maskStep: 1

@@ -2,11 +2,18 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Airborne idle/hover state that patrols near spawn with gentle sinusoidal bobbing
-/// until player aggro triggers engagement.
+/// Airborne idle/hover state that patrols near spawn horizontally while continuously
+/// restoring hover altitude and maintaining safe clearance above ground geometry.
 /// </summary>
 public class Enemy_FlyHoverState : EnemyState
 {
+    private const float PatrolSpeedFactor = 0.6f;
+    private const float HorizontalReturnMultiplier = 1.25f;
+    private const float GroundClearanceDistance = 2.6f;
+    private const float VerticalReturnGain = 1.6f;
+    private const float MaxReturnSpeedFactor = 0.85f;
+    private const float GroundClearanceLiftSpeed = 1.8f;
+
     private readonly float wanderRadius;
     private readonly float bobAmplitude;
     private readonly float bobFrequency;
@@ -70,23 +77,58 @@ public class Enemy_FlyHoverState : EnemyState
 
     private Vector2 ComputeHoverVelocity()
     {
-        Vector3 toSpawn = enemy.SpawnPosition - enemy.transform.position;
-        if (toSpawn.magnitude > wanderRadius * 1.35f)
+        float vx = ComputeHorizontalPatrolVelocity();
+        float vy = ComputeVerticalHoverVelocity();
+        return new Vector2(vx, vy);
+    }
+
+    private float ComputeHorizontalPatrolVelocity()
+    {
+        float deltaX = enemy.transform.position.x - enemy.SpawnPosition.x;
+        float absDeltaX = Mathf.Abs(deltaX);
+
+        if (absDeltaX > wanderRadius * HorizontalReturnMultiplier)
         {
-            Vector2 returnDir = toSpawn.normalized;
-            return returnDir * enemy.MoveSpeed;
+            horizontalDir = -Mathf.Sign(deltaX);
+            return horizontalDir * enemy.MoveSpeed;
         }
 
-        if (enemy.wallDetected || Mathf.Abs(enemy.transform.position.x - enemy.SpawnPosition.x) >= wanderRadius)
+        if (enemy.wallDetected || (absDeltaX >= wanderRadius && Mathf.Approximately(Mathf.Sign(deltaX), horizontalDir)))
         {
-            float awayFromCenter = Mathf.Sign(enemy.transform.position.x - enemy.SpawnPosition.x);
-            if (Mathf.Approximately(awayFromCenter, horizontalDir) || enemy.wallDetected)
-            {
-                horizontalDir = -horizontalDir;
-            }
+            horizontalDir = -horizontalDir;
+        }
+
+        return horizontalDir * enemy.MoveSpeed * PatrolSpeedFactor;
+    }
+
+    private float ComputeVerticalHoverVelocity()
+    {
+        float targetAltitudeY = enemy.SpawnPosition.y;
+        float clearance = enemy.ProbeFloorClearance(GroundClearanceDistance);
+        bool floorTooClose = clearance < GroundClearanceDistance;
+
+        if (floorTooClose)
+        {
+            float clearanceDeficit = GroundClearanceDistance - clearance;
+            targetAltitudeY = Mathf.Max(targetAltitudeY, enemy.transform.position.y + clearanceDeficit);
+        }
+
+        float altitudeError = targetAltitudeY - enemy.transform.position.y;
+        float verticalRestore = altitudeError * VerticalReturnGain;
+        if (floorTooClose)
+        {
+            verticalRestore = Mathf.Max(verticalRestore, GroundClearanceLiftSpeed);
         }
 
         float verticalBob = Mathf.Sin(hoverTimer * bobFrequency) * bobAmplitude;
-        return new Vector2(horizontalDir * enemy.MoveSpeed * 0.6f, verticalBob);
+        float maxVerticalSpeed = enemy.MoveSpeed * MaxReturnSpeedFactor;
+        float vy = Mathf.Clamp(verticalRestore + verticalBob, -maxVerticalSpeed, maxVerticalSpeed);
+
+        if (enemy.ceilingDetected && vy > 0f)
+        {
+            return Mathf.Min(0f, verticalBob);
+        }
+
+        return vy;
     }
 }

@@ -28,7 +28,7 @@ Transform:
   m_GameObject: {fileID: 848793616307173060}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0.001}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -79,8 +79,8 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: -1383541323
-  m_SortingLayer: -7
+  m_SortingLayerID: 822795231
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: d660e634396b1d3964fa204f5463a0aa, type: 3}
@@ -417,11 +417,10 @@ MonoBehaviour:
   hitKnockbackDuration: 0.12
   hitKnockbackDecay: 35
   knockbackMoveFactor: 0.25
-  keepCorpse: 1
+  keepCorpse: 0
   deathGravityScale: 3.5
   deathLaunchVelocity: {x: 3.5, y: 5.5}
   corpseSettleDelay: 1.5
-  corpseLifetime: 0
   deathVfxPrefab: {fileID: 0}
   overrideCorpseCollider: 0
   corpseColliderOffset: {x: 0, y: 0}
@@ -430,12 +429,13 @@ MonoBehaviour:
   preferredMinDistance: 4.5
   preferredMaxDistance: 8.5
   fireCooldown: 1.8
-  windupDuration: 0.35
-  recoveryDuration: 0.25
+  windupDuration: 0.58
+  recoveryDuration: 0.28
   projectilePrefab: {fileID: 2310906712754557621, guid: 2d86bf5d5bde8a446b33bae6cd8256a7, type: 3}
   firePoint: {fileID: 1239615750687257562}
-  projectileSpeed: 5.5
+  projectileSpeed: 9
   projectileDamage: 1
-  projectileGravityScale: 0
+  projectileGravityScale: 0.75
+  maxBallisticSpeedBoost: 1.35
   hoverBobAmplitude: 0.7
   hoverBobFrequency: 3

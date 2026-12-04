@@ -54,14 +54,8 @@ public abstract class Enemy : Entity
     /// <summary>Gets maximum seconds before a falling corpse settles in place.</summary>
     public float CorpseSettleDelay => corpseSettleDelay;
 
-    /// <summary>Gets optional lifetime before destroying the settled corpse (0 keeps forever).</summary>
-    public float CorpseLifetime => corpseLifetime;
-
     /// <summary>Gets the world position where this enemy spawned.</summary>
     public Vector3 SpawnPosition { get; private set; }
-
-    /// <summary>Gets the active FSM state currently executing on this enemy.</summary>
-    public EntityState CurrentState => stateMachine?.currentState;
 
     /// <summary>Gets the last transform that damaged this enemy.</summary>
     public Transform LastDamageDealer { get; private set; }
@@ -113,8 +107,6 @@ public abstract class Enemy : Entity
     [SerializeField] private Vector2 deathLaunchVelocity = new Vector2(3.5f, 5.5f);
     [Tooltip("Maximum time waiting for a corpse to settle onto ground before freezing physics.")]
     [SerializeField] private float corpseSettleDelay = 1.5f;
-    [Tooltip("Seconds before removing a corpse (0 keeps it until scene unload).")]
-    [SerializeField] private float corpseLifetime = 0f;
     [Tooltip("Optional pooled VFX prefab spawned on death.")]
     [SerializeField] private GameObject deathVfxPrefab;
     [Tooltip("Overrides BodyCollider offset and size upon entering deadState to match lying corpse poses.")]
@@ -282,6 +274,20 @@ public abstract class Enemy : Entity
     {
         Vector2 origin = ledgeCheck != null ? (Vector2)ledgeCheck.position : ComputeFallbackLedgeOrigin();
         return Physics2D.Raycast(origin, Vector2.down, ledgeCheckDistance, whatIsGround).collider != null;
+    }
+
+    /// <summary>
+    /// Raycasts downward from the enemy body center against ground layers to measure floor clearance.
+    /// </summary>
+    /// <param name="maxDistance">Maximum probe distance downward in world units.</param>
+    /// <returns>Distance in world units to solid ground, or <paramref name="maxDistance"/> if unobstructed.</returns>
+    public float ProbeFloorClearance(float maxDistance)
+    {
+        if (maxDistance <= 0f) return 0f;
+
+        Vector2 origin = BodyCollider != null ? (Vector2)BodyCollider.bounds.center : (Vector2)transform.position;
+        RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, maxDistance, whatIsGround);
+        return hit.collider != null ? hit.distance : maxDistance;
     }
 
     /// <summary>

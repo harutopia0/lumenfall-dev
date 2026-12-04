@@ -7,6 +7,8 @@ using Lumenfall.Core;
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(Collider2D))]
 public class EnemyProjectile : MonoBehaviour, IPoolable
 {
+    private const float ImpactVfxZOffset = -0.02f;
+
     [Header("Collision & Impact")]
     [Tooltip("Ground and obstacle layers that destroy the projectile on impact.")]
     [SerializeField] private LayerMask whatIsGround;
@@ -186,13 +188,14 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
     {
         if (impactVfxPrefab == null) return;
 
+        Vector3 spawnPos = new Vector3(transform.position.x, transform.position.y, ImpactVfxZOffset);
         if (PoolManager.HasInstance)
         {
-            PoolManager.Instance.Spawn(impactVfxPrefab, transform.position, Quaternion.identity);
+            PoolManager.Instance.Spawn(impactVfxPrefab, spawnPos, Quaternion.identity);
         }
         else
         {
-            Instantiate(impactVfxPrefab, transform.position, Quaternion.identity);
+            Instantiate(impactVfxPrefab, spawnPos, Quaternion.identity);
         }
     }
 
