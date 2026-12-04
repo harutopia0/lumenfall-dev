@@ -330,4 +330,27 @@ namespace Lumenfall.Core
             Damage = damage;
         }
     }
+
+    /// <summary>
+    /// Requests a brief unscaled hit-stop time-scale freeze handled by <see cref="TimeController"/>.
+    /// </summary>
+    public readonly struct HitStopRequestedEvent
+    {
+        /// <summary>Freeze duration in unscaled seconds.</summary>
+        public readonly float Duration;
+
+        /// <summary>Target <see cref="Time.timeScale"/> during the hit-stop window.</summary>
+        public readonly float TimeScale;
+
+        /// <summary>
+        /// Initializes a <see cref="HitStopRequestedEvent"/> payload.
+        /// </summary>
+        /// <param name="duration">Unscaled hit-stop duration in seconds.</param>
+        /// <param name="timeScale">Target time scale clamped to [0, 1].</param>
+        public HitStopRequestedEvent(float duration, float timeScale = 0f)
+        {
+            Duration = duration;
+            TimeScale = Mathf.Clamp01(timeScale);
+        }
+    }
 }

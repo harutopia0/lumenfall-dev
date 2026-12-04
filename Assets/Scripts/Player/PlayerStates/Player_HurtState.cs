@@ -23,7 +23,7 @@ public class Player_HurtState : PlayerState
     }
 
     /// <summary>
-    /// Restores active physics gravity immediately (in case a zero-gravity dash was interrupted) and starts the minimum hurt timer.
+    /// Restores active physics gravity immediately in case a zero-gravity dash was interrupted.
     /// </summary>
     public override void Enter()
     {
@@ -34,19 +34,18 @@ public class Player_HurtState : PlayerState
             rb.simulated = true;
             rb.gravityScale = player.defaultGravityScale;
         }
-
-        stateTimer = player.HurtMinDuration;
     }
 
     /// <summary>
-    /// Exits once knockback override finishes and minimum stagger duration has elapsed.
+    /// Exits once the recoil animation trigger and knockback lockout both complete,
+    /// transitioning to idle when grounded or fall state when airborne.
     /// </summary>
     public override void Update()
     {
         base.Update();
 
         if (stateMachine.currentState != this) return;
-        if (player.IsKnocked || stateTimer > 0f) return;
+        if (!triggerCalled || player.IsKnocked) return;
 
         stateMachine.ChangeState(player.groundDetected ? player.idleState : player.fallState);
     }

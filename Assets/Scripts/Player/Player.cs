@@ -197,9 +197,7 @@ public class Player : Entity
     public float focusChargeTime = 7f / 8f;
 
     [Header("Hurt & Hazard Respawn Config")]
-    [Tooltip("Minimum stagger duration in seconds for non-lethal combat damage recoil.")]
-    [SerializeField] private float hurtMinDuration = 0.18f;
-
+    [Header("Ability & Hazard Timing")]
     [Tooltip("Impact freeze duration in seconds after touching spikes before fading out.")]
     [SerializeField] private float hazardImpactDuration = 0.38f;
 
@@ -211,9 +209,6 @@ public class Player : Entity
 
     [Tooltip("Camera trauma impulse triggered on spike hazard impact.")]
     [SerializeField] private float hazardImpactCameraTrauma = 0.45f;
-
-    /// <summary>Gets minimum stagger duration in seconds during combat damage recoil.</summary>
-    public float HurtMinDuration => hurtMinDuration;
 
     /// <summary>Gets impact freeze duration in seconds after touching spikes.</summary>
     public float HazardImpactDuration => hazardImpactDuration;

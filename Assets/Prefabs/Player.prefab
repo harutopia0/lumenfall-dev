@@ -428,7 +428,6 @@ MonoBehaviour:
   superDashSpeed: 30
   superDashChargeTime: 0.8
   focusChargeTime: 0.88
-  hurtMinDuration: 0.18
   hazardImpactDuration: 0.38
   hazardFadeDuration: 0.18
   hazardRespawnDuration: 0.77
@@ -554,14 +553,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player_Health
   isDead: 0
-  knockbackPower: {x: 9, y: 12.5}
-  heavyKnockbackPower: {x: 11, y: 14}
+  knockbackPower: {x: 2.5, y: 2}
+  heavyKnockbackPower: {x: 2.5, y: 2}
   knockbackDuration: 0.2
-  heavyKnockbackDuration: 0.28
+  heavyKnockbackDuration: 0.2
   maxMasks: 5
   currentMasks: 0
   heavyDamageThreshold: 2
   invincibilityDuration: 1.5
+  normalHitCameraTrauma: 0.25
+  heavyHitCameraTrauma: 0.6
+  normalHitStopDuration: 0.06
+  heavyHitStopDuration: 0.16
 --- !u!114 &6485653218541675035
 MonoBehaviour:
   m_ObjectHideFlags: 0

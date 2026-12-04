@@ -70,6 +70,8 @@ public class CameraController : Singleton<CameraController>
     private Rigidbody2D targetRb;
     private Player player;
     private float currentFallLeadOffset;
+    private Vector2 logicalPosition;
+    private bool hasLogicalPosition;
 
     /// <summary>
     /// Initializes singleton registration, sibling camera components, and initial target references.
@@ -178,7 +180,10 @@ public class CameraController : Singleton<CameraController>
         currentFallLeadOffset = 0f;
 
         Vector2 desiredPos = areaResolver.ClampToCurrentArea((Vector2)target.position + targetOffset, cam, target, cameraDistanceZ);
+        logicalPosition = desiredPos;
+        hasLogicalPosition = true;
         transform.position = new Vector3(desiredPos.x, desiredPos.y, cameraDistanceZ);
+        transform.localRotation = Quaternion.identity;
     }
 
     private void LateUpdate()
@@ -192,7 +197,7 @@ public class CameraController : Singleton<CameraController>
 
         Vector2 desiredPos = ComputeDesiredCameraPos(deltaTime, out float activeDampingY);
         Vector2 followedPos = ResolveFollowPosition(desiredPos, activeDampingY, deltaTime);
-        ApplyTransformAndShake(followedPos, deltaTime);
+        ApplyTransformAndShake(followedPos, Time.unscaledDeltaTime);
     }
 
     private Vector2 ComputeDesiredCameraPos(float deltaTime, out float activeDampingY)
@@ -219,7 +224,10 @@ public class CameraController : Singleton<CameraController>
             if (newY > maxYPos) newY = maxYPos;
         }
 
-        return areaResolver.ClampToCurrentArea(new Vector2(newX, newY), cam, target, cameraDistanceZ);
+        Vector2 clampedPos = areaResolver.ClampToCurrentArea(new Vector2(newX, newY), cam, target, cameraDistanceZ);
+        logicalPosition = clampedPos;
+        hasLogicalPosition = true;
+        return clampedPos;
     }
 
     private void ApplyTransformAndShake(Vector2 basePos, float deltaTime)
@@ -262,8 +270,9 @@ public class CameraController : Singleton<CameraController>
             activeDampingX = Mathf.Lerp(dampingX, 0.15f, dashFactor);
         }
 
-        newX = transform.position.x + CinemachineDamp(desiredPos.x - transform.position.x, activeDampingX, deltaTime);
-        newY = transform.position.y + CinemachineDamp(desiredPos.y - transform.position.y, activeDampingY, deltaTime);
+        Vector2 currentBase = hasLogicalPosition ? logicalPosition : (Vector2)transform.position;
+        newX = currentBase.x + CinemachineDamp(desiredPos.x - currentBase.x, activeDampingX, deltaTime);
+        newY = currentBase.y + CinemachineDamp(desiredPos.y - currentBase.y, activeDampingY, deltaTime);
     }
 
     private static float CinemachineDamp(float initial, float dampTime, float deltaTime)
