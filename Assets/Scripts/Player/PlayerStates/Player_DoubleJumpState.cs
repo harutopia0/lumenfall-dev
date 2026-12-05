@@ -38,6 +38,7 @@ public class Player_DoubleJumpState : Player_AiredState
         }
 
         player.playerVfx.PlayDoubleJumpWingsVfx();
+        player.playerAudio?.PlayDoubleJump();
     }
 
     /// <summary>

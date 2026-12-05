@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
 
@@ -44,32 +46,150 @@ public class Entity_Combat : MonoBehaviour
 
     [Header("Hit Event Config")]
     [Tooltip("Blend factor between closest surface contact point (0) and collider center (1) for hit impact VFX.")]
-    [SerializeField] [Range(0f, 1f)] private float hitPointCenterBlend = 0.35f;
+    [SerializeField] [Range(0f, 1f)] private float hitPointCenterBlend = 0.5f;
+
+    [Header("Terrain Thunk & Spike Tink")]
+    [SerializeField] private bool enableTerrainThunk = false;
+    [SerializeField] private LayerMask whatIsTerrain;
+    [SerializeField] private float terrainRecoilSpeed = 3.75f;
+    [SerializeField] private float terrainRecoilDuration = 0.16f;
+    [SerializeField] private float nailTerrainCheckTime = 0.12f;
+
+    private Collider2D mainCollider;
+    private Coroutine terrainCheckCo;
+    private readonly Collider2D[] spikeOverlapBuffer = new Collider2D[8];
+    private readonly RaycastHit2D[] terrainCastBuffer = new RaycastHit2D[8];
+    private readonly HashSet<Collider2D> hitTargetsThisSwing = new HashSet<Collider2D>();
+    private bool slashWindowActive;
+    private bool slashWindowArmed;
+    private bool hasEvaluatedThisSwing;
+    private bool hasStartedTerrainCheckThisSwing;
+    private bool hasAppliedHitFeedbackThisSwing;
+    private bool hasHandledTinkThisSwing;
 
     private void Awake()
     {
         entity = GetComponent<Entity>();
+        mainCollider = GetComponent<Collider2D>();
+    }
+
+    private void OnDisable()
+    {
+        if (terrainCheckCo != null)
+        {
+            StopCoroutine(terrainCheckCo);
+            terrainCheckCo = null;
+        }
     }
 
     /// <summary>
-    /// Evaluates the directional overlap box, deals damage to <see cref="IDamageable"/> targets, and applies recoil, pogo bounce, and SOUL gain.
+    /// Arms a new melee slash swing so subsequent frame events can activate the hitbox window.
+    /// </summary>
+    public void ArmSlashWindow()
+    {
+        slashWindowArmed = true;
+        slashWindowActive = false;
+        ResetSwingTracking();
+    }
+
+    /// <summary>
+    /// Opens the melee slash hitbox window when the Slash VFX animation reaches its active arc frame.
+    /// </summary>
+    public void BeginSlashWindow()
+    {
+        if (!slashWindowArmed) return;
+
+        slashWindowActive = true;
+        ResetSwingTracking();
+    }
+
+    /// <summary>
+    /// Evaluates the active melee hitbox window inside FixedUpdate while between start and end animation events.
+    /// </summary>
+    public void TickSlashWindow()
+    {
+        if (!slashWindowActive) return;
+
+        EvaluateMeleeStrike();
+    }
+
+    /// <summary>
+    /// Closes the melee slash hitbox window on the VFX end event, ensuring at least one evaluation on low-FPS frames.
+    /// </summary>
+    public void EndSlashWindow()
+    {
+        if (slashWindowActive && !hasEvaluatedThisSwing)
+        {
+            EvaluateMeleeStrike();
+        }
+
+        slashWindowActive = false;
+        slashWindowArmed = false;
+        hitTargetsThisSwing.Clear();
+    }
+
+    /// <summary>
+    /// Immediately aborts any armed or active melee slash window without evaluating hits (used on state interruption).
+    /// </summary>
+    public void CancelSlashWindow()
+    {
+        slashWindowActive = false;
+        slashWindowArmed = false;
+        hitTargetsThisSwing.Clear();
+    }
+
+    /// <summary>
+    /// Evaluates a single-frame directional overlap box strike for animation-triggered attacks (e.g., enemies).
     /// </summary>
     public void PerformAttack()
     {
+        if (slashWindowActive) return;
+        ResetSwingTracking();
+        EvaluateMeleeStrike();
+        hitTargetsThisSwing.Clear();
+    }
+
+    private void ResetSwingTracking()
+    {
+        hitTargetsThisSwing.Clear();
+        hasAppliedHitFeedbackThisSwing = false;
+        hasHandledTinkThisSwing = false;
+        hasEvaluatedThisSwing = false;
+        hasStartedTerrainCheckThisSwing = false;
+    }
+
+    private void EvaluateMeleeStrike()
+    {
+        hasEvaluatedThisSwing = true;
         Transform checkPoint = GetCurrentCheckTransform();
         Vector2 boxSize = GetCurrentBoxSize();
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(checkPoint.position, boxSize, 0f, whatIsTarget);
         bool hitLivingTarget = DamageLivingTargets(targets, checkPoint.position);
 
-        if (hitLivingTarget)
+        if (hitLivingTarget && !hasAppliedHitFeedbackThisSwing)
         {
+            hasAppliedHitFeedbackThisSwing = true;
             ApplyHitFeedback();
         }
-        else if (currentAttackDir == AttackDirection.Down && whatIsPogoable != 0)
+        else if (!hitLivingTarget && enableTerrainThunk && !hasHandledTinkThisSwing)
+        {
+            if (TryHandleSpikeOrBlockTink(checkPoint.position, boxSize))
+            {
+                hasHandledTinkThisSwing = true;
+            }
+            else if (whatIsTerrain != 0 && !hasStartedTerrainCheckThisSwing)
+            {
+                hasStartedTerrainCheckThisSwing = true;
+                if (terrainCheckCo != null) StopCoroutine(terrainCheckCo);
+                terrainCheckCo = StartCoroutine(CheckForTerrainThunkCo(currentAttackDir));
+            }
+        }
+        else if (!hitLivingTarget && currentAttackDir == AttackDirection.Down && whatIsPogoable != 0 && !hasHandledTinkThisSwing)
         {
             if (Physics2D.OverlapBox(checkPoint.position, boxSize, 0f, whatIsPogoable) != null)
             {
+                hasHandledTinkThisSwing = true;
                 ApplyPogo();
             }
         }
@@ -83,10 +203,17 @@ public class Entity_Combat : MonoBehaviour
 
         foreach (Collider2D target in targets)
         {
+            if (target == null || !hitTargetsThisSwing.Add(target)) continue;
             if (!TryGetLivingDamageable(target, out IDamageable damageable)) continue;
 
             hitAny = true;
             damageable.TakeDamage(damage, transform);
+
+            if (damageable is Entity_Health targetHealth && targetHealth.IsDead)
+            {
+                EventBus.Publish(new HitStopRequestedEvent(0.06f));
+                EventBus.Publish(new CameraShakeEvent(0.22f));
+            }
 
             Vector2 closestPoint = target.ClosestPoint(attackOrigin);
             Vector2 hitPoint = Vector2.Lerp(closestPoint, target.bounds.center, hitPointCenterBlend);
@@ -187,6 +314,168 @@ public class Entity_Combat : MonoBehaviour
             : recoilPower.y;
         Vector2 recoil = new Vector2(-entity.facingDir * recoilPower.x, verticalVelocity);
         entity.ReceiveKnockback(recoil, recoilDuration);
+    }
+
+    private void ApplyTerrainRecoil()
+    {
+        if (entity == null || entity.rb == null) return;
+        Vector2 recoil = new Vector2(-entity.facingDir * terrainRecoilSpeed, entity.rb.linearVelocity.y);
+        entity.ReceiveKnockback(recoil, terrainRecoilDuration);
+    }
+
+    private void ApplyRecoilDown()
+    {
+        if (entity == null || entity.rb == null) return;
+        Vector2 vel = entity.rb.linearVelocity;
+        if (vel.y > 0f)
+        {
+            entity.rb.linearVelocity = new Vector2(vel.x, 0f);
+        }
+    }
+
+    private bool TryHandleSpikeOrBlockTink(Vector2 attackOrigin, Vector2 boxSize)
+    {
+        if (whatIsPogoable == 0) return false;
+
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = true,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsPogoable);
+
+        int count = Physics2D.OverlapBox(attackOrigin, boxSize, 0f, filter, spikeOverlapBuffer);
+        if (count <= 0) return false;
+
+        Collider2D hitCol = spikeOverlapBuffer[0];
+        Vector2 hitPoint = ResolveTinkHitPoint(hitCol, attackOrigin, boxSize);
+        GameObject attacker = entity != null ? entity.gameObject : gameObject;
+        EventBus.Publish(new TerrainThunkEvent(attacker, hitPoint, ResolveAttackDirectionVector(), true));
+        EventBus.Publish(new CameraShakeEvent(0.18f));
+
+        switch (currentAttackDir)
+        {
+            case AttackDirection.Down:
+                ApplyPogo();
+                break;
+            case AttackDirection.Up:
+                ApplyRecoilDown();
+                break;
+            case AttackDirection.Side:
+                ApplyTerrainRecoil();
+                break;
+        }
+
+        return true;
+    }
+
+    private Vector2 ResolveTinkHitPoint(Collider2D hitCol, Vector2 attackOrigin, Vector2 boxSize)
+    {
+        if (hitCol == null) return attackOrigin;
+
+        if (hitCol is BoxCollider2D)
+        {
+            Bounds b = hitCol.bounds;
+            switch (currentAttackDir)
+            {
+                case AttackDirection.Up:
+                    return new Vector2(attackOrigin.x, Mathf.Max(b.min.y, attackOrigin.y));
+                case AttackDirection.Down:
+                    return new Vector2(attackOrigin.x, Mathf.Min(b.max.y, attackOrigin.y));
+                case AttackDirection.Side:
+                default:
+                    int dir = entity != null ? entity.facingDir : 1;
+                    return new Vector2(dir > 0 ? b.min.x : b.max.x, attackOrigin.y);
+            }
+        }
+
+        Vector2 playerCenter = mainCollider != null ? (Vector2)mainCollider.bounds.center : (Vector2)transform.position;
+        Vector2 castDir = ResolveAttackDirectionVector();
+        float dist = Vector2.Distance(playerCenter, attackOrigin) + Mathf.Max(boxSize.x, boxSize.y) * 0.5f;
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = true,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsPogoable);
+
+        int castCount = Physics2D.BoxCast(playerCenter, new Vector2(0.35f, 0.35f), 0f, castDir, filter, terrainCastBuffer, dist);
+        if (castCount > 0 && terrainCastBuffer[0].collider != null)
+        {
+            return terrainCastBuffer[0].point;
+        }
+
+        return hitCol.ClosestPoint(playerCenter);
+    }
+
+    private IEnumerator CheckForTerrainThunkCo(AttackDirection attackDir)
+    {
+        float timer = nailTerrainCheckTime;
+        Vector2 size = new Vector2(0.45f, 0.45f);
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = false,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsTerrain);
+
+        while (timer > 0f)
+        {
+            Bounds bounds = mainCollider != null ? mainCollider.bounds : new Bounds(transform.position, Vector3.one);
+            Vector2 origin;
+            Vector2 castDir;
+            float dist;
+
+            switch (attackDir)
+            {
+                case AttackDirection.Up:
+                    origin = new Vector2(bounds.center.x, bounds.max.y);
+                    castDir = Vector2.up;
+                    dist = 1.5f;
+                    break;
+                case AttackDirection.Down:
+                    origin = new Vector2(bounds.center.x, bounds.min.y);
+                    castDir = Vector2.down;
+                    dist = 1.5f;
+                    break;
+                case AttackDirection.Side:
+                default:
+                    origin = new Vector2(bounds.center.x, bounds.center.y + 0.25f);
+                    castDir = Vector2.right * (entity != null ? entity.facingDir : 1);
+                    dist = 2f;
+                    break;
+            }
+
+            int hitCount = Physics2D.BoxCast(origin, size, 0f, castDir, filter, terrainCastBuffer, dist);
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit2D hit = terrainCastBuffer[i];
+                if (hit.collider == null || hit.collider.isTrigger) continue;
+
+                NonThunker nonThunker = hit.collider.GetComponent<NonThunker>();
+                if (nonThunker != null && nonThunker.active) continue;
+
+                GameObject attacker = entity != null ? entity.gameObject : gameObject;
+                EventBus.Publish(new TerrainThunkEvent(attacker, hit.point, castDir, false));
+
+                if (attackDir == AttackDirection.Side)
+                {
+                    ApplyTerrainRecoil();
+                }
+                else if (attackDir == AttackDirection.Up)
+                {
+                    ApplyRecoilDown();
+                }
+
+                terrainCheckCo = null;
+                yield break;
+            }
+
+            timer -= Time.deltaTime;
+            yield return null;
+        }
+
+        terrainCheckCo = null;
     }
 
     private void OnDrawGizmos()

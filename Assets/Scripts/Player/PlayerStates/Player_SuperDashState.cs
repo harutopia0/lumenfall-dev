@@ -1,11 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
-/// Sustains high-speed horizontal Super Dash flight at zero gravity until cancelled mid-air or halted by a forward wall.
+/// Sustains high-speed horizontal Super Dash flight at zero gravity until cancelled mid-air, damaged, or halted by a forward wall.
 /// </summary>
 public class Player_SuperDashState : PlayerState
 {
     private int launchDir;
+    private float cancelableTimer;
+    private bool transitioningToAirBrake;
+    private readonly HashSet<Collider2D> hitEnemies = new HashSet<Collider2D>();
 
     /// <summary>
     /// Gets whether regular dashing is permitted during Super Dash flight; always <c>false</c>.
@@ -23,7 +28,7 @@ public class Player_SuperDashState : PlayerState
     }
 
     /// <summary>
-    /// Suspends gravity, restores air dash, flips away from a wall if wall-charged, refreshes sensors, and activates flight VFX.
+    /// Suspends gravity, restores air charges, flips away from wall if wall-charged, activates flight VFX, and applies burst damage.
     /// </summary>
     public override void Enter()
     {
@@ -31,6 +36,10 @@ public class Player_SuperDashState : PlayerState
 
         rb.gravityScale = 0;
         player.canAirDash = true;
+        player.canDoubleJump = true;
+        cancelableTimer = player.superDashCancelableDelay;
+        transitioningToAirBrake = false;
+        hitEnemies.Clear();
 
         if (player.wallDetected)
         {
@@ -45,27 +54,45 @@ public class Player_SuperDashState : PlayerState
 
         player.playerVfx.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
         player.playerVfx.SetSuperDashTrail(true);
+        player.playerAudio?.PlaySuperDashBurst();
+        player.playerAudio?.SetSuperDashFlightLoop(true);
+
+        if (player.health != null)
+        {
+            player.health.OnDamaged += HandleDamagedWhileFlying;
+        }
+
+        DealSuperDashContactDamage();
     }
 
     /// <summary>
-    /// Drives constant horizontal flight speed along <see cref="launchDir"/>.
+    /// Drives constant horizontal flight speed along <see cref="launchDir"/> and evaluates contact damage.
     /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
 
         player.SetVelocity(launchDir * player.superDashSpeed, 0);
+        DealSuperDashContactDamage();
     }
 
     /// <summary>
-    /// Handles manual Jump/Dash air-brake cancellation and forward wall-impact detection.
+    /// Handles manual Jump/SuperDash air-brake cancellation (after initial lock) and forward wall-impact detection.
     /// </summary>
     public override void Update()
     {
         base.Update();
 
-        if (input.Player.Jump.WasPressedThisFrame() || input.Player.Dash.WasPressedThisFrame())
+        if (stateMachine.currentState != this) return;
+
+        if (cancelableTimer > 0f)
         {
+            cancelableTimer -= Time.deltaTime;
+        }
+
+        if (cancelableTimer <= 0f && (input.Player.Jump.WasPressedThisFrame() || input.Player.SuperDash.WasPressedThisFrame()))
+        {
+            transitioningToAirBrake = true;
             stateMachine.ChangeState(player.superDashAirBrakeState);
             return;
         }
@@ -78,13 +105,57 @@ public class Player_SuperDashState : PlayerState
     }
 
     /// <summary>
-    /// Disables Super Dash trail VFX and restores default gravity scale upon exit.
+    /// Disables Super Dash trail VFX, detaches damage handler, and restores default gravity when not air-braking.
     /// </summary>
     public override void Exit()
     {
         base.Exit();
 
+        if (player.health != null)
+        {
+            player.health.OnDamaged -= HandleDamagedWhileFlying;
+        }
+        hitEnemies.Clear();
+
         player.playerVfx.SetSuperDashTrail(false);
-        rb.gravityScale = player.defaultGravityScale;
+        player.playerAudio?.SetSuperDashFlightLoop(false);
+        if (!transitioningToAirBrake)
+        {
+            rb.gravityScale = player.defaultGravityScale;
+        }
+    }
+
+    private void DealSuperDashContactDamage()
+    {
+        if (player.superDashDamage <= 0f || player.superDashWhatIsEnemy == 0) return;
+
+        Vector2 center = (Vector2)player.transform.position + new Vector2(player.superDashHitboxOffset.x * launchDir, player.superDashHitboxOffset.y);
+        Collider2D[] hits = Physics2D.OverlapBoxAll(center, player.superDashHitboxSize, 0f, player.superDashWhatIsEnemy);
+        foreach (Collider2D col in hits)
+        {
+            if (col == null || !hitEnemies.Add(col)) continue;
+
+            IDamageable damageable = col.GetComponent<IDamageable>();
+            if (damageable == null) continue;
+            if (damageable is Entity_Health h && h.IsDead) continue;
+
+            if (damageable is Enemy_Health enemyHealth)
+            {
+                enemyHealth.TakeDamage(player.superDashDamage, player.transform, ignoreEvasion: true);
+            }
+            else
+            {
+                damageable.TakeDamage(player.superDashDamage, player.transform);
+            }
+
+            EventBus.Publish(new CombatHitEvent(player.gameObject, col, col.bounds.center, new Vector2(launchDir, 0f), player.superDashDamage));
+        }
+    }
+
+    private void HandleDamagedWhileFlying()
+    {
+        if (stateMachine.currentState != this) return;
+        transitioningToAirBrake = false;
+        stateMachine.ChangeState(player.fallState);
     }
 }

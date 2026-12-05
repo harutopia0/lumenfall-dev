@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Pooled projectile fired by ranged enemies such as <see cref="Enemy_AspidHunter"/>.
+/// Pooled projectile fired by ranged enemies such as <see cref="Enemy_Puffcap"/>.
 /// </summary>
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(Collider2D))]
 public class EnemyProjectile : MonoBehaviour, IPoolable
@@ -21,6 +21,9 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
 
     [Tooltip("Orients the projectile transform along its flight velocity vector.")]
     [SerializeField] private bool alignRotationToVelocity = true;
+
+    [Header("Audio")]
+    [SerializeField] private SoundCue impactSoundCue;
 
     private Rigidbody2D rb;
     private PooledObject pooledObject;
@@ -172,6 +175,10 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
 
         ResetVisualEffects(playParticles: false);
         SpawnImpactVfx();
+        if (impactSoundCue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PlayAtPosition(impactSoundCue, transform.position);
+        }
 
         if (pooledObject == null) pooledObject = GetComponent<PooledObject>();
         if (pooledObject != null && PoolManager.HasInstance)

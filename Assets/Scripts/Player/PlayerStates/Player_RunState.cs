@@ -6,6 +6,18 @@ public class Player_RunState : Player_GroundedState
     {
     }
 
+    public override void Enter()
+    {
+        base.Enter();
+        player.playerAudio?.SetFootstepsRunning(true);
+    }
+
+    public override void Exit()
+    {
+        player.playerAudio?.SetFootstepsRunning(false);
+        base.Exit();
+    }
+
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();

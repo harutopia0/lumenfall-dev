@@ -21,10 +21,8 @@ public class CrystalPooledObject : MonoBehaviour, IPoolable
     /// </summary>
     public void OnSpawnFromPool()
     {
-        if (anim != null)
+        if (AnimatorResetUtility.TryRebindAndEvaluate(anim))
         {
-            anim.Rebind();
-            anim.Update(0f);
             anim.SetBool("charging", false);
         }
 
@@ -39,7 +37,7 @@ public class CrystalPooledObject : MonoBehaviour, IPoolable
     /// </summary>
     public void OnReturnToPool()
     {
-        if (anim != null)
+        if (anim != null && anim.isActiveAndEnabled && anim.gameObject.activeInHierarchy)
         {
             anim.SetBool("charging", false);
         }

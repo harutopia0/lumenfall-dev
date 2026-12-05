@@ -6,6 +6,8 @@ using Lumenfall.Core;
 /// </summary>
 public class Player_DiveLandState : PlayerState
 {
+    private float invulnTimer;
+
     /// <summary>
     /// Gets whether dashing is permitted during Dive impact recovery; always <c>false</c>.
     /// </summary>
@@ -30,12 +32,25 @@ public class Player_DiveLandState : PlayerState
         base.Enter();
 
         player.health.SetInvincible(true);
+        invulnTimer = player.spells.DivePostLandInvulnDuration;
         rb.gravityScale = player.defaultGravityScale;
         rb.linearVelocity = Vector2.zero;
 
-        EventBus.Publish(new CameraShakeEvent(0.75f));
+        float? groundSurfaceY = null;
+        if (player.TryGetGroundSurfaceY(out float surfaceY))
+        {
+            groundSurfaceY = surfaceY;
+            float feetOffset = player.GetColliderFeetOffset();
+            Vector2 snappedPos = new Vector2(rb.position.x, surfaceY + feetOffset);
+            rb.position = snappedPos;
+            player.transform.position = new Vector3(snappedPos.x, snappedPos.y, player.transform.position.z);
+            Physics2D.SyncTransforms();
+        }
 
-        GameObject shockwave = player.spells.TriggerDiveShockwave();
+        EventBus.Publish(new CameraShakeEvent(0.75f));
+        player.playerAudio?.PlayDiveImpact();
+
+        GameObject shockwave = player.spells.TriggerDiveShockwave(groundSurfaceY);
         if (shockwave == null)
         {
             player.spells.CheckAndBreakFloor();
@@ -60,6 +75,15 @@ public class Player_DiveLandState : PlayerState
         base.Update();
 
         if (stateMachine.currentState != this) return;
+
+        if (invulnTimer > 0f)
+        {
+            invulnTimer -= Time.deltaTime;
+            if (invulnTimer <= 0f)
+            {
+                player.health.SetInvincible(false);
+            }
+        }
 
         if (triggerCalled)
         {

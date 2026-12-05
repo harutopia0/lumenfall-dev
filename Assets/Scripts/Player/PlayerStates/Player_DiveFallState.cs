@@ -12,6 +12,7 @@ public class Player_DiveFallState : PlayerState
     public override bool CanDashDuringState => false;
 
     private readonly HashSet<Collider2D> hitTargets = new HashSet<Collider2D>();
+    private readonly Collider2D[] fallOverlapBuffer = new Collider2D[16];
 
     /// <summary>
     /// Initializes a new Desolate Dive plummet state instance.
@@ -36,6 +37,8 @@ public class Player_DiveFallState : PlayerState
         rb.linearVelocity = new Vector2(0f, player.spells.DiveFallSpeed);
 
         player.health.SetInvincible(true);
+        player.playerVfx.SetDiveTrailVfx(true);
+        player.playerAudio?.PlayDiveFall();
     }
 
     /// <summary>
@@ -48,15 +51,33 @@ public class Player_DiveFallState : PlayerState
         Player_Spells spells = player.spells;
         rb.linearVelocity = new Vector2(0f, spells.DiveFallSpeed);
 
-        Vector2 boxCenter = (Vector2)player.transform.position + spells.DiveFallHitboxOffset;
-        Collider2D[] targets = Physics2D.OverlapBoxAll(boxCenter, spells.DiveFallHitboxSize, 0f, spells.WhatIsEnemy);
+        if (spells.WhatIsEnemy == 0) return;
 
-        foreach (var target in targets)
+        Vector2 origin = rb != null ? rb.position : (Vector2)player.transform.position;
+        Vector2 boxCenter = origin + spells.DiveFallHitboxOffset;
+        ContactFilter2D filter = new ContactFilter2D
         {
-            if (hitTargets.Add(target))
+            useTriggers = Physics2D.queriesHitTriggers,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(spells.WhatIsEnemy);
+
+        int count = Physics2D.OverlapBox(boxCenter, spells.DiveFallHitboxSize, 0f, filter, fallOverlapBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D target = fallOverlapBuffer[i];
+            if (target == null || !hitTargets.Add(target)) continue;
+
+            IDamageable damageable = target.GetComponent<IDamageable>();
+            if (damageable == null || (damageable is Entity_Health health && health.IsDead)) continue;
+
+            if (damageable is Enemy_Health enemyHealth)
             {
-                IDamageable damageable = target.GetComponent<IDamageable>();
-                damageable?.TakeDamage(spells.DiveFallDamage, player.transform);
+                enemyHealth.TakeDamage(spells.DiveFallDamage, player.transform, ignoreEvasion: true);
+            }
+            else
+            {
+                damageable.TakeDamage(spells.DiveFallDamage, player.transform);
             }
         }
     }
@@ -84,6 +105,7 @@ public class Player_DiveFallState : PlayerState
         base.Exit();
 
         hitTargets.Clear();
+        player.playerVfx.SetDiveTrailVfx(false);
         rb.gravityScale = player.defaultGravityScale;
         player.health.SetInvincible(false);
     }

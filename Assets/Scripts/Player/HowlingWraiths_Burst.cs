@@ -6,7 +6,7 @@ using Lumenfall.Core;
 public class HowlingWraiths_Burst : MonoBehaviour, IPoolable
 {
     [Header("Damage Settings")]
-    [SerializeField] private float damagePerHit = 2.5f;
+    [SerializeField] private float damagePerHit = 15f;
     [SerializeField] private int maxHitsPerTarget = 3;
     [SerializeField] private float hitInterval = 0.12f;
     [SerializeField] private LayerMask whatIsTarget;
@@ -47,7 +47,14 @@ public class HowlingWraiths_Burst : MonoBehaviour, IPoolable
             record.hitsCount++;
             record.lastHitTime = currentTime;
 
-            damageable.TakeDamage(damagePerHit, transform);
+            if (damageable is Enemy_Health enemyHealth)
+            {
+                enemyHealth.TakeDamage(damagePerHit, transform, ignoreEvasion: true);
+            }
+            else
+            {
+                damageable.TakeDamage(damagePerHit, transform);
+            }
 
             if (hitImpactPrefab != null)
             {

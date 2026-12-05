@@ -24,13 +24,17 @@ public class Player_Spells : MonoBehaviour
     [SerializeField] private Vector3 fireballOffset = Vector3.zero;
 
     [Header("Desolate Dive Details")]
-    [SerializeField] private float diveHopForce = 9.5f;
-    [SerializeField] private float diveHopDuration = 0.12f;
-    [SerializeField] private float diveAnticDuration = 0.28f;
-    [SerializeField] private float diveFallSpeed = -38f;
+    [SerializeField] private float diveHopForce = 11f;
+    [SerializeField] private float diveAirLiftForce = 8f;
+    [SerializeField] private float diveAnticDeceleration = 0.95f;
+    [SerializeField] private float diveAnticDuration = 0.25f;
+    [SerializeField] private float diveFallSpeed = -50f;
     [SerializeField] private float diveFallDamage = 15f;
-    [SerializeField] private Vector2 diveFallHitboxOffset = new Vector2(0f, -0.4f);
-    [SerializeField] private Vector2 diveFallHitboxSize = new Vector2(1.2f, 1.2f);
+    [SerializeField] private Vector2 diveFallHitboxOffset = new Vector2(0f, -0.46f);
+    [SerializeField] private Vector2 diveFallHitboxSize = new Vector2(1.0f, 2.17f);
+    [SerializeField] private float divePostLandInvulnDuration = 0.4f;
+    [SerializeField] private Vector2 diveBreakFloorBoxSize = new Vector2(1.5f, 0.8f);
+    [SerializeField] private Vector2 diveBreakFloorOffset = new Vector2(0f, -0.35f);
     [SerializeField] private LayerMask whatIsEnemy;
     [SerializeField] private LayerMask whatIsBreakable;
 
@@ -40,8 +44,14 @@ public class Player_Spells : MonoBehaviour
     /// <summary>Gets initial upward hop velocity for grounded Desolate Dive starts.</summary>
     public float DiveHopForce => diveHopForce;
 
-    /// <summary>Gets the grounded Desolate Dive hop duration in seconds.</summary>
-    public float DiveHopDuration => diveHopDuration;
+    /// <summary>Gets initial upward lift velocity for airborne Desolate Dive starts.</summary>
+    public float DiveAirLiftForce => diveAirLiftForce;
+
+    /// <summary>Gets per-50Hz-step exponential vertical deceleration during Dive anticipation.</summary>
+    public float DiveAnticDeceleration => diveAnticDeceleration;
+
+    /// <summary>Gets post-landing Dive i-frame duration in seconds.</summary>
+    public float DivePostLandInvulnDuration => divePostLandInvulnDuration;
 
     /// <summary>Gets total Desolate Dive anticipation hover duration in seconds.</summary>
     public float DiveAnticDuration => diveAnticDuration;
@@ -65,15 +75,20 @@ public class Player_Spells : MonoBehaviour
     public LayerMask WhatIsBreakable => whatIsBreakable;
 
     private Entity entity;
+    private Player player;
     private Player_Soul soul;
     private Player_VFX playerVfx;
+    private Player_Audio playerAudio;
     private Rigidbody2D rb;
+    private readonly Collider2D[] breakFloorBuffer = new Collider2D[8];
 
     private void Awake()
     {
         entity = GetComponent<Entity>();
+        player = GetComponent<Player>();
         soul = GetComponent<Player_Soul>();
         playerVfx = GetComponent<Player_VFX>();
+        playerAudio = GetComponent<Player_Audio>();
         rb = GetComponent<Rigidbody2D>();
     }
 
@@ -116,24 +131,35 @@ public class Player_Spells : MonoBehaviour
     /// <summary>
     /// Spawns the Desolate Dive landing shockwave instance.
     /// </summary>
+    /// <param name="groundSurfaceY">Optional exact ground surface Y to anchor the shockwave flush with the floor.</param>
     /// <returns>The spawned shockwave GameObject, or <c>null</c> when the prefab is unassigned.</returns>
-    public GameObject TriggerDiveShockwave()
+    public GameObject TriggerDiveShockwave(float? groundSurfaceY = null)
     {
-        return playerVfx.PlayDiveShockwaveVfx();
+        return playerVfx.PlayDiveShockwaveVfx(groundSurfaceY);
     }
 
     /// <summary>
-    /// Checks an overlap box directly beneath the player and breaks matching breakable floor colliders.
+    /// Checks an overlap box directly beneath the player's feet and breaks matching breakable floor colliders.
     /// </summary>
     public void CheckAndBreakFloor()
     {
         if (whatIsBreakable == 0) return;
 
-        Vector2 checkCenter = (Vector2)transform.position + new Vector2(0f, -0.6f);
-        Vector2 checkSize = new Vector2(1.5f, 0.8f);
-        Collider2D[] breakables = Physics2D.OverlapBoxAll(checkCenter, checkSize, 0f, whatIsBreakable);
-        foreach (var col in breakables)
+        Vector2 feetBase = player != null ? (Vector2)player.GetFeetPosition() : (Vector2)transform.position;
+        Vector2 checkCenter = feetBase + diveBreakFloorOffset;
+        ContactFilter2D filter = new ContactFilter2D
         {
+            useTriggers = Physics2D.queriesHitTriggers,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsBreakable);
+
+        int count = Physics2D.OverlapBox(checkCenter, diveBreakFloorBoxSize, 0f, filter, breakFloorBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = breakFloorBuffer[i];
+            if (col == null) continue;
+
             IBreakable breakable = col.GetComponent<IBreakable>();
             breakable?.Break(col.bounds.center, Vector2.down);
         }
@@ -145,6 +171,7 @@ public class Player_Spells : MonoBehaviour
     public void TriggerFireballCast()
     {
         playerVfx.PlayFireballMuzzleVfx();
+        playerAudio?.PlayFireballCast();
     }
 
     /// <summary>

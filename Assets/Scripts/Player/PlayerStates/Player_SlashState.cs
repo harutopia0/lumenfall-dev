@@ -25,6 +25,8 @@ public class Player_SlashState : PlayerState
     {
         base.Enter();
 
+        player.lastAttackTime = Time.time;
+
         if (player.moveInput.y > 0.5f)
         {
             combat.currentAttackDir = Entity_Combat.AttackDirection.Up;
@@ -41,7 +43,16 @@ public class Player_SlashState : PlayerState
             anim.SetInteger("slashDirY", 0);
         }
 
+        combat.ArmSlashWindow();
         player.playerVfx.PlaySlashVfx(combat.currentAttackDir);
+        player.playerAudio?.PlaySlashSwing();
+    }
+
+    public override void Exit()
+    {
+        combat.CancelSlashWindow();
+        player.playerVfx.StopSlashVfx();
+        base.Exit();
     }
 
     /// <summary>
@@ -50,6 +61,7 @@ public class Player_SlashState : PlayerState
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
+        combat.TickSlashWindow();
 
         if (player.moveInput.x != 0)
             player.SetVelocity(player.moveInput.x * player.moveSpeed, rb.linearVelocity.y);

@@ -43,6 +43,14 @@ public class Enemy_PatrolState : EnemyState
             enemy.Flip();
             turnCooldownTimer = enemy.TurnCooldown;
         }
+
+        enemy.EnemyAudio?.SetMovementLoop(true);
+    }
+
+    public override void Exit()
+    {
+        enemy.EnemyAudio?.SetMovementLoop(false);
+        base.Exit();
     }
 
     /// <summary>

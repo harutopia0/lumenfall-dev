@@ -32,6 +32,7 @@ public class Player_HazardRespawnState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         input?.Disable();
         if (rb != null)
         {

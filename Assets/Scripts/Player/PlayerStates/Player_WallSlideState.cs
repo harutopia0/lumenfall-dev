@@ -14,6 +14,13 @@ public class Player_WallSlideState : PlayerState
         player.canDoubleJump = true;
 
         anim.Play("playerWallSlide", 0, 0f);
+        player.playerAudio?.SetWallSlideLoop(true);
+    }
+
+    public override void Exit()
+    {
+        player.playerAudio?.SetWallSlideLoop(false);
+        base.Exit();
     }
 
     public override void PhysicsUpdate()
