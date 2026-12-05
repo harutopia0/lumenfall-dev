@@ -10,7 +10,7 @@ public class Fireball_Projectile : MonoBehaviour, IPoolable
     [SerializeField] private float lifetime = 1.25f;
 
     [Header("Damage & Collision")]
-    [SerializeField] private float damage = 3f;
+    [SerializeField] private float damage = 15f;
     [SerializeField] private LayerMask whatIsGround;
     [SerializeField] private LayerMask whatIsTarget;
     [SerializeField] private float perTargetHitCooldown = 0.2f;
@@ -19,6 +19,10 @@ public class Fireball_Projectile : MonoBehaviour, IPoolable
     [SerializeField] private GameObject hitImpactPrefab;
     [SerializeField] private GameObject wallImpactPrefab;
     [SerializeField] private GameObject expireImpactPrefab;
+
+    [Header("Audio Cues")]
+    [SerializeField] private SoundCue hitSoundCue;
+    [SerializeField] private SoundCue wallImpactSoundCue;
 
     private Rigidbody2D rb;
     private int direction = 1;
@@ -69,6 +73,10 @@ public class Fireball_Projectile : MonoBehaviour, IPoolable
 
         if (((1 << collision.gameObject.layer) & whatIsGround) != 0)
         {
+            if (wallImpactSoundCue.IsValid && AudioManager.HasInstance)
+            {
+                AudioManager.Instance.PlayAtPosition(wallImpactSoundCue, transform.position);
+            }
             Despawn(wallImpactPrefab);
             return;
         }
@@ -84,7 +92,18 @@ public class Fireball_Projectile : MonoBehaviour, IPoolable
             if (damageable == null || (damageable is Entity_Health health && health.IsDead)) return;
 
             hitCooldownDict[collision] = Time.time;
-            damageable.TakeDamage(damage, transform);
+            if (damageable is Enemy_Health enemyHealth)
+            {
+                enemyHealth.TakeDamage(damage, transform, ignoreEvasion: true);
+            }
+            else
+            {
+                damageable.TakeDamage(damage, transform);
+            }
+            if (hitSoundCue.IsValid && AudioManager.HasInstance)
+            {
+                AudioManager.Instance.PlayAtPosition(hitSoundCue, collision.bounds.center);
+            }
 
             if (hitImpactPrefab != null)
             {

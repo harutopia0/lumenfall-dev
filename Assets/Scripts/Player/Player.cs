@@ -19,6 +19,9 @@ public class Player : Entity
     /// <summary>Gets the player VFX coordinator component.</summary>
     public Player_VFX playerVfx { get; private set; }
 
+    /// <summary>Gets the player audio coordinator component.</summary>
+    public Player_Audio playerAudio { get; private set; }
+
     /// <summary>Gets the player spells coordinator component.</summary>
     public Player_Spells spells { get; private set; }
 
@@ -54,6 +57,9 @@ public class Player : Entity
 
     /// <summary>Brief ground landing transition state.</summary>
     public Player_LandState landState { get; private set; }
+
+    /// <summary>Heavy fall landing recovery state.</summary>
+    public Player_HardLandState hardLandState { get; private set; }
 
     /// <summary>Super Dash charge-up state.</summary>
     public Player_SuperDashChargeState superDashChargeState { get; private set; }
@@ -139,6 +145,15 @@ public class Player : Entity
     /// <summary>Gets or sets remaining buffered jump timer in seconds.</summary>
     public float jumpBufferTimer { get; set; }
 
+    [Header("Hard Landing Details")]
+    public float bigFallTime = 1.1f;
+    public float hardLandingTime = 0.8f;
+    public float fallTimer { get; private set; }
+
+    [Header("Slash Cooldown")]
+    public float attackCooldown = 0.41f;
+    public float lastAttackTime { get; set; } = -10f;
+
     /// <summary>Active horizontal dash duration in seconds.</summary>
     public float dashDuration = 0.25f;
 
@@ -185,10 +200,34 @@ public class Player : Entity
     /// Horizontal speed during launched Super Dash.
     /// </summary>
     [Header("Super Dash details")]
-    public float superDashSpeed = 35f;
+    public float superDashSpeed = 24f;
 
     /// <summary>Required hold duration in seconds to complete Super Dash charge.</summary>
     public float superDashChargeTime = 0.8f;
+
+    /// <summary>Contact damage dealt to enemies struck during Super Dash burst and flight.</summary>
+    public float superDashDamage = 10f;
+
+    /// <summary>Overlap hitbox size for Super Dash contact damage.</summary>
+    public Vector2 superDashHitboxSize = new Vector2(1.5f, 1.17f);
+
+    /// <summary>Overlap hitbox offset relative to player center (X flipped by launch direction).</summary>
+    public Vector2 superDashHitboxOffset = new Vector2(0f, -0.35f);
+
+    /// <summary>Enemy layer mask damaged during Super Dash flight.</summary>
+    public LayerMask superDashWhatIsEnemy;
+
+    /// <summary>Initial lock duration in seconds before Super Dash can be air-braked.</summary>
+    public float superDashCancelableDelay = 0.2f;
+
+    /// <summary>Per-50Hz-step exponential horizontal velocity multiplier during Super Dash air brake.</summary>
+    public float superDashAirBrakeDeceleration = 0.9f;
+
+    /// <summary>Maximum fallback duration in seconds for Super Dash air brake recovery.</summary>
+    public float superDashAirBrakeMaxDuration = 0.54f;
+
+    /// <summary>Camera trauma published when air-braking out of Super Dash.</summary>
+    public float superDashAirBrakeCameraTrauma = 0.25f;
 
     /// <summary>
     /// Base Focus channel duration in seconds (7 frames @ 8 FPS = 0.875s).
@@ -225,6 +264,9 @@ public class Player : Entity
     /// <summary>Gets the initial Rigidbody2D gravity scale recorded on Awake.</summary>
     public float defaultGravityScale { get; private set; }
 
+    private Collider2D mainCollider;
+    private readonly Collider2D[] hardLandCheckBuffer = new Collider2D[4];
+
     /// <summary>
     /// Initializes player components, input bindings, default gravity, and all FSM states.
     /// </summary>
@@ -237,7 +279,9 @@ public class Player : Entity
         health = GetComponent<Player_Health>();
         soul = GetComponent<Player_Soul>();
         playerVfx = GetComponent<Player_VFX>();
+        playerAudio = GetComponent<Player_Audio>();
         spells = GetComponent<Player_Spells>();
+        mainCollider = GetComponent<Collider2D>();
         defaultGravityScale = rb.gravityScale;
 
         InitializeStates();
@@ -256,6 +300,7 @@ public class Player : Entity
         deadState = new Player_DeadState(this, stateMachine, "dead");
         dashToIdleState = new Player_DashToIdleState(this, stateMachine, "dashToIdle");
         landState = new Player_LandState(this, stateMachine, "land");
+        hardLandState = new Player_HardLandState(this, stateMachine, "hardLand");
         superDashChargeState = new Player_SuperDashChargeState(this, stateMachine, "superDashCharge");
         superDashChargeCancelState = new Player_SuperDashChargeCancelState(this, stateMachine, "superDashChargeCancel");
         superDashState = new Player_SuperDashState(this, stateMachine, "superDash");
@@ -292,7 +337,96 @@ public class Player : Entity
         else
             jumpBufferTimer -= Time.deltaTime;
 
+        if (stateMachine.currentState == wallSlideState)
+        {
+            fallTimer = 0f;
+        }
+        else if (!groundDetected && rb.linearVelocity.y < -0.001f)
+        {
+            fallTimer += Time.deltaTime;
+        }
+        else if (rb.linearVelocity.y >= 0f && !groundDetected)
+        {
+            fallTimer = 0f;
+        }
+
+        bool isLongFalling = fallTimer >= bigFallTime && !groundDetected &&
+                             stateMachine.currentState != wallSlideState &&
+                             stateMachine.currentState != dashState &&
+                             stateMachine.currentState != diveFallState &&
+                             stateMachine.currentState != spikeHitState &&
+                             stateMachine.currentState != deadState;
+        playerAudio?.SetFallingLoop(isLongFalling);
+
         base.Update();
+    }
+
+    /// <summary>Returns <c>true</c> when the nail attack cooldown has elapsed.</summary>
+    public bool CanSlash() => Time.time >= lastAttackTime + attackCooldown;
+
+    /// <summary>Resets accumulated falling duration used to detect hard landings.</summary>
+    public void ResetFallTimer() => fallTimer = 0f;
+
+    /// <summary>
+    /// Returns the world-space position at the bottom center of the player's active collider.
+    /// </summary>
+    public Vector3 GetFeetPosition()
+    {
+        if (mainCollider != null && mainCollider.enabled)
+        {
+            Bounds b = mainCollider.bounds;
+            return new Vector3(b.center.x, b.min.y, transform.position.z);
+        }
+        return transform.position;
+    }
+
+    /// <summary>
+    /// Returns the vertical distance from the player root down to the active collider's bottom edge,
+    /// computed from collider geometry to stay immune to <see cref="Rigidbody2D"/> interpolation lag.
+    /// </summary>
+    public float GetColliderFeetOffset()
+    {
+        if (mainCollider == null || !mainCollider.enabled) return 0f;
+
+        float scaleY = Mathf.Abs(transform.lossyScale.y);
+        if (mainCollider is CapsuleCollider2D capsule)
+        {
+            return (-capsule.offset.y + capsule.size.y * 0.5f) * scaleY;
+        }
+
+        if (mainCollider is BoxCollider2D box)
+        {
+            return (-box.offset.y + box.size.y * 0.5f) * scaleY;
+        }
+
+        return transform.position.y - mainCollider.bounds.min.y;
+    }
+
+    /// <summary>
+    /// Evaluates whether the player has fallen long enough for a hard landing and is not landing on a <see cref="NoHardLanding"/> surface.
+    /// </summary>
+    public bool ShouldHardLand()
+    {
+        if (fallTimer < bigFallTime) return false;
+
+        Vector2 feet = GetFeetPosition();
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = false,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsGround);
+
+        int count = Physics2D.OverlapBox(feet, new Vector2(0.7f, 0.25f), 0f, filter, hardLandCheckBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = hardLandCheckBuffer[i];
+            if (col == null) continue;
+            NoHardLanding nhl = col.GetComponent<NoHardLanding>();
+            if (nhl != null && nhl.active) return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -355,6 +489,7 @@ public class Player : Entity
 
         health.Revive();
         ResetKnockback();
+        playerAudio?.StopAllLoops();
 
         if (rb != null)
         {

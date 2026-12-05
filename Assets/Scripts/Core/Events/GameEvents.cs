@@ -353,4 +353,33 @@ namespace Lumenfall.Core
             TimeScale = Mathf.Clamp01(timeScale);
         }
     }
+
+    /// <summary>
+    /// Published when a melee nail strike hits solid terrain or spike/block surfaces.
+    /// </summary>
+    public readonly struct TerrainThunkEvent
+    {
+        /// <summary>Root GameObject of the attacking entity.</summary>
+        public readonly GameObject Attacker;
+
+        /// <summary>World-space contact point on the struck surface.</summary>
+        public readonly Vector2 HitPoint;
+
+        /// <summary>Normalized melee strike direction vector.</summary>
+        public readonly Vector2 HitDirection;
+
+        /// <summary><c>true</c> for spike/block tink hits; <c>false</c> for solid terrain thunks.</summary>
+        public readonly bool IsSpikeOrBlock;
+
+        /// <summary>
+        /// Initializes a <see cref="TerrainThunkEvent"/> payload.
+        /// </summary>
+        public TerrainThunkEvent(GameObject attacker, Vector2 hitPoint, Vector2 hitDirection, bool isSpikeOrBlock)
+        {
+            Attacker = attacker;
+            HitPoint = hitPoint;
+            HitDirection = hitDirection;
+            IsSpikeOrBlock = isSpikeOrBlock;
+        }
+    }
 }

@@ -44,6 +44,7 @@ public class Enemy_DeadState : EnemyState
 
         enemy.ApplyCorpseColliderOverride();
         SpawnDeathVfx();
+        enemy.EnemyAudio?.PlayDeath();
         LaunchCorpsePhysics();
         Physics2D.SyncTransforms();
         stateMachine.SwitchOffStateMachine();

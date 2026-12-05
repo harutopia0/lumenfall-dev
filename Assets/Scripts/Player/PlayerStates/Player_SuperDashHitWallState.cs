@@ -29,6 +29,8 @@ public class Player_SuperDashHitWallState : PlayerState
         player.SetVelocity(0, 0);
 
         player.playerVfx.PlaySuperDashBreakVfx(player.transform.position, player.transform.rotation, player.facingDir);
+        player.playerVfx.PlaySuperDashWallHitVfx(player.transform.position, player.facingDir);
+        player.playerAudio?.PlaySuperDashHitWall();
     }
 
     /// <summary>

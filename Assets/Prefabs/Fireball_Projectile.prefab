@@ -219,7 +219,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fireball_Projectile
   speed: 32
   lifetime: 1.25
-  damage: 3
+  damage: 15
   whatIsGround:
     serializedVersion: 2
     m_Bits: 4160
@@ -230,6 +230,22 @@ MonoBehaviour:
   hitImpactPrefab: {fileID: 6002498461655496054, guid: 612d4f91ddad6ea46bdfe5d56f4afcd1, type: 3}
   wallImpactPrefab: {fileID: 8074029460348697377, guid: 7a474ae63dcf33e439d7788a6eba2926, type: 3}
   expireImpactPrefab: {fileID: 7923468915630441384, guid: 92ad0dbb3c824a34bae8661419af5220, type: 3}
+  hitSoundCue:
+    clips:
+    - {fileID: 8300000, guid: 86c187d9d8b345be91cc53f1a7a0885a, type: 3}
+    volume: 0.75
+    pitchMin: 0.95
+    pitchMax: 1.05
+    spatial3D: 1
+    cooldown: 0.04
+  wallImpactSoundCue:
+    clips:
+    - {fileID: 8300000, guid: d32e2a52954c44a39453379a4d4cc2db, type: 3}
+    volume: 0.7
+    pitchMin: 0.94
+    pitchMax: 1.06
+    spatial3D: 1
+    cooldown: 0.04
 --- !u!114 &8418417011217613129
 MonoBehaviour:
   m_ObjectHideFlags: 0

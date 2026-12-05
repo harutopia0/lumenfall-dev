@@ -21,6 +21,9 @@ public abstract class Enemy : Entity
     /// <summary>Gets the primary physics collider attached to this enemy.</summary>
     public Collider2D BodyCollider { get; private set; }
 
+    /// <summary>Gets the optional 3D enemy audio coordinator component.</summary>
+    public Enemy_Audio EnemyAudio { get; private set; }
+
     /// <summary>Gets the player layer mask targeted by enemy detection and attacks.</summary>
     public LayerMask WhatIsPlayer => whatIsPlayer;
 
@@ -131,6 +134,7 @@ public abstract class Enemy : Entity
         Health = GetComponent<Enemy_Health>();
         ContactDamage = GetComponent<Enemy_ContactDamage>();
         BodyCollider = GetComponent<Collider2D>();
+        EnemyAudio = GetComponent<Enemy_Audio>();
         SpawnPosition = transform.position;
 
         if (whatIsPlayer == 0)

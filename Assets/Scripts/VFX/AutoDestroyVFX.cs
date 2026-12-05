@@ -14,7 +14,7 @@ public class AutoDestroyVFX : MonoBehaviour, IPoolable
     [SerializeField] private float lightFlashDuration = 0f;
 
     private PooledObject pooledObject;
-    private Animator anim;
+    private Animator[] animators;
     private ParticleSystem[] particles;
     private float lifeTimer;
     private float lightPeakIntensity;
@@ -24,7 +24,7 @@ public class AutoDestroyVFX : MonoBehaviour, IPoolable
     private void Awake()
     {
         pooledObject = GetComponent<PooledObject>();
-        anim = GetComponent<Animator>();
+        animators = GetComponentsInChildren<Animator>(true);
         particles = GetComponentsInChildren<ParticleSystem>(true);
 
         if (lightFlashDuration > 0f && flashLight == null)
@@ -92,19 +92,19 @@ public class AutoDestroyVFX : MonoBehaviour, IPoolable
         lifeTimer = autoDespawnAfterSeconds;
         ResetFlashLight(true);
 
-        if (anim != null)
+        if (animators != null)
         {
-            anim.Rebind();
-            anim.Update(0f);
+            foreach (Animator a in animators)
+            {
+                AnimatorResetUtility.TryRebindAndEvaluate(a);
+            }
         }
 
         if (particles != null)
         {
             foreach (ParticleSystem ps in particles)
             {
-                if (ps == null) continue;
-                ps.Clear(true);
-                ps.Play(true);
+                AnimatorResetUtility.TryResetAndPlay(ps);
             }
         }
     }

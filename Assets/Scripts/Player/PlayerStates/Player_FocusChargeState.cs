@@ -25,6 +25,7 @@ public class Player_FocusChargeState : Player_FocusState
         base.Enter();
         BeginSoulDrain(player.focusChargeTime, FOCUS_STARTUP_DURATION);
         player.playerVfx.SetFocusCharging(true);
+        player.playerAudio?.SetFocusChargingLoop(true);
     }
 
     /// <summary>
@@ -47,6 +48,7 @@ public class Player_FocusChargeState : Player_FocusState
             if (CompleteSoulDrain())
             {
                 player.health.Heal(1);
+                player.playerAudio?.PlayFocusHeal();
                 player.playerVfx.PlayFocusBurstVfx(player.transform.position);
                 stateMachine.ChangeState(player.focusGetOnceState);
             }
@@ -64,5 +66,6 @@ public class Player_FocusChargeState : Player_FocusState
     {
         base.Exit();
         player.playerVfx.SetFocusCharging(false);
+        player.playerAudio?.SetFocusChargingLoop(false);
     }
 }

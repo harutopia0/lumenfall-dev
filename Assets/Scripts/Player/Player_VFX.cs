@@ -11,24 +11,36 @@ public class Player_VFX : MonoBehaviour
     private const float MinDiagonalTiltDegrees = 5f;
 
     private Entity entity;
+    private Player player;
     private Entity_Combat combat;
     private Player_Spells spells;
+    private Player_Health playerHealth;
     private SuperDashCrystalVFX crystalVfx;
 
     [Header("Movement VFX")]
     [SerializeField] private GameObject dashVfxPrefab;
     [SerializeField] private Vector3 dashVfxOffset = Vector3.zero;
+    [SerializeField] private GameObject dashPuffVfxPrefab;
+    [SerializeField] private GameObject jumpPuffVfxPrefab;
+    [SerializeField] private GameObject hardLandVfxPrefab;
 
     [Header("Slash VFX")]
     [SerializeField] private Animator slashVfxAnim;
 
     [Header("Combat Hit VFX")]
-    [Tooltip("Pooled Hollow Knight-style slash hit burst prefab spawned when hitting living targets.")]
+    [Tooltip("Pooled slash hit burst prefab spawned when hitting living targets.")]
     [SerializeField] private GameObject slashHitVfxPrefab;
     [Tooltip("Random angular variation in degrees around strike direction for SlashHit VFX.")]
     [SerializeField] private float slashHitAngleJitter = 15f;
     [Tooltip("Number of SlashHit VFX instances prewarmed in PoolManager at startup.")]
     [SerializeField] private int slashHitVfxPrewarmCount = 6;
+    [SerializeField] private GameObject terrainThunkVfxPrefab;
+    [SerializeField] private GameObject blockHitVfxPrefab;
+
+    [Header("Damage & Hazard VFX")]
+    [SerializeField] private GameObject hurtCrackVfxPrefab;
+    [SerializeField] private GameObject deathCrackVfxPrefab;
+    [SerializeField] private GameObject superDashWallHitVfxPrefab;
 
     [Header("Focus VFX")]
     [SerializeField] private GameObject focusChargeObj;
@@ -45,6 +57,8 @@ public class Player_VFX : MonoBehaviour
     [SerializeField] private Vector2 screamScale = Vector2.one;
 
     [Header("Desolate Dive VFX")]
+    [SerializeField] private GameObject diveChargeObj;
+    [SerializeField] private GameObject diveTrailObj;
     [SerializeField] private GameObject diveShockwavePrefab;
     [SerializeField] private Vector3 diveShockwaveOffset = Vector3.zero;
 
@@ -69,12 +83,16 @@ public class Player_VFX : MonoBehaviour
     private Vector3 initialChargeLocalPos;
     private Quaternion initialChargeLocalRot;
     private Animator focusChargeAnim;
+    private Animator diveChargeAnim;
+    private Animator diveTrailAnim;
 
     private void Awake()
     {
         entity = GetComponent<Entity>();
+        player = GetComponent<Player>();
         combat = GetComponent<Entity_Combat>();
         spells = GetComponent<Player_Spells>();
+        playerHealth = GetComponent<Player_Health>();
         crystalVfx = GetComponent<SuperDashCrystalVFX>();
 
         if (superDashChargeObj != null)
@@ -86,6 +104,16 @@ public class Player_VFX : MonoBehaviour
         if (focusChargeObj != null)
         {
             focusChargeAnim = focusChargeObj.GetComponent<Animator>();
+        }
+
+        if (diveChargeObj != null)
+        {
+            diveChargeAnim = diveChargeObj.GetComponent<Animator>();
+        }
+
+        if (diveTrailObj != null)
+        {
+            diveTrailAnim = diveTrailObj.GetComponent<Animator>();
         }
     }
 
@@ -100,17 +128,117 @@ public class Player_VFX : MonoBehaviour
     private void OnEnable()
     {
         EventBus.Subscribe<CombatHitEvent>(HandleCombatHit);
+        EventBus.Subscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Subscribe<PlayerDeathEvent>(HandlePlayerDeath);
+        if (playerHealth != null)
+        {
+            playerHealth.OnDamaged += HandlePlayerDamaged;
+        }
     }
 
     private void OnDisable()
     {
         EventBus.Unsubscribe<CombatHitEvent>(HandleCombatHit);
+        EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
+        if (playerHealth != null)
+        {
+            playerHealth.OnDamaged -= HandlePlayerDamaged;
+        }
     }
 
     private void HandleCombatHit(CombatHitEvent evt)
     {
         if (evt.Attacker != gameObject) return;
         PlaySlashHitVfx(evt.HitPoint, evt.HitDirection);
+    }
+
+    private void HandleTerrainThunk(TerrainThunkEvent evt)
+    {
+        if (evt.Attacker != gameObject) return;
+
+        Vector3 spawnPos = new Vector3(evt.HitPoint.x, evt.HitPoint.y, SlashHitZOffset);
+        if (evt.IsSpikeOrBlock)
+        {
+            if (blockHitVfxPrefab == null) return;
+            Vector2 dir = evt.HitDirection.sqrMagnitude > 0.001f ? evt.HitDirection.normalized : Vector2.right;
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            SpawnPooledVfx(blockHitVfxPrefab, spawnPos, Quaternion.Euler(0f, 0f, angle));
+        }
+        else
+        {
+            if (terrainThunkVfxPrefab == null) return;
+            SpawnPooledVfx(terrainThunkVfxPrefab, spawnPos, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+        }
+    }
+
+    private void HandlePlayerDamaged()
+    {
+        if (hurtCrackVfxPrefab == null) return;
+        Vector3 pos = new Vector3(transform.position.x, transform.position.y, SlashHitZOffset);
+        SpawnPooledVfx(hurtCrackVfxPrefab, pos, Quaternion.identity);
+    }
+
+    private void HandlePlayerDeath(PlayerDeathEvent evt)
+    {
+        if (deathCrackVfxPrefab == null) return;
+        Vector3 pos = new Vector3(evt.Position.x, evt.Position.y, SlashHitZOffset);
+        SpawnPooledVfx(deathCrackVfxPrefab, pos, Quaternion.identity);
+    }
+
+    /// <summary>Spawns the ground jump puff VFX at the player's feet and attaches fall tracking.</summary>
+    public void PlayJumpPuffVfx(Rigidbody2D playerRb)
+    {
+        if (jumpPuffVfxPrefab == null) return;
+
+        Vector3 baseFeet = player != null ? player.GetFeetPosition() : transform.position;
+        Vector3 feet = new Vector3(baseFeet.x, baseFeet.y, SlashHitZOffset);
+
+        GameObject obj = SpawnPooledVfx(jumpPuffVfxPrefab, feet, Quaternion.identity);
+        obj?.GetComponent<JumpPuffVFX>()?.Init(playerRb);
+    }
+
+    /// <summary>Spawns the grounded dash puff VFX behind the player's feet.</summary>
+    public void PlayDashPuffVfx(Vector3 feetPos, int facingDir)
+    {
+        if (dashPuffVfxPrefab == null) return;
+
+        Vector3 pos = new Vector3(feetPos.x, feetPos.y, SlashHitZOffset);
+        GameObject obj = SpawnPooledVfx(dashPuffVfxPrefab, pos, Quaternion.identity);
+        if (obj != null)
+        {
+            Vector3 s = obj.transform.localScale;
+            obj.transform.localScale = new Vector3(-facingDir * Mathf.Abs(s.x), s.y, s.z);
+        }
+    }
+
+    /// <summary>Spawns the radial hard-landing impact lines VFX at the player's feet.</summary>
+    public void PlayHardLandVfx(Vector3 feetPos)
+    {
+        if (hardLandVfxPrefab == null) return;
+        Vector3 pos = new Vector3(feetPos.x, feetPos.y, SlashHitZOffset);
+        SpawnPooledVfx(hardLandVfxPrefab, pos, Quaternion.identity);
+    }
+
+    /// <summary>Spawns hazard damage crack VFX on spike impact (matching enemy collision feedback).</summary>
+    public void PlaySpikeDeathVfx(Vector3 position)
+    {
+        if (hurtCrackVfxPrefab == null) return;
+        Vector3 crackPos = new Vector3(position.x, position.y, SlashHitZOffset);
+        SpawnPooledVfx(hurtCrackVfxPrefab, crackPos, Quaternion.identity);
+    }
+
+    /// <summary>Spawns the Super Dash wall-impact burst VFX facing into the struck wall.</summary>
+    public void PlaySuperDashWallHitVfx(Vector3 position, int facingDir)
+    {
+        if (superDashWallHitVfxPrefab == null) return;
+        Vector3 pos = new Vector3(position.x + facingDir * 0.5f, position.y, SlashHitZOffset);
+        GameObject obj = SpawnPooledVfx(superDashWallHitVfxPrefab, pos, Quaternion.identity);
+        if (obj != null)
+        {
+            Vector3 s = obj.transform.localScale;
+            obj.transform.localScale = new Vector3(-facingDir * Mathf.Abs(s.x), s.y, s.z);
+        }
     }
 
     /// <summary>
@@ -174,6 +302,15 @@ public class Player_VFX : MonoBehaviour
                 slashVfxAnim.Play("downSlashEffect", 0, 0f);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Stops any active slash VFX clip immediately (e.g., when a slash is interrupted).
+    /// </summary>
+    public void StopSlashVfx()
+    {
+        if (slashVfxAnim == null) return;
+        slashVfxAnim.Play("empty", 0, 0f);
     }
 
     /// <summary>
@@ -264,15 +401,44 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
+    /// <summary>Enables or disables the Desolate Dive anticipation charge VFX.</summary>
+    public void SetDiveChargeVfx(bool active)
+    {
+        if (diveChargeObj == null) return;
+        diveChargeObj.SetActive(active);
+        if (active)
+        {
+            AnimatorResetUtility.TryRebindAndEvaluate(diveChargeAnim);
+        }
+    }
+
+    /// <summary>Enables or disables the Desolate Dive downward trail VFX.</summary>
+    public void SetDiveTrailVfx(bool active)
+    {
+        if (diveTrailObj == null) return;
+        diveTrailObj.SetActive(active);
+        if (active)
+        {
+            AnimatorResetUtility.TryRebindAndEvaluate(diveTrailAnim);
+        }
+    }
+
     /// <summary>
-    /// Spawns and returns the pooled Desolate Dive landing shockwave instance.
+    /// Spawns and returns the pooled Desolate Dive landing shockwave instance anchored at the player's feet.
     /// </summary>
+    /// <param name="groundSurfaceY">Optional exact ground surface Y to anchor the shockwave flush with the floor.</param>
     /// <returns>Spawned shockwave GameObject, or <c>null</c> when the prefab is unassigned.</returns>
-    public GameObject PlayDiveShockwaveVfx()
+    public GameObject PlayDiveShockwaveVfx(float? groundSurfaceY = null)
     {
         if (diveShockwavePrefab == null) return null;
 
-        Vector3 spawnPos = transform.position + diveShockwaveOffset;
+        Vector3 baseFeetPos = player != null ? player.GetFeetPosition() : transform.position;
+        if (groundSurfaceY.HasValue)
+        {
+            baseFeetPos.y = groundSurfaceY.Value;
+        }
+
+        Vector3 spawnPos = baseFeetPos + diveShockwaveOffset;
         return SpawnPooledVfx(diveShockwavePrefab, spawnPos, Quaternion.identity);
     }
 

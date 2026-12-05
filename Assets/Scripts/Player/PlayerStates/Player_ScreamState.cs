@@ -43,6 +43,7 @@ public class Player_ScreamState : PlayerState
         if (triggerName == "ScreamCast")
         {
             player.spells.TriggerScreamCast();
+            player.playerAudio?.PlayScreamCast();
             EventBus.Publish(new CameraShakeEvent(0.45f));
         }
     }

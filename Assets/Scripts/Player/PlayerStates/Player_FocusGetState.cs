@@ -35,6 +35,7 @@ public class Player_FocusGetState : Player_FocusState
         }
 
         player.playerVfx.SetFocusCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
+        player.playerAudio?.SetFocusChargingLoop(true);
         player.anim.Play("playerFocusGet", 0, CHARGE_START_NORMALIZED_TIME);
     }
 
@@ -88,6 +89,7 @@ public class Player_FocusGetState : Player_FocusState
         }
 
         player.health.Heal(1);
+        player.playerAudio?.PlayFocusHeal();
         player.playerVfx.PlayFocusBurstVfx(player.transform.position);
         player.playerVfx.SetFocusCharging(false);
 
@@ -109,5 +111,6 @@ public class Player_FocusGetState : Player_FocusState
     {
         base.Exit();
         player.playerVfx.SetFocusCharging(false);
+        player.playerAudio?.SetFocusChargingLoop(false);
     }
 }

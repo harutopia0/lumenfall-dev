@@ -41,7 +41,11 @@ public class Player_FallState : Player_AiredState
 
         if (player.groundDetected)
         {
-            if (player.moveInput.x != 0)
+            if (player.ShouldHardLand())
+            {
+                stateMachine.ChangeState(player.hardLandState);
+            }
+            else if (player.moveInput.x != 0)
             {
                 stateMachine.ChangeState(player.runState);
             }

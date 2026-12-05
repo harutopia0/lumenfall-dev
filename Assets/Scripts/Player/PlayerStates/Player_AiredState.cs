@@ -47,7 +47,7 @@ public class Player_AiredState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
-        if (input.Player.Attack.WasPressedThisFrame())
+        if (input.Player.Attack.WasPressedThisFrame() && player.CanSlash())
         {
             stateMachine.ChangeState(player.slashState);
         }

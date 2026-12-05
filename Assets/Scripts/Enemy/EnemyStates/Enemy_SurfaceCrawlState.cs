@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Four-way perimeter crawling state for <see cref="Enemy_Tiktik"/> that hugs floors, walls, and ceilings
+/// Four-way perimeter crawling state for <see cref="Enemy_Clingmite"/> that hugs floors, walls, and ceilings
 /// around both inner and outer 90-degree terrain corners.
 /// </summary>
 public class Enemy_SurfaceCrawlState : EnemyState
@@ -67,6 +67,14 @@ public class Enemy_SurfaceCrawlState : EnemyState
             rb.gravityScale = 0f;
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         }
+
+        enemy.EnemyAudio?.SetMovementLoop(true);
+    }
+
+    public override void Exit()
+    {
+        enemy.EnemyAudio?.SetMovementLoop(false);
+        base.Exit();
     }
 
     /// <summary>

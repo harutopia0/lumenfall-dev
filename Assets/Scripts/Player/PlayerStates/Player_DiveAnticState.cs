@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Handles Desolate Dive anticipation hop/hover before transitioning into downward dive plummet.
@@ -9,9 +10,6 @@ public class Player_DiveAnticState : PlayerState
     /// Gets whether dashing is permitted during Dive anticipation; always <c>false</c>.
     /// </summary>
     public override bool CanDashDuringState => false;
-
-    private bool wasGroundedOnEnter;
-    private float hopTimer;
 
     /// <summary>
     /// Initializes a new Desolate Dive anticipation state instance.
@@ -25,47 +23,36 @@ public class Player_DiveAnticState : PlayerState
     }
 
     /// <summary>
-    /// Reads Dive timing configuration, suspends gravity, and applies an upward hop if started from ground.
+    /// Reads Dive timing configuration, suspends gravity, applies upward lift + smooth DecelerateV2(0.95), and enables Q Charge VFX.
     /// </summary>
     public override void Enter()
     {
         base.Enter();
 
-        wasGroundedOnEnter = player.groundDetected;
+        player.ResetFallTimer();
         Player_Spells spells = player.spells;
         stateTimer = spells.DiveAnticDuration;
-        hopTimer = wasGroundedOnEnter ? spells.DiveHopDuration : 0f;
 
         rb.gravityScale = 0f;
-        if (wasGroundedOnEnter)
-        {
-            rb.linearVelocity = new Vector2(0f, spells.DiveHopForce);
-        }
-        else
-        {
-            rb.linearVelocity = Vector2.zero;
-        }
+        float initialLift = player.groundDetected ? spells.DiveHopForce : spells.DiveAirLiftForce;
+        rb.linearVelocity = new Vector2(0f, initialLift);
+
+        player.playerVfx.SetDiveChargeVfx(true);
+        EventBus.Publish(new CameraShakeEvent(0.18f));
+        player.playerAudio?.PlayDiveAntic();
     }
 
     /// <summary>
-    /// Counts down the initial hop timer and freezes player velocity cleanly before falling.
+    /// Smoothly decelerates vertical lift using <c>DecelerateV2 (0.95f @ 50Hz)</c> before falling.
     /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
 
-        if (hopTimer > 0f)
-        {
-            hopTimer -= Time.fixedDeltaTime;
-            if (hopTimer <= 0f)
-            {
-                rb.linearVelocity = Vector2.zero;
-            }
-        }
-        else
-        {
-            rb.linearVelocity = Vector2.zero;
-        }
+        float factor = Mathf.Pow(player.spells.DiveAnticDeceleration, Time.fixedDeltaTime / 0.02f);
+        float nextY = rb.linearVelocity.y * factor;
+        if (Mathf.Abs(nextY) < 0.05f) nextY = 0f;
+        rb.linearVelocity = new Vector2(0f, nextY);
     }
 
     /// <summary>
@@ -84,12 +71,12 @@ public class Player_DiveAnticState : PlayerState
     }
 
     /// <summary>
-    /// Restores the player's default gravity scale upon exiting anticipation.
+    /// Disables Q Charge VFX and restores gravity scale upon exiting anticipation.
     /// </summary>
     public override void Exit()
     {
         base.Exit();
-
+        player.playerVfx.SetDiveChargeVfx(false);
         rb.gravityScale = player.defaultGravityScale;
     }
 }

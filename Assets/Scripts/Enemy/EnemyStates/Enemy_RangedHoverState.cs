@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Airborne spacing state for <see cref="Enemy_AspidHunter"/> that backs away when the player gets too close,
+/// Airborne spacing state for <see cref="Enemy_Puffcap"/> that backs away when the player gets too close,
 /// advances when out of preferred range, and transitions to ranged spitting on cooldown.
 /// </summary>
 public class Enemy_RangedHoverState : EnemyState
@@ -73,6 +73,13 @@ public class Enemy_RangedHoverState : EnemyState
         base.Enter();
         if (rb != null) rb.gravityScale = 0f;
         fireTimer = Mathf.Min(fireTimer <= 0f ? fireCooldown * 0.45f : fireTimer, fireCooldown);
+        enemy.EnemyAudio?.SetMovementLoop(true);
+    }
+
+    public override void Exit()
+    {
+        enemy.EnemyAudio?.SetMovementLoop(false);
+        base.Exit();
     }
 
     /// <summary>
