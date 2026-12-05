@@ -20,9 +20,9 @@ public class StateMachine
     {
         if (!canChangeState) return;
 
-        currentState.Exit();
+        currentState?.Exit();
         currentState = newState;
-        currentState.Enter();
+        currentState?.Enter();
     }
 
     public void UpdateActiveState()

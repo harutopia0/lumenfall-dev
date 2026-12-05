@@ -59,7 +59,7 @@ public class CameraShake : MonoBehaviour
         if (trauma <= 0f) return;
 
         float shake = trauma * trauma;
-        float noiseTime = Time.time * shakeFrequency;
+        float noiseTime = Time.unscaledTime * shakeFrequency;
 
         float offsetX = (Mathf.PerlinNoise(noiseTime, 1.5f) * 2f - 1f) * maxShakeOffset.x * shake;
         float offsetY = (Mathf.PerlinNoise(noiseTime, 2.5f) * 2f - 1f) * maxShakeOffset.y * shake;

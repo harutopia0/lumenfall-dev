@@ -41,24 +41,23 @@ public class HowlingWraiths_Burst : MonoBehaviour, IPoolable
 
         if (currentTime >= record.lastHitTime + hitInterval)
         {
+            IDamageable damageable = collision.GetComponent<IDamageable>();
+            if (damageable == null || (damageable is Entity_Health health && health.IsDead)) return;
+
             record.hitsCount++;
             record.lastHitTime = currentTime;
 
-            IDamageable damageable = collision.GetComponent<IDamageable>();
-            if (damageable != null)
-            {
-                damageable.TakeDamage(damagePerHit, transform);
+            damageable.TakeDamage(damagePerHit, transform);
 
-                if (hitImpactPrefab != null)
+            if (hitImpactPrefab != null)
+            {
+                if (PoolManager.HasInstance)
                 {
-                    if (PoolManager.HasInstance)
-                    {
-                        PoolManager.Instance.Spawn(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
-                    }
-                    else
-                    {
-                        Instantiate(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
-                    }
+                    PoolManager.Instance.Spawn(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
+                }
+                else
+                {
+                    Instantiate(hitImpactPrefab, collision.bounds.center, Quaternion.identity);
                 }
             }
         }

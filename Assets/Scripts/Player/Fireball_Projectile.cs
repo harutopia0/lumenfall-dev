@@ -80,17 +80,15 @@ public class Fireball_Projectile : MonoBehaviour, IPoolable
                 if (Time.time < lastHitTime + perTargetHitCooldown) return;
             }
 
-            hitCooldownDict[collision] = Time.time;
-
             IDamageable damageable = collision.GetComponent<IDamageable>();
-            if (damageable != null)
-            {
-                damageable.TakeDamage(damage, transform);
+            if (damageable == null || (damageable is Entity_Health health && health.IsDead)) return;
 
-                if (hitImpactPrefab != null)
-                {
-                    SpawnImpactVfx(hitImpactPrefab, collision.bounds.center);
-                }
+            hitCooldownDict[collision] = Time.time;
+            damageable.TakeDamage(damage, transform);
+
+            if (hitImpactPrefab != null)
+            {
+                SpawnImpactVfx(hitImpactPrefab, collision.bounds.center);
             }
         }
     }

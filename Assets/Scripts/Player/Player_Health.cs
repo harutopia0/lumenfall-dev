@@ -15,6 +15,13 @@ public class Player_Health : Entity_Health, IHealable
 
     [Header("I-Frames (Invulnerability)")]
     [SerializeField] private float invincibilityDuration = 1.5f;
+
+    [Header("Hit Impact Feedback")]
+    [SerializeField] private float normalHitCameraTrauma = 0.25f;
+    [SerializeField] private float heavyHitCameraTrauma = 0.6f;
+    [SerializeField] private float normalHitStopDuration = 0.06f;
+    [SerializeField] private float heavyHitStopDuration = 0.16f;
+
     private bool isInvincible;
     private bool isSpellInvincible;
     private SpriteRenderer sr;
@@ -98,6 +105,14 @@ public class Player_Health : Entity_Health, IHealable
 
         if (!isDead)
         {
+            bool isHeavy = IsHeavyDamage(damage);
+            EventBus.Publish(new CameraShakeEvent(isHeavy ? heavyHitCameraTrauma : normalHitCameraTrauma));
+            float hitStopDuration = isHeavy ? heavyHitStopDuration : normalHitStopDuration;
+            if (hitStopDuration > 0f)
+            {
+                EventBus.Publish(new HitStopRequestedEvent(hitStopDuration));
+            }
+
             OnDamaged?.Invoke();
             StartCoroutine(InvincibilityCo());
         }

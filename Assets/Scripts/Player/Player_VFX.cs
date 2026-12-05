@@ -7,6 +7,9 @@ using Lumenfall.Core;
 [RequireComponent(typeof(SuperDashCrystalVFX))]
 public class Player_VFX : MonoBehaviour
 {
+    private const float SlashHitZOffset = -0.02f;
+    private const float MinDiagonalTiltDegrees = 5f;
+
     private Entity entity;
     private Entity_Combat combat;
     private Player_Spells spells;
@@ -18,6 +21,14 @@ public class Player_VFX : MonoBehaviour
 
     [Header("Slash VFX")]
     [SerializeField] private Animator slashVfxAnim;
+
+    [Header("Combat Hit VFX")]
+    [Tooltip("Pooled Hollow Knight-style slash hit burst prefab spawned when hitting living targets.")]
+    [SerializeField] private GameObject slashHitVfxPrefab;
+    [Tooltip("Random angular variation in degrees around strike direction for SlashHit VFX.")]
+    [SerializeField] private float slashHitAngleJitter = 15f;
+    [Tooltip("Number of SlashHit VFX instances prewarmed in PoolManager at startup.")]
+    [SerializeField] private int slashHitVfxPrewarmCount = 6;
 
     [Header("Focus VFX")]
     [SerializeField] private GameObject focusChargeObj;
@@ -76,6 +87,54 @@ public class Player_VFX : MonoBehaviour
         {
             focusChargeAnim = focusChargeObj.GetComponent<Animator>();
         }
+    }
+
+    private void Start()
+    {
+        if (PoolManager.HasInstance && slashHitVfxPrefab != null && slashHitVfxPrewarmCount > 0)
+        {
+            PoolManager.Instance.Prewarm(slashHitVfxPrefab, slashHitVfxPrewarmCount);
+        }
+    }
+
+    private void OnEnable()
+    {
+        EventBus.Subscribe<CombatHitEvent>(HandleCombatHit);
+    }
+
+    private void OnDisable()
+    {
+        EventBus.Unsubscribe<CombatHitEvent>(HandleCombatHit);
+    }
+
+    private void HandleCombatHit(CombatHitEvent evt)
+    {
+        if (evt.Attacker != gameObject) return;
+        PlaySlashHitVfx(evt.HitPoint, evt.HitDirection);
+    }
+
+    /// <summary>
+    /// Spawns a pooled slash-hit impact burst at <paramref name="hitPosition"/> oriented along <paramref name="hitDirection"/>.
+    /// </summary>
+    /// <param name="hitPosition">World-space contact point on the struck target.</param>
+    /// <param name="hitDirection">Strike direction vector used to orient flash and sparks.</param>
+    public void PlaySlashHitVfx(Vector3 hitPosition, Vector2 hitDirection)
+    {
+        if (slashHitVfxPrefab == null) return;
+
+        Vector2 dir = hitDirection.sqrMagnitude > 0.001f ? hitDirection.normalized : Vector2.right;
+        float baseAngle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+        float tilt = 0f;
+        if (slashHitAngleJitter > 0f)
+        {
+            float minTilt = Mathf.Min(MinDiagonalTiltDegrees, slashHitAngleJitter);
+            float randomSign = Random.value < 0.5f ? -1f : 1f;
+            tilt = randomSign * Random.Range(minTilt, slashHitAngleJitter);
+        }
+
+        Vector3 spawnPos = new Vector3(hitPosition.x, hitPosition.y, SlashHitZOffset);
+        Quaternion rotation = Quaternion.Euler(0f, 0f, baseAngle + tilt);
+        SpawnPooledVfx(slashHitVfxPrefab, spawnPos, rotation);
     }
 
     /// <summary>

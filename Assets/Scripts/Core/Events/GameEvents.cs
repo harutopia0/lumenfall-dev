@@ -292,4 +292,65 @@ namespace Lumenfall.Core
             BlockRaycasts = blockRaycasts;
         }
     }
+
+    /// <summary>
+    /// Published whenever an entity's melee attack strikes a living <see cref="IDamageable"/> target.
+    /// </summary>
+    public readonly struct CombatHitEvent
+    {
+        /// <summary>Root GameObject of the attacking entity.</summary>
+        public readonly GameObject Attacker;
+
+        /// <summary>Collider that received the hit.</summary>
+        public readonly Collider2D Target;
+
+        /// <summary>Resolved world-space contact point on the target surface.</summary>
+        public readonly Vector2 HitPoint;
+
+        /// <summary>Normalized melee strike direction vector.</summary>
+        public readonly Vector2 HitDirection;
+
+        /// <summary>Damage amount dealt by the strike.</summary>
+        public readonly float Damage;
+
+        /// <summary>
+        /// Initializes a <see cref="CombatHitEvent"/> payload.
+        /// </summary>
+        /// <param name="attacker">Attacking entity GameObject.</param>
+        /// <param name="target">Struck target collider.</param>
+        /// <param name="hitPoint">World impact coordinate.</param>
+        /// <param name="hitDirection">Normalized attack direction.</param>
+        /// <param name="damage">Damage inflicted on the target.</param>
+        public CombatHitEvent(GameObject attacker, Collider2D target, Vector2 hitPoint, Vector2 hitDirection, float damage)
+        {
+            Attacker = attacker;
+            Target = target;
+            HitPoint = hitPoint;
+            HitDirection = hitDirection;
+            Damage = damage;
+        }
+    }
+
+    /// <summary>
+    /// Requests a brief unscaled hit-stop time-scale freeze handled by <see cref="TimeController"/>.
+    /// </summary>
+    public readonly struct HitStopRequestedEvent
+    {
+        /// <summary>Freeze duration in unscaled seconds.</summary>
+        public readonly float Duration;
+
+        /// <summary>Target <see cref="Time.timeScale"/> during the hit-stop window.</summary>
+        public readonly float TimeScale;
+
+        /// <summary>
+        /// Initializes a <see cref="HitStopRequestedEvent"/> payload.
+        /// </summary>
+        /// <param name="duration">Unscaled hit-stop duration in seconds.</param>
+        /// <param name="timeScale">Target time scale clamped to [0, 1].</param>
+        public HitStopRequestedEvent(float duration, float timeScale = 0f)
+        {
+            Duration = duration;
+            TimeScale = Mathf.Clamp01(timeScale);
+        }
+    }
 }

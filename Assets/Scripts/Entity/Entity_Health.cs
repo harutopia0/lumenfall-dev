@@ -46,6 +46,7 @@ public abstract class Entity_Health : MonoBehaviour, IDamageable
     protected virtual Vector2 CalculateKnockback(float damage, Transform damageDealer)
     {
         if (damageDealer == null) return knockbackPower;
+
         int direction = damageDealer.position.x > transform.position.x ? -1 : 1;
         Vector2 knockback = IsHeavyDamage(damage) ? heavyKnockbackPower : knockbackPower;
         knockback.x *= direction;

@@ -26,6 +26,9 @@ public class Entity : MonoBehaviour, IKnockbackable
 
     protected StateMachine stateMachine;
 
+    /// <summary>Gets the active FSM state currently executing on this entity.</summary>
+    public EntityState CurrentState => stateMachine?.currentState;
+
     [Header("Facing Direction")]
     [SerializeField] protected FacingDirection defaultFacing = FacingDirection.Left;
 
@@ -64,6 +67,9 @@ public class Entity : MonoBehaviour, IKnockbackable
 
     private bool isKnocked;
     private Coroutine knockbackCo;
+
+    /// <summary>Gets whether a temporary knockback velocity override is currently active.</summary>
+    public bool IsKnocked => isKnocked;
 
     /// <summary>
     /// Synchronizes facing direction in the Inspector when properties change.
@@ -110,23 +116,6 @@ public class Entity : MonoBehaviour, IKnockbackable
     protected virtual void Update()
     {
         stateMachine.UpdateActiveState();
-    }
-
-    /// <summary>
-    /// Forwards generic animation clip completion events to the active state.
-    /// </summary>
-    public void CurrentStateAnimationTrigger()
-    {
-        stateMachine.currentState.AnimationTrigger();
-    }
-
-    /// <summary>
-    /// Forwards named custom animation events to the active state.
-    /// </summary>
-    /// <param name="triggerName">Named trigger event string defined on the AnimationClip.</param>
-    public void CustomAnimationTrigger(string triggerName)
-    {
-        stateMachine.currentState.AnimationTrigger(triggerName);
     }
 
     /// <summary>

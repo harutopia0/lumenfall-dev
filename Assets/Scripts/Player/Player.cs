@@ -106,6 +106,12 @@ public class Player : Entity
     /// <summary>Environmental spike hit, screen fade, and respawn teleport state.</summary>
     public Player_SpikeHitState spikeHitState { get; private set; }
 
+    /// <summary>Non-lethal combat knockback stagger state.</summary>
+    public Player_HurtState hurtState { get; private set; }
+
+    /// <summary>Post-teleport hazard recovery state playing stand-up animation.</summary>
+    public Player_HazardRespawnState hazardRespawnState { get; private set; }
+
     /// <summary>
     /// Maximum horizontal walking speed.
     /// </summary>
@@ -190,6 +196,32 @@ public class Player : Entity
     [Header("Focus Details")]
     public float focusChargeTime = 7f / 8f;
 
+    [Header("Hurt & Hazard Respawn Config")]
+    [Header("Ability & Hazard Timing")]
+    [Tooltip("Impact freeze duration in seconds after touching spikes before fading out.")]
+    [SerializeField] private float hazardImpactDuration = 0.38f;
+
+    [Tooltip("Screen fade out/in duration in seconds during spike hazard respawn.")]
+    [SerializeField] private float hazardFadeDuration = 0.18f;
+
+    [Tooltip("Total stand-up animation recovery duration in seconds after hazard teleport (20 frames @ 26 FPS).")]
+    [SerializeField] private float hazardRespawnDuration = 0.77f;
+
+    [Tooltip("Camera trauma impulse triggered on spike hazard impact.")]
+    [SerializeField] private float hazardImpactCameraTrauma = 0.45f;
+
+    /// <summary>Gets impact freeze duration in seconds after touching spikes.</summary>
+    public float HazardImpactDuration => hazardImpactDuration;
+
+    /// <summary>Gets screen fade duration in seconds for hazard respawn transitions.</summary>
+    public float HazardFadeDuration => hazardFadeDuration;
+
+    /// <summary>Gets stand-up animation duration in seconds after teleporting to safe ground.</summary>
+    public float HazardRespawnDuration => hazardRespawnDuration;
+
+    /// <summary>Gets camera trauma intensity triggered on spike hazard impact.</summary>
+    public float HazardImpactCameraTrauma => hazardImpactCameraTrauma;
+
     /// <summary>Gets the initial Rigidbody2D gravity scale recorded on Awake.</summary>
     public float defaultGravityScale { get; private set; }
 
@@ -241,6 +273,8 @@ public class Player : Entity
         diveLandState = new Player_DiveLandState(this, stateMachine, "diveLand");
         diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
         spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
+        hurtState = new Player_HurtState(this, stateMachine, "hurt");
+        hazardRespawnState = new Player_HazardRespawnState(this, stateMachine, "hazardRespawn");
     }
 
     /// <summary>
@@ -289,6 +323,7 @@ public class Player : Entity
         return stateMachine != null &&
                stateMachine.currentState != deadState &&
                stateMachine.currentState != spikeHitState &&
+               stateMachine.currentState != hazardRespawnState &&
                health != null &&
                !health.IsDead;
     }
@@ -347,13 +382,36 @@ public class Player : Entity
         input.Enable();
         input.Player.Movement.performed += OnMovementPerformed;
         input.Player.Movement.canceled += OnMovementCanceled;
+
+        if (health != null)
+        {
+            health.OnDamaged += HandleDamaged;
+        }
     }
 
     private void OnDisable()
     {
+        if (health != null)
+        {
+            health.OnDamaged -= HandleDamaged;
+        }
+
         input.Player.Movement.performed -= OnMovementPerformed;
         input.Player.Movement.canceled -= OnMovementCanceled;
         input.Disable();
+    }
+
+    private void HandleDamaged()
+    {
+        if (health == null || health.IsDead || stateMachine == null) return;
+        if (stateMachine.currentState == deadState ||
+            stateMachine.currentState == spikeHitState ||
+            stateMachine.currentState == hazardRespawnState)
+        {
+            return;
+        }
+
+        stateMachine.ChangeState(hurtState);
     }
 
     private void OnMovementPerformed(UnityEngine.InputSystem.InputAction.CallbackContext ctx)

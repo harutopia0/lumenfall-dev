@@ -15,16 +15,12 @@ public class Player_SpikeHitState : PlayerState
     private enum Phase
     {
         ImpactAnim,
-        FadeOut,
-        FadeIn
+        FadeOut
     }
-
-    private const float ImpactDuration = 0.38f;
-    private const float FadeDuration = 0.18f;
-    private const float ImpactCameraTrauma = 0.45f;
 
     private Vector3 respawnPosition;
     private Phase currentPhase;
+    private bool handedOffToRespawn;
 
     /// <summary>
     /// Initializes a new spike hazard respawn state instance.
@@ -53,16 +49,17 @@ public class Player_SpikeHitState : PlayerState
     {
         base.Enter();
 
+        handedOffToRespawn = false;
         input.Disable();
         rb.gravityScale = 0f;
         rb.linearVelocity = Vector2.zero;
         rb.simulated = false;
 
         player.vfx?.PlayOnDamageVfx();
-        EventBus.Publish(new CameraShakeEvent(ImpactCameraTrauma));
+        EventBus.Publish(new CameraShakeEvent(player.HazardImpactCameraTrauma));
 
         currentPhase = Phase.ImpactAnim;
-        stateTimer = ImpactDuration;
+        stateTimer = player.HazardImpactDuration;
     }
 
     /// <summary>
@@ -72,11 +69,14 @@ public class Player_SpikeHitState : PlayerState
     {
         base.PhysicsUpdate();
 
-        rb.linearVelocity = Vector2.zero;
+        if (rb != null && rb.simulated)
+        {
+            rb.linearVelocity = Vector2.zero;
+        }
     }
 
     /// <summary>
-    /// Advances impact -> fade-out -> respawn teleport -> fade-in phases cleanly across frames.
+    /// Advances impact -> fade-out -> safe teleport -> <see cref="Player_HazardRespawnState"/> cleanly across frames.
     /// </summary>
     public override void Update()
     {
@@ -90,7 +90,7 @@ public class Player_SpikeHitState : PlayerState
                 if (stateTimer <= 0f)
                 {
                     currentPhase = Phase.FadeOut;
-                    stateTimer = FadeDuration;
+                    stateTimer = player.HazardFadeDuration;
                     EventBus.Publish(new ScreenFadeSetEvent(0f, true));
                 }
                 break;
@@ -98,45 +98,33 @@ public class Player_SpikeHitState : PlayerState
             case Phase.FadeOut:
                 StepFadeOut();
                 break;
-
-            case Phase.FadeIn:
-                StepFadeIn();
-                break;
         }
     }
 
     private void StepFadeOut()
     {
-        float fadeOutProgress = 1f - Mathf.Clamp01(stateTimer / FadeDuration);
+        float fadeOutProgress = player.HazardFadeDuration > 0f
+            ? 1f - Mathf.Clamp01(stateTimer / player.HazardFadeDuration)
+            : 1f;
         EventBus.Publish(new ScreenFadeSetEvent(fadeOutProgress, true));
 
         if (stateTimer <= 0f)
         {
             TeleportPlayerToSafePoint();
-            currentPhase = Phase.FadeIn;
-            stateTimer = FadeDuration;
-        }
-    }
-
-    private void StepFadeIn()
-    {
-        float fadeInAlpha = Mathf.Clamp01(stateTimer / FadeDuration);
-        EventBus.Publish(new ScreenFadeSetEvent(fadeInAlpha, fadeInAlpha > 0f));
-
-        if (stateTimer <= 0f)
-        {
-            EventBus.Publish(new ScreenFadeSetEvent(0f, false));
-            player.health?.GrantHazardRespawnInvincibility();
-            stateMachine.ChangeState(player.idleState);
+            handedOffToRespawn = true;
+            stateMachine.ChangeState(player.hazardRespawnState);
         }
     }
 
     /// <summary>
-    /// Restores gravity scale, physics simulation, overlay alpha, and player input if still alive.
+    /// Restores gravity scale, physics simulation, overlay alpha, and player input when exiting abnormally
+    /// without handing off to <see cref="Player_HazardRespawnState"/>.
     /// </summary>
     public override void Exit()
     {
         base.Exit();
+
+        if (handedOffToRespawn) return;
 
         rb.gravityScale = player.defaultGravityScale;
         rb.simulated = true;
@@ -151,12 +139,20 @@ public class Player_SpikeHitState : PlayerState
     private void TeleportPlayerToSafePoint()
     {
         player.transform.position = respawnPosition;
-        rb.linearVelocity = Vector2.zero;
+        if (rb != null)
+        {
+            rb.simulated = true;
+            rb.linearVelocity = Vector2.zero;
+        }
+
         Physics2D.SyncTransforms();
 
         EventBus.Publish(new CameraSnapRequestedEvent());
 
-        rb.simulated = true;
-        rb.gravityScale = player.defaultGravityScale;
+        if (rb != null)
+        {
+            rb.simulated = false;
+            rb.gravityScale = 0f;
+        }
     }
 }
