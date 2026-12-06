@@ -241,32 +241,32 @@ public static class HudRebuilder
         SpriteRenderer idleSr = idleGo.AddComponent<SpriteRenderer>();
         idleSr.sharedMaterial = matSprite;
         idleSr.sortingLayerName = "UI";
-        idleSr.sortingOrder = 1;
+        idleSr.sortingOrder = 2;
         HudSpriteFrameAnimator idleAnim = idleGo.AddComponent<HudSpriteFrameAnimator>();
         idleAnim.SetClips(new[]
         {
             new HudSpriteClip { name = "Health Idle", frames = idleSprites, fps = 20f, loop = true, loopStart = 0 }
         });
 
-        // Child: Max Up particle container (matches Health 1 -> Max Up -> Max Up 1 & 2 in export_alt)
+        // Child: Max Up particle container (matches Health 1 -> Max Up -> Max Up 1 & 2 in export_alt: exact wz = -9.135, above Pulse/Burst (-5.0), below Can Heal (-10.0))
         GameObject maxUpGo = new GameObject("Max Up");
         maxUpGo.layer = UiLayer;
         maxUpGo.transform.SetParent(root.transform, false);
         maxUpGo.transform.localPosition = new Vector3(0f, 0f, -10f);
         maxUpGo.SetActive(false);
 
-        CreateMaskParticleEmitter("Max Up 1", maxUpGo.transform, matWhiteOrb, sortingOrder: 5, rotateOpposite: false);
-        CreateMaskParticleEmitter("Max Up 2", maxUpGo.transform, matWhiteOrb, sortingOrder: 5, rotateOpposite: true);
+        CreateMaskParticleEmitter("Max Up 1", maxUpGo.transform, matWhiteOrb, sortingOrder: 8, rotateOpposite: false);
+        CreateMaskParticleEmitter("Max Up 2", maxUpGo.transform, matWhiteOrb, sortingOrder: 8, rotateOpposite: true);
 
-        // Child: Heal Particles container (matches HP Up Particles.prefab spawned on Health Refill in export_alt)
+        // Child: Heal Particles container (matches HP Up Particles.prefab spawned at Self wz = -2.0 on Health Refill: above Backboard (0), below Idle (-2.071))
         GameObject healGo = new GameObject("Heal Particles");
         healGo.layer = UiLayer;
         healGo.transform.SetParent(root.transform, false);
         healGo.transform.localPosition = new Vector3(0f, 0f, -0.05f);
         healGo.SetActive(false);
 
-        CreateMaskParticleEmitter("Max Up 1", healGo.transform, matWhiteOrb, sortingOrder: 0, rotateOpposite: false);
-        CreateMaskParticleEmitter("Max Up 2", healGo.transform, matWhiteOrb, sortingOrder: 0, rotateOpposite: true);
+        CreateMaskParticleEmitter("Max Up 1", healGo.transform, matWhiteOrb, sortingOrder: 1, rotateOpposite: false);
+        CreateMaskParticleEmitter("Max Up 2", healGo.transform, matWhiteOrb, sortingOrder: 1, rotateOpposite: true);
 
         HealthMaskController ctrl = root.AddComponent<HealthMaskController>();
         SetSerializedField(ctrl, "frameAnimator", parentAnim);
@@ -368,7 +368,8 @@ public static class HudRebuilder
         GameObject leakGo = new GameObject("Knight Damage Leak");
         leakGo.layer = contents.layer;
         leakGo.transform.SetParent(contents.transform, false);
-        leakGo.transform.localPosition = new Vector3(0f, -0.2f, -0.01f);
+        // Matches export_alt Knight/Low Health Leak: same layer/order as Knight, slightly behind sprite (+Z) so dark smoke emerges behind silhouette
+        leakGo.transform.localPosition = new Vector3(0f, -0.2f, 0.0001f);
         leakGo.transform.localEulerAngles = new Vector3(-90f, 0f, 0f);
         leakGo.transform.localScale = new Vector3(1f, 0.3f, 1f);
 
@@ -376,7 +377,7 @@ public static class HudRebuilder
         ParticleSystemRenderer psr = leakGo.GetComponent<ParticleSystemRenderer>();
         psr.sharedMaterial = matLeak;
         psr.sortingLayerName = "Gameplay";
-        psr.sortingOrder = 2;
+        psr.sortingOrder = 0;
         psr.enableGPUInstancing = false;
 
         var main = ps.main;
@@ -537,7 +538,7 @@ public static class HudRebuilder
         whiteFlashSr.sprite = whiteLightSprite;
         whiteFlashSr.sharedMaterial = matSprite;
         whiteFlashSr.sortingLayerName = "UI";
-        whiteFlashSr.sortingOrder = 10;
+        whiteFlashSr.sortingOrder = 12;
         whiteFlashSr.enabled = false;
 
         // 3c. Orb Full + Pulse Sprite (HK soul_orb_glow0000: 130x125@100PPU * 1.5824263 => world 2.05715 x 1.97803)
@@ -550,7 +551,7 @@ public static class HudRebuilder
         orbFullSr.sprite = orbFullSprites.Length > 0 ? orbFullSprites[0] : null;
         orbFullSr.sharedMaterial = matSprite;
         orbFullSr.sortingLayerName = "UI";
-        orbFullSr.sortingOrder = 4;
+        orbFullSr.sortingOrder = 5;
 
         GameObject pulseGo = new GameObject("Pulse Sprite");
         pulseGo.layer = UiLayer;
@@ -563,7 +564,7 @@ public static class HudRebuilder
             : (orbFullSprites.Length > 0 ? orbFullSprites[0] : null);
         pulseSr.sharedMaterial = hasMultipleGlowFrames ? matSprite : matAdditive;
         pulseSr.sortingLayerName = "UI";
-        pulseSr.sortingOrder = 5;
+        pulseSr.sortingOrder = 7;
         pulseSr.color = new Color(1f, 1f, 1f, 0f);
         float pulseHighAlpha = hasMultipleGlowFrames ? 1f : 0.28f;
         orbFullGo.SetActive(false);
@@ -577,7 +578,7 @@ public static class HudRebuilder
         MeshRenderer eyesMr = eyesGo.AddComponent<MeshRenderer>();
         eyesMr.sharedMaterial = matEyesAtlas;
         eyesMr.sortingLayerName = "UI";
-        eyesMr.sortingOrder = 3;
+        eyesMr.sortingOrder = 4;
         HudAtlasQuadAnimator eyesQuad = eyesGo.AddComponent<HudAtlasQuadAnimator>();
         eyesQuad.Configure(
             hudClnTex,
@@ -604,7 +605,7 @@ public static class HudRebuilder
         frameSr.sprite = hudFrameIdleSprites.Length > 0 ? hudFrameIdleSprites[0] : null;
         frameSr.sharedMaterial = matSprite;
         frameSr.sortingLayerName = "UI";
-        frameSr.sortingOrder = -2;
+        frameSr.sortingOrder = -4;
         HudSpriteFrameAnimator frameAnim = frameGo.AddComponent<HudSpriteFrameAnimator>();
         frameAnim.SetClips(new[]
         {
@@ -644,7 +645,7 @@ public static class HudRebuilder
         MeshRenderer liquidMr = liquidGo.AddComponent<MeshRenderer>();
         liquidMr.sharedMaterial = matLiquid;
         liquidMr.sortingLayerName = "UI";
-        liquidMr.sortingOrder = 2;
+        liquidMr.sortingOrder = 3;
         HudAtlasQuadAnimator liquidQuad = liquidGo.AddComponent<HudAtlasQuadAnimator>();
         ConfigureLiquidQuad(liquidQuad, liquidTex);
 
@@ -691,7 +692,7 @@ public static class HudRebuilder
         vigSr.sprite = vignetteSprite;
         vigSr.sharedMaterial = matSprite;
         vigSr.sortingLayerName = "UI";
-        vigSr.sortingOrder = -5;
+        vigSr.sortingOrder = -10;
         vigSr.color = new Color(1f, 1f, 1f, 0f);
         vigSr.enabled = false;
 
@@ -754,7 +755,7 @@ public static class HudRebuilder
         ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
         psr.sharedMaterial = mat;
         psr.sortingLayerName = "UI";
-        psr.sortingOrder = 8;
+        psr.sortingOrder = 9;
         psr.enableGPUInstancing = false;
 
         var main = ps.main;
@@ -808,7 +809,7 @@ public static class HudRebuilder
         ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
         psr.sharedMaterial = mat;
         psr.sortingLayerName = "UI";
-        psr.sortingOrder = -1;
+        psr.sortingOrder = -2;
         psr.enableGPUInstancing = false;
 
         var main = ps.main;
