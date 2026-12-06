@@ -21,6 +21,9 @@ public class Player_JumpState : Player_AiredState
         {
             player.SetVelocity(rb.linearVelocity.x, player.jumpForce);
         }
+
+        player.playerVfx.PlayJumpPuffVfx(rb);
+        player.playerAudio?.PlayJump();
     }
 
     public override void PhysicsUpdate()

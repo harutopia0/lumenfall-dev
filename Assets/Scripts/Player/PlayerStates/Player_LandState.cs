@@ -9,7 +9,9 @@ public class Player_LandState : Player_GroundedState
     public override void Enter()
     {
         base.Enter();
+        player.ResetFallTimer();
         player.SetVelocity(0, 0);
+        player.playerAudio?.PlaySoftLand();
     }
 
     public override void Update()

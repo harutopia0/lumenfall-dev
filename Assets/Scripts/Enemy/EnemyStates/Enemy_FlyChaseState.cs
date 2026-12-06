@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Airborne pursuit state for <see cref="Enemy_Vengefly"/> with an initial startle beat
+/// Airborne pursuit state for <see cref="Enemy_SporeGnat"/> with an initial startle beat
 /// followed by smooth 2D homing toward the player.
 /// </summary>
 public class Enemy_FlyChaseState : EnemyState
@@ -75,6 +75,9 @@ public class Enemy_FlyChaseState : EnemyState
         {
             enemy.HandleFlip(target.position.x - enemy.transform.position.x);
         }
+
+        enemy.EnemyAudio?.PlayAlert();
+        enemy.EnemyAudio?.SetMovementLoop(true);
     }
 
     /// <summary>
@@ -82,6 +85,7 @@ public class Enemy_FlyChaseState : EnemyState
     /// </summary>
     public override void Exit()
     {
+        enemy.EnemyAudio?.SetMovementLoop(false);
         enemy.SetAnimBoolSafe("startle", false);
         base.Exit();
     }

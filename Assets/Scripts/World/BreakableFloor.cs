@@ -5,6 +5,7 @@ public class BreakableFloor : MonoBehaviour, IBreakable
 {
     [Header("Break Effects")]
     [SerializeField] private GameObject breakVfxPrefab;
+    [SerializeField] private SoundCue breakSoundCue;
     [SerializeField] private bool disableColliderOnBreak = true;
     [SerializeField] private bool destroyGameObjectOnBreak = false;
 
@@ -22,6 +23,11 @@ public class BreakableFloor : MonoBehaviour, IBreakable
     {
         if (isBroken) return;
         isBroken = true;
+
+        if (breakSoundCue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PlayAtPosition(breakSoundCue, transform.position);
+        }
 
         if (breakVfxPrefab != null)
         {

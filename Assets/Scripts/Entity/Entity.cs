@@ -211,14 +211,11 @@ public class Entity : MonoBehaviour, IKnockbackable
     /// </summary>
     public void RefreshWallDetection()
     {
-        Vector2 originBase = rb != null ? rb.position : (Vector2)transform.position;
-        Vector2 wallOrigin = primaryWallCheck != null
-            ? originBase + (Vector2)(primaryWallCheck.position - transform.position)
-            : originBase;
+        Vector2 wallOrigin = GetSensorOrigin(primaryWallCheck);
 
         if (secondaryWallCheck != null)
         {
-            Vector2 secondaryWallOrigin = originBase + (Vector2)(secondaryWallCheck.position - transform.position);
+            Vector2 secondaryWallOrigin = GetSensorOrigin(secondaryWallCheck);
             wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround)
                     && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
         }
@@ -230,21 +227,47 @@ public class Entity : MonoBehaviour, IKnockbackable
 
     private void HandleCollisionDetection()
     {
-        Vector2 originBase = rb != null ? rb.position : (Vector2)transform.position;
-
-        Vector2 ceilingOrigin = ceilingCheck != null
-            ? originBase + (Vector2)(ceilingCheck.position - transform.position)
-            : originBase;
+        Vector2 ceilingOrigin = GetSensorOrigin(ceilingCheck);
         RaycastHit2D ceilingHit = Physics2D.BoxCast(ceilingOrigin, ceilingBoxSize, 0f, Vector2.up, ceilingCheckDistance, whatIsGround);
         ceilingDetected = ceilingHit.collider != null;
 
-        Vector2 groundOrigin = groundCheck != null
-            ? originBase + (Vector2)(groundCheck.position - transform.position)
-            : originBase;
-        RaycastHit2D groundHit = Physics2D.BoxCast(groundOrigin, groundBoxSize, 0f, Vector2.down, groundCheckDistance, whatIsGround);
+        RaycastHit2D groundHit = CastGround(groundCheckDistance);
         groundDetected = groundHit.collider != null;
 
         RefreshWallDetection();
+    }
+
+    private Vector2 GetSensorOrigin(Transform sensor)
+    {
+        Vector2 originBase = rb != null ? rb.position : (Vector2)transform.position;
+        return sensor != null
+            ? originBase + (Vector2)(sensor.position - transform.position)
+            : originBase;
+    }
+
+    private RaycastHit2D CastGround(float distance)
+    {
+        return Physics2D.BoxCast(GetSensorOrigin(groundCheck), groundBoxSize, 0f, Vector2.down, distance, whatIsGround);
+    }
+
+    /// <summary>
+    /// Casts downward from the ground sensor to resolve the exact world Y coordinate of the ground surface beneath this entity.
+    /// </summary>
+    /// <param name="surfaceY">World Y coordinate of the struck ground surface when detected.</param>
+    /// <param name="extraDistance">Additional cast distance beyond <see cref="groundCheckDistance"/> to catch high-speed descents.</param>
+    /// <returns><c>true</c> if non-overlapping ground geometry was hit; otherwise <c>false</c>.</returns>
+    public bool TryGetGroundSurfaceY(out float surfaceY, float extraDistance = 0.5f)
+    {
+        RaycastHit2D hit = CastGround(groundCheckDistance + Mathf.Max(0f, extraDistance));
+
+        if (hit.collider != null && hit.distance > 0f)
+        {
+            surfaceY = hit.point.y;
+            return true;
+        }
+
+        surfaceY = rb != null ? rb.position.y : transform.position.y;
+        return false;
     }
 
     /// <summary>

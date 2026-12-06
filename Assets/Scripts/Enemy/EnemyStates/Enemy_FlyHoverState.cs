@@ -55,6 +55,13 @@ public class Enemy_FlyHoverState : EnemyState
         base.Enter();
         if (rb != null) rb.gravityScale = 0f;
         horizontalDir = enemy.facingDir;
+        enemy.EnemyAudio?.SetMovementLoop(true);
+    }
+
+    public override void Exit()
+    {
+        enemy.EnemyAudio?.SetMovementLoop(false);
+        base.Exit();
     }
 
     /// <summary>

@@ -2,31 +2,66 @@ using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
 
-[RequireComponent(typeof(PooledObject))]
+/// <summary>
+/// Handles Desolate Dive ground impact area damage, breakable floor shattering, and F2 hitbox cutoff.
+/// </summary>
+[RequireComponent(typeof(BoxCollider2D), typeof(PooledObject))]
 public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
 {
     [Header("Damage Settings")]
-    [SerializeField] private float damage = 20f;
+    [SerializeField] private float damage = 15f;
     [SerializeField] private LayerMask whatIsTarget;
     [SerializeField] private LayerMask whatIsBreakable;
-    [SerializeField] private Vector2 shockwaveBoxSize = new Vector2(4.5f, 2.5f);
-    [SerializeField] private Vector2 shockwaveBoxOffset = new Vector2(0f, 0.5f);
+    [SerializeField] private Vector2 shockwaveBoxSize = new Vector2(8f, 2.2f);
+    [SerializeField] private Vector2 shockwaveBoxOffset = new Vector2(0f, 1f);
 
     [Header("Feedback VFX")]
     [SerializeField] private GameObject hitImpactPrefab;
 
     private readonly HashSet<Collider2D> hitTargets = new HashSet<Collider2D>();
     private readonly HashSet<Collider2D> hitBreakables = new HashSet<Collider2D>();
+    private readonly Collider2D[] overlapBuffer = new Collider2D[16];
+    private BoxCollider2D shockwaveCollider;
     private bool hasTriggeredThisSpawn;
+    private bool hitboxActive;
+
+    private void Awake()
+    {
+        shockwaveCollider = GetComponent<BoxCollider2D>();
+        SyncColliderBounds();
+    }
+
+    private void OnValidate()
+    {
+        SyncColliderBounds();
+    }
+
+    private void SyncColliderBounds()
+    {
+        if (shockwaveCollider == null)
+        {
+            shockwaveCollider = GetComponent<BoxCollider2D>();
+        }
+
+        if (shockwaveCollider != null)
+        {
+            shockwaveCollider.size = shockwaveBoxSize;
+            shockwaveCollider.offset = shockwaveBoxOffset;
+        }
+    }
 
     private void Start()
     {
         if (!hasTriggeredThisSpawn)
         {
+            SetHitboxActive(true);
             HitTargetsInArea();
         }
     }
 
+    /// <summary>
+    /// Evaluates immediate area damage and breakable-floor impacts within the shockwave bounds.
+    /// </summary>
     public void HitTargetsInArea()
     {
         hasTriggeredThisSpawn = true;
@@ -34,19 +69,37 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
 
         if (whatIsTarget != 0)
         {
-            Collider2D[] targets = Physics2D.OverlapBoxAll(center, shockwaveBoxSize, 0f, whatIsTarget);
-            foreach (var col in targets)
+            ContactFilter2D targetFilter = new ContactFilter2D
             {
-                ProcessHit(col);
+                useTriggers = Physics2D.queriesHitTriggers,
+                useLayerMask = true
+            };
+            targetFilter.SetLayerMask(whatIsTarget);
+
+            int targetCount = Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, targetFilter, overlapBuffer);
+            for (int i = 0; i < targetCount; i++)
+            {
+                if (overlapBuffer[i] != null)
+                {
+                    ProcessHit(overlapBuffer[i]);
+                }
             }
         }
 
         if (whatIsBreakable != 0)
         {
-            Collider2D[] breakables = Physics2D.OverlapBoxAll(center, shockwaveBoxSize, 0f, whatIsBreakable);
-            foreach (var col in breakables)
+            ContactFilter2D breakableFilter = new ContactFilter2D
             {
-                if (hitBreakables.Add(col))
+                useTriggers = Physics2D.queriesHitTriggers,
+                useLayerMask = true
+            };
+            breakableFilter.SetLayerMask(whatIsBreakable);
+
+            int breakableCount = Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, breakableFilter, overlapBuffer);
+            for (int i = 0; i < breakableCount; i++)
+            {
+                Collider2D col = overlapBuffer[i];
+                if (col != null && hitBreakables.Add(col))
                 {
                     IBreakable b = col.GetComponent<IBreakable>();
                     b?.Break(col.bounds.center, Vector2.down);
@@ -55,7 +108,25 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
         }
     }
 
-    private void OnTriggerEnter2D(Collider2D collision) => ProcessHit(collision);
+    /// <summary>
+    /// Disables the shockwave trigger collider when the Blast animation passes its impact cutoff frame.
+    /// </summary>
+    public void DisableHitbox() => SetHitboxActive(false);
+
+    private void SetHitboxActive(bool active)
+    {
+        hitboxActive = active;
+        if (shockwaveCollider != null)
+        {
+            shockwaveCollider.enabled = active;
+        }
+    }
+
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (!hitboxActive) return;
+        ProcessHit(collision);
+    }
 
     private void ProcessHit(Collider2D collision)
     {
@@ -65,7 +136,14 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
         IDamageable damageable = collision.GetComponent<IDamageable>();
         if (damageable == null || (damageable is Entity_Health health && health.IsDead)) return;
 
-        damageable.TakeDamage(damage, transform);
+        if (damageable is Enemy_Health enemyHealth)
+        {
+            enemyHealth.TakeDamage(damage, transform, ignoreEvasion: true);
+        }
+        else
+        {
+            damageable.TakeDamage(damage, transform);
+        }
 
         if (hitImpactPrefab != null)
         {
@@ -80,17 +158,25 @@ public class DesolateDive_Shockwave : MonoBehaviour, IPoolable
         }
     }
 
+    /// <summary>
+    /// Resets per-spawn hit tracking, re-enables the hitbox, and executes initial impact detection.
+    /// </summary>
     public void OnSpawnFromPool()
     {
         hitTargets.Clear();
         hitBreakables.Clear();
+        SetHitboxActive(true);
         HitTargetsInArea();
     }
 
+    /// <summary>
+    /// Clears hit tracking and disables the trigger collider before returning to the pool.
+    /// </summary>
     public void OnReturnToPool()
     {
         hitTargets.Clear();
         hitBreakables.Clear();
+        DisableHitbox();
         hasTriggeredThisSpawn = false;
     }
 

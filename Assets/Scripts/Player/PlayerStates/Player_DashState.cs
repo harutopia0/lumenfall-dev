@@ -48,6 +48,11 @@ public class Player_DashState : PlayerState
         player.RefreshWallDetection();
 
         player.playerVfx.PlayDashVfx(player.transform.position, player.transform.rotation, player.facingDir);
+        player.playerAudio?.PlayDash();
+        if (player.groundDetected)
+        {
+            player.playerVfx.PlayDashPuffVfx(player.GetFeetPosition(), player.facingDir);
+        }
     }
 
     /// <summary>

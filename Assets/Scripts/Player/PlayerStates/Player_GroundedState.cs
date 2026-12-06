@@ -24,6 +24,7 @@ public class Player_GroundedState : PlayerState
 
         player.canAirDash = true;
         player.canDoubleJump = true;
+        player.ResetFallTimer();
 
     }
 
@@ -64,7 +65,7 @@ public class Player_GroundedState : PlayerState
             return;
         }
 
-        if (input.Player.Attack.WasPerformedThisFrame())
+        if (input.Player.Attack.WasPerformedThisFrame() && player.CanSlash())
         {
             stateMachine.ChangeState(player.slashState);
         }

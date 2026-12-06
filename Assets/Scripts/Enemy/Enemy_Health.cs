@@ -7,7 +7,7 @@ using UnityEngine;
 public class Enemy_Health : Entity_Health
 {
     [Header("Enemy HP")]
-    [Tooltip("Maximum hit points (default: 8 for Crawlid/Tiktik/Vengefly, 15 for Aspid Hunter, 20 for Wandering Husk).")]
+    [Tooltip("Maximum hit points (default: 8 for Turfback/Clingmite/Spore Gnat, 15 for Puffcap and Lichen Brawler).")]
     [SerializeField] private float maxHp = 8f;
 
     [Tooltip("Current remaining hit points.")]
@@ -16,7 +16,11 @@ public class Enemy_Health : Entity_Health
     [Tooltip("Optional normalized threshold used to classify heavy hits.")]
     [SerializeField] private float heavyDamageThreshold = 0.4f;
 
+    [Tooltip("Post-hit evasion i-frame window in seconds to prevent duplicate rapid hits.")]
+    [SerializeField] private float hitEvasionDuration = 0.2f;
+
     private Enemy enemy;
+    private float evasionByHitRemaining;
 
     /// <summary>Raised when the enemy survives an incoming hit, passing the attacker transform.</summary>
     public event Action<Transform> OnHit;
@@ -37,6 +41,14 @@ public class Enemy_Health : Entity_Health
         currentHp = maxHp;
     }
 
+    private void Update()
+    {
+        if (evasionByHitRemaining > 0f)
+        {
+            evasionByHitRemaining -= Time.deltaTime;
+        }
+    }
+
     /// <summary>
     /// Configures the default HP preset when resetting or initializing an enemy archetype in the editor.
     /// </summary>
@@ -55,7 +67,19 @@ public class Enemy_Health : Entity_Health
     /// <param name="damageDealer">Transform of the attacking entity or projectile.</param>
     public override void TakeDamage(float damage, Transform damageDealer)
     {
+        TakeDamage(damage, damageDealer, ignoreEvasion: false);
+    }
+
+    /// <summary>
+    /// Applies incoming damage with optional hit-evasion bypass (for multi-hit spells).
+    /// </summary>
+    /// <param name="damage">Damage amount dealt to the enemy.</param>
+    /// <param name="damageDealer">Transform of the attacking entity or projectile.</param>
+    /// <param name="ignoreEvasion">When true, bypasses the post-hit evasion window.</param>
+    public void TakeDamage(float damage, Transform damageDealer, bool ignoreEvasion)
+    {
         if (isDead || damage <= 0f) return;
+        if (!ignoreEvasion && evasionByHitRemaining > 0f) return;
 
         lastDamageDealer = damageDealer;
         GetComponent<Entity_VFX>()?.PlayOnDamageVfx();
@@ -63,9 +87,15 @@ public class Enemy_Health : Entity_Health
 
         if (isDead) return;
 
+        if (!ignoreEvasion && hitEvasionDuration > 0f)
+        {
+            evasionByHitRemaining = hitEvasionDuration;
+        }
+
         bool airborne = enemy.rb != null && Mathf.Approximately(enemy.rb.gravityScale, 0f);
         enemy.ApplyHitKnockback(damageDealer, airborne);
         OnHit?.Invoke(damageDealer);
+        enemy.EnemyAudio?.PlayHit();
     }
 
     /// <summary>

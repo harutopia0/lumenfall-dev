@@ -36,6 +36,7 @@ public class Player_WallJumpState : PlayerState
         player.SetVelocity(jumpDir * player.wallJumpForce.x, player.wallJumpForce.y);
 
         player.playerVfx.PlayWallJumpPuffVfx(player.transform.position, jumpDir);
+        player.playerAudio?.PlayWallJump();
     }
 
     /// <summary>
@@ -79,7 +80,7 @@ public class Player_WallJumpState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
-        if (input.Player.Attack.WasPressedThisFrame())
+        if (input.Player.Attack.WasPressedThisFrame() && player.CanSlash())
         {
             stateMachine.ChangeState(player.slashState);
             return;
