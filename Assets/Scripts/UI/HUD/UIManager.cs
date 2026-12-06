@@ -1,111 +1,171 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
-using DG.Tweening;
 using Lumenfall.Core;
 
-/// <summary>
-/// Persistent HUD coordinator managing canvas camera binding and <see cref="EventBus"/>-driven HUD visibility and refresh.
-/// </summary>
-public class UIManager : PersistentSingleton<UIManager>
+namespace Lumenfall.UI.HUD
 {
-    [SerializeField] private Image fadeIn;
-
     /// <summary>
-    /// Initializes persistent singleton state and binds child HUD canvases to the active main camera.
+    /// Persistent global HUD orchestrator managing the URP Camera Stack overlay, HUD visibility across
+    /// Menu and gameplay scenes, and synchronized intro playback on first gameplay entry.
     /// </summary>
-    protected override void Awake()
+    public class UIManager : PersistentSingleton<UIManager>
     {
-        base.Awake();
-        if (instance != this) return;
+        private const int UiLayerMaskBit = 1 << 5;
 
-        SetupCanvasCamera();
-    }
+        [Header("Core References")]
+        [SerializeField] private Camera hudCamera;
+        [SerializeField] private HudCanvasController hudCanvasController;
+        [SerializeField] private SoulOrbController soulOrbController;
+        [SerializeField] private HealthHudController healthHudController;
 
-    /// <summary>
-    /// Binds child canvases to ScreenSpaceCamera using the active main camera without querying scene-specific controllers.
-    /// </summary>
-    public void SetupCanvasCamera()
-    {
-        Camera targetCamera = Camera.main;
-        if (targetCamera == null) targetCamera = FindAnyObjectByType<Camera>();
-        if (targetCamera == null) return;
+        private HudAspectAnchor hudAspectAnchor;
+        private bool hasPlayedGameplayIntro;
+        private bool isHudVisible;
 
-        Canvas[] canvases = GetComponentsInChildren<Canvas>(true);
-        foreach (Canvas c in canvases)
+        protected override void Awake()
         {
-            if (c.renderMode != RenderMode.ScreenSpaceCamera)
+            base.Awake();
+            if (Instance != this) return;
+
+            if (hudCamera != null)
             {
-                c.renderMode = RenderMode.ScreenSpaceCamera;
+                hudAspectAnchor = hudCamera.GetComponent<HudAspectAnchor>();
             }
-            c.worldCamera = targetCamera;
-        }
-    }
-
-    /// <summary>
-    /// Shows or hides all child HUD canvases and triggers a HUD refresh when activated.
-    /// </summary>
-    /// <param name="active"><c>true</c> to show HUD canvases; <c>false</c> to hide them.</param>
-    public void SetHUDActive(bool active)
-    {
-        Canvas[] canvases = GetComponentsInChildren<Canvas>(true);
-        foreach (Canvas c in canvases)
-        {
-            c.enabled = active;
+            EnsureCameraStack();
+            SetHudActive(false, instant: true);
         }
 
-        if (active)
+        private void Start()
         {
-            RefreshHUD();
+            if (Instance != this) return;
+
+            if (!isHudVisible && SceneTransitionManager.HasInstance)
+            {
+                Scene active = SceneManager.GetActiveScene();
+                if (SceneTransitionManager.Instance.IsGameplayScene(active.name))
+                {
+                    SetHudActive(true, instant: false);
+                }
+            }
         }
-    }
 
-    /// <summary>
-    /// Rebinds canvas cameras and broadcasts <see cref="HudRefreshRequestedEvent"/> so gameplay components re-publish HUD state.
-    /// </summary>
-    public void RefreshHUD()
-    {
-        SetupCanvasCamera();
-        EventBus.Publish(new HudRefreshRequestedEvent());
-    }
-
-    private void OnEnable()
-    {
-        SceneManager.sceneLoaded += HandleSceneLoaded;
-        EventBus.Subscribe<HudVisibilityChangedEvent>(HandleHudVisibilityChanged);
-        EventBus.Subscribe<SceneTransitionCompletedEvent>(HandleSceneTransitionCompleted);
-    }
-
-    private void OnDisable()
-    {
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
-        EventBus.Unsubscribe<HudVisibilityChangedEvent>(HandleHudVisibilityChanged);
-        EventBus.Unsubscribe<SceneTransitionCompletedEvent>(HandleSceneTransitionCompleted);
-    }
-
-    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        RefreshHUD();
-    }
-
-    private void HandleHudVisibilityChanged(HudVisibilityChangedEvent evt)
-    {
-        SetHUDActive(evt.IsVisible);
-    }
-
-    private void HandleSceneTransitionCompleted(SceneTransitionCompletedEvent evt)
-    {
-        SetupCanvasCamera();
-        SetHUDActive(evt.IsGameplayScene);
-    }
-
-    private void Start()
-    {
-        SetupCanvasCamera();
-
-        if (fadeIn != null)
+        private void OnEnable()
         {
-            fadeIn.DOFade(0f, 1f);
+            if (Instance != this) return;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            EventBus.Subscribe<SceneTransitionCompletedEvent>(OnSceneTransitionCompleted);
+            EventBus.Subscribe<HudVisibilityChangedEvent>(OnHudVisibilityChanged);
+        }
+
+        private void OnDisable()
+        {
+            if (Instance != this) return;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            EventBus.Unsubscribe<SceneTransitionCompletedEvent>(OnSceneTransitionCompleted);
+            EventBus.Unsubscribe<HudVisibilityChangedEvent>(OnHudVisibilityChanged);
+        }
+
+        private void OnSceneLoaded(Scene _, LoadSceneMode __)
+        {
+            EnsureCameraStack();
+        }
+
+        /// <summary>
+        /// Triggers HUD slide-out or slide-in cleanly for cutscenes, menus, or pause screens.
+        /// </summary>
+        public void SetHudSlideVisible(bool visible, bool instant = false)
+        {
+            if (visible)
+            {
+                if (hudCamera != null) hudCamera.enabled = true;
+                EnsureCameraStack();
+                hudCanvasController?.ComeIn(instant);
+                EventBus.Publish(new HudRefreshRequestedEvent());
+            }
+            else if (instant)
+            {
+                hudCanvasController?.GoOutInstant();
+                if (hudCamera != null) hudCamera.enabled = false;
+            }
+            else
+            {
+                hudCanvasController?.GoOut();
+            }
+
+            isHudVisible = visible;
+        }
+
+        private void OnSceneTransitionCompleted(SceneTransitionCompletedEvent evt)
+        {
+            EnsureCameraStack();
+            SetHudActive(evt.IsGameplayScene, instant: !evt.IsGameplayScene);
+        }
+
+        private void OnHudVisibilityChanged(HudVisibilityChangedEvent evt)
+        {
+            SetHudActive(evt.IsVisible, instant: !evt.IsVisible);
+        }
+
+        private void SetHudActive(bool visible, bool instant)
+        {
+            bool wasVisible = isHudVisible;
+            isHudVisible = visible;
+
+            if (!visible)
+            {
+                hasPlayedGameplayIntro = false;
+                soulOrbController?.ResetInitialization();
+                healthHudController?.ResetInitialization();
+
+                if (hudCanvasController != null)
+                {
+                    if (instant) hudCanvasController.GoOutInstant();
+                    else hudCanvasController.GoOut();
+                }
+
+                if (hudCamera != null) hudCamera.enabled = false;
+                return;
+            }
+
+            if (hudCamera != null) hudCamera.enabled = true;
+            if (hudAspectAnchor != null) hudAspectAnchor.ApplyAspect();
+            EnsureCameraStack();
+
+            if (!hasPlayedGameplayIntro)
+            {
+                hasPlayedGameplayIntro = true;
+                hudCanvasController?.ComeIn(instant: true);
+                EventBus.Publish(new HudRefreshRequestedEvent());
+                soulOrbController?.PlayIntroFrame();
+                healthHudController?.PlayIntroAppear();
+            }
+            else if (!wasVisible)
+            {
+                hudCanvasController?.ComeIn(instant: false);
+                EventBus.Publish(new HudRefreshRequestedEvent());
+            }
+        }
+
+        private void EnsureCameraStack()
+        {
+            if (hudCamera == null) return;
+
+            Camera mainCam = Camera.main;
+            if (mainCam == null || mainCam == hudCamera) return;
+
+            mainCam.cullingMask &= ~UiLayerMaskBit;
+            hudCamera.cullingMask = UiLayerMaskBit;
+
+            UniversalAdditionalCameraData baseData = mainCam.GetUniversalAdditionalCameraData();
+            if (baseData != null && baseData.renderType == CameraRenderType.Base)
+            {
+                baseData.cameraStack.RemoveAll(cam => cam == null);
+                if (!baseData.cameraStack.Contains(hudCamera))
+                {
+                    baseData.cameraStack.Add(hudCamera);
+                }
+            }
         }
     }
 }
