@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using Lumenfall.Core;
@@ -66,6 +67,7 @@ namespace Lumenfall.UI.HUD
         private Coroutine liquidColorRoutine;
         private Coroutine whiteFlashRoutine;
         private Coroutine eyesRoutine;
+        private Action onIntroFrameCompleted;
 
         private void Awake()
         {
@@ -96,6 +98,7 @@ namespace Lumenfall.UI.HUD
         {
             EventBus.Unsubscribe<PlayerSoulChangedEvent>(OnSoulChanged);
             StopCoroutineIfActive(ref introFrameRoutine);
+            onIntroFrameCompleted = null;
             StopAllTweens();
             StopTransientFx();
             if (isAwaitingIntroFrame)
@@ -127,6 +130,7 @@ namespace Lumenfall.UI.HUD
         public void PrepareForSteadyResync()
         {
             StopCoroutineIfActive(ref introFrameRoutine);
+            onIntroFrameCompleted = null;
             StopAllTweens();
             StopTransientFx();
             isAwaitingIntroFrame = false;
@@ -139,12 +143,14 @@ namespace Lumenfall.UI.HUD
         }
 
         /// <summary>
-        /// Waits <paramref name="delaySeconds"/> (matching export_alt HUD_frame pause), then plays HUD Frame and reveals Soul state.
+        /// Waits <paramref name="delaySeconds"/> before playing HUD Frame, then reveals Soul state and invokes <paramref name="onFrameComplete"/>.
         /// </summary>
         /// <param name="delaySeconds">Pause duration in scaled seconds before revealing HUD_frame.</param>
-        public void PlayIntroFrame(float delaySeconds = 0f)
+        /// <param name="onFrameComplete">Optional callback invoked after the HUD Frame appear clip finishes.</param>
+        public void PlayIntroFrame(float delaySeconds = 0f, Action onFrameComplete = null)
         {
             StopCoroutineIfActive(ref introFrameRoutine);
+            onIntroFrameCompleted = onFrameComplete;
             isAwaitingIntroFrame = true;
             HideAllIntroVisuals();
 
@@ -661,19 +667,32 @@ namespace Lumenfall.UI.HUD
         private void RevealAndPlayFrame()
         {
             isAwaitingIntroFrame = false;
+            ApplyImmediateState(Mathf.Max(0, currentSoul));
+            isInitialized = true;
+
             if (hudFrameAnimator != null)
             {
                 hudFrameAnimator.SetRendererEnabled(true);
-                hudFrameAnimator.Play("HUD Frame", ShowStaticIdleFrame);
+                hudFrameAnimator.Play("HUD Frame", OnIntroFrameClipCompleted);
             }
+            else
+            {
+                OnIntroFrameClipCompleted();
+            }
+        }
 
-            ApplyImmediateState(Mathf.Max(0, currentSoul));
-            isInitialized = true;
+        private void OnIntroFrameClipCompleted()
+        {
+            ShowStaticIdleFrame();
+            Action callback = onIntroFrameCompleted;
+            onIntroFrameCompleted = null;
+            callback?.Invoke();
         }
 
         private void ResetVisualState(bool awaitIntroFrame, int resetSoul)
         {
             StopCoroutineIfActive(ref introFrameRoutine);
+            onIntroFrameCompleted = null;
             StopAllTweens();
             isInitialized = false;
             isAwaitingIntroFrame = awaitIntroFrame;

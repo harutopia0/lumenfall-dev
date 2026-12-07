@@ -12,8 +12,15 @@ namespace Lumenfall.UI.HUD
     public class UIManager : PersistentSingleton<UIManager>
     {
         private const int UI_LAYER_MASK_BIT = 1 << 5;
-        private const float INTRO_FRAME_APPEAR_DELAY = 1.75f;
-        private const float INTRO_MASK_BASE_DELAY = 2.5f;
+
+        [Header("Intro Reveal Timing")]
+        [Tooltip("Delay in seconds after wake-up completes before HUD_frame begins appearing.")]
+        [Min(0f)]
+        [SerializeField] private float introHudAppearDelay = 0.75f;
+
+        [Tooltip("Additional delay in seconds after HUD_frame finishes appearing before Health masks start staggered reveal.")]
+        [Min(0f)]
+        [SerializeField] private float maskDelayAfterFrame = 0.35f;
 
         [Header("Core References")]
         [SerializeField] private Camera hudCamera;
@@ -159,8 +166,20 @@ namespace Lumenfall.UI.HUD
 
             EventBus.Publish(new HudRefreshRequestedEvent());
 
-            soulOrbController?.PlayIntroFrame(INTRO_FRAME_APPEAR_DELAY);
-            healthHudController?.PlayIntroAppear(INTRO_MASK_BASE_DELAY);
+            if (soulOrbController != null)
+            {
+                soulOrbController.PlayIntroFrame(introHudAppearDelay, OnIntroFrameCompleted);
+            }
+            else
+            {
+                OnIntroFrameCompleted();
+            }
+        }
+
+        private void OnIntroFrameCompleted()
+        {
+            if (!isHudVisible || !IsGameplaySessionActive()) return;
+            healthHudController?.PlayIntroAppear(maskDelayAfterFrame);
         }
 
         private void ShowSteadyHud(bool instant)
