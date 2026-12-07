@@ -1,5 +1,6 @@
 using UnityEngine;
 using Lumenfall.Core;
+using Lumenfall.VFX;
 
 /// <summary>
 /// Coordinates player ability, spell, and movement visual effects via <see cref="PoolManager"/>.
@@ -68,6 +69,7 @@ public class Player_VFX : MonoBehaviour
 
     [Header("Double Jump VFX")]
     [SerializeField] private Animator doubleJumpWingsAnim;
+    [SerializeField] private ParticleSystem doubleJumpFeathersParticles;
 
     [Header("Super Dash VFX")]
     [SerializeField] private GameObject superDashTrailObj;
@@ -266,7 +268,7 @@ public class Player_VFX : MonoBehaviour
     }
 
     /// <summary>
-    /// Plays the Monarch Wings double-jump VFX animation if assigned.
+    /// Plays the Monarch Wings double-jump VFX animation and feather particle burst if assigned.
     /// </summary>
     public void PlayDoubleJumpWingsVfx()
     {
@@ -274,6 +276,8 @@ public class Player_VFX : MonoBehaviour
         {
             doubleJumpWingsAnim.Play("doubleJumpWings", 0, 0f);
         }
+
+        PlayChildParticleSystem(doubleJumpFeathersParticles);
     }
 
     /// <summary>
@@ -529,5 +533,23 @@ public class Player_VFX : MonoBehaviour
             return PoolManager.Instance.Spawn(prefab, position, rotation);
         }
         return Instantiate(prefab, position, rotation);
+    }
+
+    private static void PlayChildParticleSystem(ParticleSystem ps)
+    {
+        if (ps == null) return;
+
+        KeepWorldScalePositive scaleGuard = ps.GetComponentInParent<KeepWorldScalePositive>();
+        if (scaleGuard != null)
+        {
+            scaleGuard.EnsurePositiveScale();
+        }
+
+        if (ps.isPlaying)
+        {
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+
+        ps.Play(true);
     }
 }
