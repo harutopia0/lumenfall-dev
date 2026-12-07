@@ -1,8 +1,11 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+#endif
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
+using Lumenfall.Core;
 
 /// <summary>
 /// Provides runtime keyboard debug shortcuts for testing SOUL, health masks, and player revival.
@@ -10,6 +13,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Player), typeof(Player_Health), typeof(Player_Soul))]
 public class Player_DebugTools : MonoBehaviour
 {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     private readonly struct DebugHotkeyBinding
     {
 #if ENABLE_INPUT_SYSTEM
@@ -33,9 +37,10 @@ public class Player_DebugTools : MonoBehaviour
         }
 #endif
     }
+#endif
 
     [Header("Debug Settings")]
-    [Tooltip("Enables runtime debug hotkeys F1-F5 while playing.")]
+    [Tooltip("Enables runtime debug hotkeys F1-F6 while playing.")]
     [SerializeField] private bool enableDebugHotkeys = true;
 
     [Tooltip("SOUL points added per F2 key press.")]
@@ -47,16 +52,21 @@ public class Player_DebugTools : MonoBehaviour
     private Player player;
     private Player_Health health;
     private Player_Soul soul;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     private DebugHotkeyBinding[] bindings;
+#endif
 
     private void Awake()
     {
         player = GetComponent<Player>();
         health = GetComponent<Player_Health>();
         soul = GetComponent<Player_Soul>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         bindings = BuildHotkeyBindings();
+#endif
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
     private void Update()
     {
         if (!enableDebugHotkeys || bindings == null) return;
@@ -79,22 +89,41 @@ public class Player_DebugTools : MonoBehaviour
             new DebugHotkeyBinding(Key.F2, KeyCode.F2, AddSoulStep),
             new DebugHotkeyBinding(Key.F3, KeyCode.F3, DamageOneMask),
             new DebugHotkeyBinding(Key.F4, KeyCode.F4, HealOneMask),
-            new DebugHotkeyBinding(Key.F5, KeyCode.F5, RevivePlayer)
+            new DebugHotkeyBinding(Key.F5, KeyCode.F5, RevivePlayer),
+            new DebugHotkeyBinding(Key.F6, KeyCode.F6, CompleteHudIntro)
 #else
             new DebugHotkeyBinding(KeyCode.F1, FillSoul),
             new DebugHotkeyBinding(KeyCode.F2, AddSoulStep),
             new DebugHotkeyBinding(KeyCode.F3, DamageOneMask),
             new DebugHotkeyBinding(KeyCode.F4, HealOneMask),
-            new DebugHotkeyBinding(KeyCode.F5, RevivePlayer)
+            new DebugHotkeyBinding(KeyCode.F5, RevivePlayer),
+            new DebugHotkeyBinding(KeyCode.F6, CompleteHudIntro)
 #endif
         };
     }
+
+    private static bool WasBindingPressed(in DebugHotkeyBinding binding)
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Keyboard.current != null)
+        {
+            return Keyboard.current[binding.InputSystemKey]?.wasPressedThisFrame == true;
+        }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetKeyDown(binding.LegacyKey);
+#else
+        return false;
+#endif
+    }
+#endif
 
     /// <summary>
     /// Refills the player's SOUL vessel to <see cref="Player_Soul.MaxSoul"/>.
     /// </summary>
     public void FillSoul()
     {
+        if (soul == null) return;
         soul.GainSoul(soul.MaxSoul);
     }
 
@@ -103,6 +132,7 @@ public class Player_DebugTools : MonoBehaviour
     /// </summary>
     public void AddSoulStep()
     {
+        if (soul == null) return;
         soul.GainSoul(soulGainStep);
     }
 
@@ -111,6 +141,7 @@ public class Player_DebugTools : MonoBehaviour
     /// </summary>
     public void DamageOneMask()
     {
+        if (health == null) return;
         health.ApplyHazardDamage(maskStep);
     }
 
@@ -119,6 +150,7 @@ public class Player_DebugTools : MonoBehaviour
     /// </summary>
     public void HealOneMask()
     {
+        if (health == null) return;
         health.Heal(maskStep);
     }
 
@@ -127,21 +159,16 @@ public class Player_DebugTools : MonoBehaviour
     /// </summary>
     public void RevivePlayer()
     {
+        if (player == null) return;
         player.Revive();
     }
 
-    private static bool WasBindingPressed(in DebugHotkeyBinding binding)
+    /// <summary>
+    /// Simulates opening intro completion so the HUD executes or replays its appear sequence.
+    /// </summary>
+    [ContextMenu("Complete / Replay HUD Intro")]
+    public void CompleteHudIntro()
     {
-#if ENABLE_INPUT_SYSTEM
-        if (Keyboard.current != null)
-        {
-            return Keyboard.current[binding.InputSystemKey].wasPressedThisFrame;
-        }
-#endif
-#if ENABLE_LEGACY_INPUT_MANAGER
-        return Input.GetKeyDown(binding.LegacyKey);
-#else
-        return false;
-#endif
+        EventBus.Publish(new IntroCompletedEvent(replayIfAlreadyPlayed: true));
     }
 }

@@ -10,22 +10,22 @@ namespace Lumenfall.UI.HUD
     /// </summary>
     public class SoulOrbController : MonoBehaviour
     {
-        private const float LiquidBottomY = -0.59f;
-        private const float LiquidYPerMp = 0.0171f;
-        private const float LiquidHiddenY = -10f;
-        private const float LiquidMoveDuration = 0.5f;
-        private const float LiquidColorFadeDuration = 0.2f;
-        private const float WhiteFlashStartAlpha = 180f / 255f;
-        private const float WhiteFlashDuration = 0.15f;
-        private const int EyesOverThreshold = 50;
-        private const float EyesOverAlphaDuration = 0.8f;
-        private const float EyesOverScaleDuration = 0.5f;
-        private const float EyesUnderAlphaDuration = 0.2f;
-        private const float EyesUnderScaleDuration = 0.2f;
-        private const float EyesUnderScaleY = 0.4f;
+        private const float LIQUID_BOTTOM_Y = -0.59f;
+        private const float LIQUID_Y_PER_MP = 0.0171f;
+        private const float LIQUID_HIDDEN_Y = -10f;
+        private const float LIQUID_MOVE_DURATION = 0.5f;
+        private const float LIQUID_COLOR_FADE_DURATION = 0.2f;
+        private const float WHITE_FLASH_START_ALPHA = 180f / 255f;
+        private const float WHITE_FLASH_DURATION = 0.15f;
+        private const int EYES_OVER_THRESHOLD = 50;
+        private const float EYES_OVER_ALPHA_DURATION = 0.8f;
+        private const float EYES_OVER_SCALE_DURATION = 0.5f;
+        private const float EYES_UNDER_ALPHA_DURATION = 0.2f;
+        private const float EYES_UNDER_SCALE_DURATION = 0.2f;
+        private const float EYES_UNDER_SCALE_Y = 0.4f;
 
-        private static readonly Color CanHealLiquidColor = Color.white;
-        private static readonly Color CantHealLiquidColor = new Color(0.431f, 0.431f, 0.431f, 1f);
+        private static readonly Color CAN_HEAL_LIQUID_COLOR = Color.white;
+        private static readonly Color CANT_HEAL_LIQUID_COLOR = new Color(0.431f, 0.431f, 0.431f, 1f);
 
         [Header("Frame & Burst Animators")]
         [SerializeField] private HudSpriteFrameAnimator hudFrameAnimator;
@@ -53,6 +53,7 @@ namespace Lumenfall.UI.HUD
         private int maxSoul = 99;
         private int focusCost = 33;
         private bool isInitialized;
+        private bool isAwaitingIntroFrame;
         private bool isCanHeal;
         private bool isFullOrb;
         private bool isEyesOver;
@@ -60,6 +61,7 @@ namespace Lumenfall.UI.HUD
         private float pulseLerpTime;
         private int pulseDirection = 1;
 
+        private Coroutine introFrameRoutine;
         private Coroutine liquidMoveRoutine;
         private Coroutine liquidColorRoutine;
         private Coroutine whiteFlashRoutine;
@@ -93,7 +95,14 @@ namespace Lumenfall.UI.HUD
         private void OnDisable()
         {
             EventBus.Unsubscribe<PlayerSoulChangedEvent>(OnSoulChanged);
+            StopCoroutineIfActive(ref introFrameRoutine);
             StopAllTweens();
+            StopTransientFx();
+            if (isAwaitingIntroFrame)
+            {
+                isInitialized = false;
+            }
+            isAwaitingIntroFrame = false;
         }
 
         private void Update()
@@ -105,17 +114,48 @@ namespace Lumenfall.UI.HUD
         }
 
         /// <summary>
-        /// Plays the Hollow Knight HUD Frame appear animation (6 frames at 15 fps) then transitions to idle frame.
+        /// Hides all Soul Orb and HUD frame visuals while waiting for the delayed frame reveal sequence.
         /// </summary>
-        public void PlayIntroFrame()
+        public void PrepareForIntro()
         {
-            if (hudFrameAnimator == null) return;
+            ResetVisualState(awaitIntroFrame: true, resetSoul: 0);
+        }
 
-            hudFrameAnimator.SetRendererEnabled(true);
-            hudFrameAnimator.Play("HUD Frame", () =>
+        /// <summary>
+        /// Marks Soul Orb for a clean silent sync on the next <see cref="PlayerSoulChangedEvent"/> and restores the frame.
+        /// </summary>
+        public void PrepareForSteadyResync()
+        {
+            StopCoroutineIfActive(ref introFrameRoutine);
+            StopAllTweens();
+            StopTransientFx();
+            isAwaitingIntroFrame = false;
+            ShowStaticIdleFrame();
+            if (currentSoul >= 0)
             {
-                ShowStaticIdleFrame();
-            });
+                ApplyImmediateState(currentSoul);
+            }
+            isInitialized = false;
+        }
+
+        /// <summary>
+        /// Waits <paramref name="delaySeconds"/> (matching export_alt HUD_frame pause), then plays HUD Frame and reveals Soul state.
+        /// </summary>
+        /// <param name="delaySeconds">Pause duration in scaled seconds before revealing HUD_frame.</param>
+        public void PlayIntroFrame(float delaySeconds = 0f)
+        {
+            StopCoroutineIfActive(ref introFrameRoutine);
+            isAwaitingIntroFrame = true;
+            HideAllIntroVisuals();
+
+            if (delaySeconds > 0f && CanRunCoroutines)
+            {
+                introFrameRoutine = StartCoroutine(IntroFrameRoutine(delaySeconds));
+            }
+            else
+            {
+                RevealAndPlayFrame();
+            }
         }
 
         /// <summary>
@@ -141,7 +181,7 @@ namespace Lumenfall.UI.HUD
         /// </summary>
         public void ResetInitialization()
         {
-            isInitialized = false;
+            ResetVisualState(awaitIntroFrame: false, resetSoul: -1);
         }
 
         private void OnSoulChanged(PlayerSoulChangedEvent evt)
@@ -150,6 +190,12 @@ namespace Lumenfall.UI.HUD
             focusCost = evt.SoulCost > 0 ? evt.SoulCost : 33;
             int nextSoul = Mathf.Clamp(evt.CurrentSoul, 0, maxSoul);
 
+            if (isAwaitingIntroFrame)
+            {
+                currentSoul = nextSoul;
+                return;
+            }
+
             if (!isInitialized)
             {
                 ApplyImmediateState(nextSoul);
@@ -157,36 +203,41 @@ namespace Lumenfall.UI.HUD
                 return;
             }
 
+            ApplySoulDelta(in evt, nextSoul);
+        }
+
+        private void ApplySoulDelta(in PlayerSoulChangedEvent evt, int nextSoul)
+        {
             int prevSoul = currentSoul;
             currentSoul = nextSoul;
             bool wasFull = isFullOrb;
             bool wasCanHeal = isCanHeal;
 
-            if (evt.IsGradual && !evt.IsIncrease)
+            DispatchSoulTransition(in evt, prevSoul, nextSoul, wasFull);
+
+            bool triggerCanHealBurst = !wasCanHeal && evt.IsIncrease && !evt.IsGradual;
+            EvaluateCanHeal(nextSoul, triggerCanHealBurst);
+            EvaluateEyes(nextSoul, instant: false);
+        }
+
+        private void DispatchSoulTransition(in PlayerSoulChangedEvent evt, int prevSoul, int nextSoul, bool wasFull)
+        {
+            if (evt.IsGradual)
             {
-                HandleGradualDrain(nextSoul);
-            }
-            else if (evt.IsIncrease && evt.IsGradual)
-            {
-                HandleGradualRefund(nextSoul);
-            }
-            else if (evt.IsIncrease)
-            {
-                HandleSoulGain(prevSoul, nextSoul, wasFull);
-            }
-            else
-            {
-                HandleSoulLose(nextSoul);
+                if (evt.IsIncrease) HandleGradualRefund(nextSoul);
+                else HandleGradualDrain(nextSoul);
+                return;
             }
 
-            EvaluateCanHeal(nextSoul, triggerBurstFx: !wasCanHeal && evt.IsIncrease && !evt.IsGradual);
-            EvaluateEyes(nextSoul, instant: false);
+            if (evt.IsIncrease) HandleSoulGain(prevSoul, nextSoul, wasFull);
+            else HandleSoulLose(nextSoul);
         }
 
         private void ApplyImmediateState(int soul)
         {
             currentSoul = soul;
             StopAllTweens();
+            StopTransientFx();
 
             if (soul <= 0)
             {
@@ -239,14 +290,21 @@ namespace Lumenfall.UI.HUD
         {
             SetOrbFullActive(false);
 
+            bool hideAfterLose = nextSoul <= 1;
+            bool alreadyHidden = liquidAnimator != null && liquidAnimator.transform.localPosition.y <= LIQUID_HIDDEN_Y + 0.5f;
+            if (hideAfterLose && alreadyHidden)
+            {
+                HideLiquid();
+                return;
+            }
+
             if (liquidAnimator != null)
             {
                 liquidAnimator.SetRendererEnabled(true);
                 liquidAnimator.Play("Shrink");
             }
 
-            bool hideAfterLose = nextSoul <= 1;
-            float targetY = hideAfterLose ? LiquidBottomY : ComputeLiquidY(nextSoul);
+            float targetY = hideAfterLose ? LIQUID_BOTTOM_Y : ComputeLiquidY(nextSoul);
             StopCoroutineIfActive(ref liquidMoveRoutine);
             if (CanRunCoroutines)
             {
@@ -298,7 +356,7 @@ namespace Lumenfall.UI.HUD
         {
             bool canHealNow = soul >= focusCost;
             isCanHeal = canHealNow;
-            Color targetColor = canHealNow ? CanHealLiquidColor : CantHealLiquidColor;
+            Color targetColor = canHealNow ? CAN_HEAL_LIQUID_COLOR : CANT_HEAL_LIQUID_COLOR;
 
             if (liquidAnimator != null)
             {
@@ -324,7 +382,7 @@ namespace Lumenfall.UI.HUD
         {
             if (eyesAnimator == null) return;
 
-            bool overNow = soul >= EyesOverThreshold;
+            bool overNow = soul >= EYES_OVER_THRESHOLD;
             if (!instant && overNow == isEyesOver) return;
             isEyesOver = overNow;
 
@@ -333,7 +391,7 @@ namespace Lumenfall.UI.HUD
             {
                 eyesAnimator.SetRendererEnabled(true);
                 eyesAnimator.SetColor(new Color(1f, 1f, 1f, overNow ? 1f : 0f));
-                eyesAnimator.transform.localScale = new Vector3(1f, overNow ? 1f : EyesUnderScaleY, 1f);
+                eyesAnimator.transform.localScale = new Vector3(1f, overNow ? 1f : EYES_UNDER_SCALE_Y, 1f);
                 return;
             }
 
@@ -411,7 +469,7 @@ namespace Lumenfall.UI.HUD
             }
         }
 
-        private float ComputeLiquidY(int soul) => LiquidBottomY + LiquidYPerMp * soul;
+        private float ComputeLiquidY(int soul) => LIQUID_BOTTOM_Y + LIQUID_Y_PER_MP * soul;
 
         private void ShowLiquidAtY(float y)
         {
@@ -427,18 +485,29 @@ namespace Lumenfall.UI.HUD
             if (liquidAnimator == null) return;
             liquidAnimator.SetRendererEnabled(false);
             Vector3 lp = liquidAnimator.transform.localPosition;
-            lp.y = LiquidHiddenY;
+            lp.y = LIQUID_HIDDEN_Y;
             liquidAnimator.transform.localPosition = lp;
         }
 
         private IEnumerator TweenLiquidYRoutine(float targetY, bool hideOnComplete)
         {
+            if (liquidAnimator == null)
+            {
+                liquidMoveRoutine = null;
+                yield break;
+            }
+
             Vector3 startPos = liquidAnimator.transform.localPosition;
             float elapsed = 0f;
-            while (elapsed < LiquidMoveDuration)
+            while (elapsed < LIQUID_MOVE_DURATION)
             {
+                if (liquidAnimator == null)
+                {
+                    liquidMoveRoutine = null;
+                    yield break;
+                }
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / LiquidMoveDuration);
+                float t = Mathf.Clamp01(elapsed / LIQUID_MOVE_DURATION);
                 float nextY = HudEaseUtility.LerpUnclamped(startPos.y, targetY, HudEaseType.EaseOutSine, t);
                 Vector3 lp = liquidAnimator.transform.localPosition;
                 lp.y = nextY;
@@ -459,12 +528,23 @@ namespace Lumenfall.UI.HUD
 
         private IEnumerator EaseLiquidColorRoutine(Color targetColor)
         {
+            if (liquidAnimator == null)
+            {
+                liquidColorRoutine = null;
+                yield break;
+            }
+
             Color fromColor = liquidAnimator.GetColor();
             float elapsed = 0f;
-            while (elapsed < LiquidColorFadeDuration)
+            while (elapsed < LIQUID_COLOR_FADE_DURATION)
             {
+                if (liquidAnimator == null)
+                {
+                    liquidColorRoutine = null;
+                    yield break;
+                }
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / LiquidColorFadeDuration);
+                float t = Mathf.Clamp01(elapsed / LIQUID_COLOR_FADE_DURATION);
                 liquidAnimator.SetColor(HudEaseUtility.LerpColor(fromColor, targetColor, HudEaseType.Linear, t));
                 yield return null;
             }
@@ -475,13 +555,24 @@ namespace Lumenfall.UI.HUD
 
         private IEnumerator WhiteFlashRoutine()
         {
+            if (whiteFlashRenderer == null)
+            {
+                whiteFlashRoutine = null;
+                yield break;
+            }
+
             whiteFlashRenderer.enabled = true;
             float elapsed = 0f;
-            while (elapsed < WhiteFlashDuration)
+            while (elapsed < WHITE_FLASH_DURATION)
             {
+                if (whiteFlashRenderer == null)
+                {
+                    whiteFlashRoutine = null;
+                    yield break;
+                }
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / WhiteFlashDuration);
-                float a = HudEaseUtility.LerpUnclamped(WhiteFlashStartAlpha, 0f, HudEaseType.EaseOutSine, t);
+                float t = Mathf.Clamp01(elapsed / WHITE_FLASH_DURATION);
+                float a = HudEaseUtility.LerpUnclamped(WHITE_FLASH_START_ALPHA, 0f, HudEaseType.EaseOutSine, t);
                 whiteFlashRenderer.color = new Color(1f, 1f, 1f, a);
                 yield return null;
             }
@@ -493,31 +584,146 @@ namespace Lumenfall.UI.HUD
 
         private IEnumerator EaseEyesRoutine(bool over)
         {
+            if (eyesAnimator == null)
+            {
+                eyesRoutine = null;
+                yield break;
+            }
+
+            GetEyeTransitionParams(over, out Color endColor, out Vector3 endScale, out float alphaDuration, out float scaleDuration, out HudEaseType alphaEase);
+
             eyesAnimator.SetRendererEnabled(true);
             Color startColor = eyesAnimator.GetColor();
-            Color endColor = new Color(1f, 1f, 1f, over ? 1f : 0f);
             Vector3 startScale = eyesAnimator.transform.localScale;
-            Vector3 endScale = new Vector3(1f, over ? 1f : EyesUnderScaleY, 1f);
-
-            float alphaDuration = over ? EyesOverAlphaDuration : EyesUnderAlphaDuration;
-            float scaleDuration = over ? EyesOverScaleDuration : EyesUnderScaleDuration;
-            HudEaseType alphaEase = over ? HudEaseType.Linear : HudEaseType.EaseOutSine;
             float maxDuration = Mathf.Max(alphaDuration, scaleDuration);
 
             float elapsed = 0f;
             while (elapsed < maxDuration)
             {
+                if (eyesAnimator == null)
+                {
+                    eyesRoutine = null;
+                    yield break;
+                }
                 elapsed += Time.deltaTime;
-                float ta = alphaDuration > 0f ? Mathf.Clamp01(elapsed / alphaDuration) : 1f;
-                float ts = scaleDuration > 0f ? Mathf.Clamp01(elapsed / scaleDuration) : 1f;
-                eyesAnimator.SetColor(HudEaseUtility.LerpColor(startColor, endColor, alphaEase, ta));
-                eyesAnimator.transform.localScale = HudEaseUtility.LerpUnclamped(startScale, endScale, HudEaseType.EaseOutSine, ts);
+                eyesAnimator.SetColor(HudEaseUtility.LerpColor(startColor, endColor, alphaEase, NormalizeDuration(elapsed, alphaDuration)));
+                eyesAnimator.transform.localScale = HudEaseUtility.LerpUnclamped(startScale, endScale, HudEaseType.EaseOutSine, NormalizeDuration(elapsed, scaleDuration));
                 yield return null;
             }
 
             eyesAnimator.SetColor(endColor);
             eyesAnimator.transform.localScale = endScale;
             eyesRoutine = null;
+        }
+
+        private static void GetEyeTransitionParams(
+            bool over,
+            out Color endColor,
+            out Vector3 endScale,
+            out float alphaDuration,
+            out float scaleDuration,
+            out HudEaseType alphaEase)
+        {
+            if (over)
+            {
+                endColor = new Color(1f, 1f, 1f, 1f);
+                endScale = Vector3.one;
+                alphaDuration = EYES_OVER_ALPHA_DURATION;
+                scaleDuration = EYES_OVER_SCALE_DURATION;
+                alphaEase = HudEaseType.Linear;
+                return;
+            }
+
+            endColor = new Color(1f, 1f, 1f, 0f);
+            endScale = new Vector3(1f, EYES_UNDER_SCALE_Y, 1f);
+            alphaDuration = EYES_UNDER_ALPHA_DURATION;
+            scaleDuration = EYES_UNDER_SCALE_DURATION;
+            alphaEase = HudEaseType.EaseOutSine;
+        }
+
+        private static float NormalizeDuration(float elapsed, float duration)
+        {
+            return duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
+        }
+
+        private IEnumerator IntroFrameRoutine(float delaySeconds)
+        {
+            float elapsed = 0f;
+            while (elapsed < delaySeconds)
+            {
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+            RevealAndPlayFrame();
+            introFrameRoutine = null;
+        }
+
+        private void RevealAndPlayFrame()
+        {
+            isAwaitingIntroFrame = false;
+            if (hudFrameAnimator != null)
+            {
+                hudFrameAnimator.SetRendererEnabled(true);
+                hudFrameAnimator.Play("HUD Frame", ShowStaticIdleFrame);
+            }
+
+            ApplyImmediateState(Mathf.Max(0, currentSoul));
+            isInitialized = true;
+        }
+
+        private void ResetVisualState(bool awaitIntroFrame, int resetSoul)
+        {
+            StopCoroutineIfActive(ref introFrameRoutine);
+            StopAllTweens();
+            isInitialized = false;
+            isAwaitingIntroFrame = awaitIntroFrame;
+            currentSoul = resetSoul;
+            isCanHeal = false;
+            isFullOrb = false;
+            isEyesOver = false;
+            HideAllIntroVisuals();
+        }
+
+        private void HideAllIntroVisuals()
+        {
+            if (hudFrameAnimator != null)
+            {
+                hudFrameAnimator.Stop();
+                hudFrameAnimator.SetRendererEnabled(false);
+            }
+
+            HideLiquid();
+            if (liquidAnimator != null) liquidAnimator.ShowFrame(0);
+
+            SetOrbFullActive(false);
+            StopTransientFx();
+
+            if (eyesAnimator != null)
+            {
+                eyesAnimator.SetColor(new Color(1f, 1f, 1f, 0f));
+                eyesAnimator.transform.localScale = new Vector3(1f, EYES_UNDER_SCALE_Y, 1f);
+                eyesAnimator.SetRendererEnabled(false);
+            }
+        }
+
+        private void StopTransientFx()
+        {
+            if (burstAnimator != null)
+            {
+                burstAnimator.Stop();
+                burstAnimator.gameObject.SetActive(false);
+            }
+
+            if (whiteFlashRenderer != null)
+            {
+                whiteFlashRenderer.color = new Color(1f, 1f, 1f, 0f);
+                whiteFlashRenderer.enabled = false;
+            }
+
+            if (canHealParticles != null)
+            {
+                canHealParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
 
         private void StopAllTweens()

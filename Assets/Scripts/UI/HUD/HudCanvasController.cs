@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -9,6 +10,8 @@ namespace Lumenfall.UI.HUD
     /// </summary>
     public class HudCanvasController : MonoBehaviour
     {
+        private const float GLOBAL_HIDE_OFFSET_Y = -200f;
+
         [Header("Hud Canvas Offset (HudGlobalHide)")]
         [SerializeField] private Transform canvasOffsetTransform;
         [SerializeField] private Vector2 reducedPos = new Vector2(-2.1f, 1.2f);
@@ -26,6 +29,7 @@ namespace Lumenfall.UI.HUD
         private bool isSlidOut;
         private bool hasInitialized;
         private Coroutine slideRoutine;
+        private Action onSlideOutComplete;
 
         /// <summary>Gets whether the HUD is currently slid out or globally hidden.</summary>
         public bool IsHudOut => isSlidOut || isHidden;
@@ -35,9 +39,31 @@ namespace Lumenfall.UI.HUD
             EnsureInitialized();
         }
 
+        private void OnDisable()
+        {
+            if (slideRoutine != null && isSlidOut)
+            {
+                Action completed = onSlideOutComplete;
+                StopSlideRoutine();
+                SnapCanvasOffScreenImmediate();
+                completed?.Invoke();
+                return;
+            }
+
+            if (slideRoutine != null)
+            {
+                StopSlideRoutine();
+                SnapCanvasInPlaceImmediate();
+                return;
+            }
+
+            StopSlideRoutine();
+        }
+
         /// <summary>
         /// Globally hides or restores HUD via Hud Canvas Offset (matches HK HudGlobalHide).
         /// </summary>
+        /// <param name="hidden"><c>true</c> to shift HUD off-screen; <c>false</c> to restore normal offset.</param>
         public void SetGlobalHidden(bool hidden)
         {
             EnsureInitialized();
@@ -48,6 +74,7 @@ namespace Lumenfall.UI.HUD
         /// <summary>
         /// Toggles reduced corner positioning/scaling (matches HK HudGlobalHide.IsReduced).
         /// </summary>
+        /// <param name="reduced"><c>true</c> to apply reduced corner scale/offset; <c>false</c> for default placement.</param>
         public void SetReduced(bool reduced)
         {
             EnsureInitialized();
@@ -62,8 +89,13 @@ namespace Lumenfall.UI.HUD
         {
             EnsureInitialized();
             StopSlideRoutine();
+            SnapCanvasOffScreenImmediate();
+        }
+
+        private void SnapCanvasOffScreenImmediate()
+        {
             isSlidOut = true;
-            if (hudCanvasTransform != null)
+            if (hudCanvasTransform != null && hudCanvasTransform != transform)
             {
                 hudCanvasTransform.localScale = shrinkScale;
                 hudCanvasTransform.localPosition = startPosition + offOffset;
@@ -71,26 +103,47 @@ namespace Lumenfall.UI.HUD
             }
         }
 
+        private void SnapCanvasInPlaceImmediate()
+        {
+            isSlidOut = false;
+            if (hudCanvasTransform != null && hudCanvasTransform != transform)
+            {
+                hudCanvasTransform.gameObject.SetActive(true);
+                hudCanvasTransform.localPosition = startPosition;
+                hudCanvasTransform.localScale = Vector3.one;
+            }
+        }
+
         /// <summary>
         /// Animates HUD scaling down and moving off-screen in 0.15s using EaseInSine.
         /// </summary>
-        public void GoOut()
+        /// <param name="onComplete">Optional callback invoked when the slide-out completes cleanly.</param>
+        public void GoOut(Action onComplete = null)
         {
             EnsureInitialized();
-            if (hudCanvasTransform == null) return;
+            if (hudCanvasTransform == null)
+            {
+                StopSlideRoutine();
+                isSlidOut = true;
+                onComplete?.Invoke();
+                return;
+            }
             if (!CanRunCoroutines)
             {
                 GoOutInstant();
+                onComplete?.Invoke();
                 return;
             }
             StopSlideRoutine();
             isSlidOut = true;
+            onSlideOutComplete = onComplete;
             slideRoutine = StartCoroutine(SlideOutRoutine());
         }
 
         /// <summary>
         /// Activates HUD canvas and animates scale back to (1,1,1) in 0.15s using EaseOutSine.
         /// </summary>
+        /// <param name="instant"><c>true</c> to snap to full scale without tweening.</param>
         public void ComeIn(bool instant = false)
         {
             EnsureInitialized();
@@ -137,10 +190,17 @@ namespace Lumenfall.UI.HUD
                 yield return null;
             }
 
-            hudCanvasTransform.localScale = shrinkScale;
-            hudCanvasTransform.localPosition = startPosition + offOffset;
-            hudCanvasTransform.gameObject.SetActive(false);
+            if (hudCanvasTransform != transform)
+            {
+                hudCanvasTransform.localScale = shrinkScale;
+                hudCanvasTransform.localPosition = startPosition + offOffset;
+                hudCanvasTransform.gameObject.SetActive(false);
+            }
             slideRoutine = null;
+
+            Action completed = onSlideOutComplete;
+            onSlideOutComplete = null;
+            completed?.Invoke();
         }
 
         private IEnumerator ComeInRoutine()
@@ -165,7 +225,7 @@ namespace Lumenfall.UI.HUD
 
             if (isHidden)
             {
-                canvasOffsetTransform.localPosition = new Vector3(0f, -200f, 0f);
+                canvasOffsetTransform.localPosition = new Vector3(0f, GLOBAL_HIDE_OFFSET_Y, 0f);
                 canvasOffsetTransform.localScale = Vector3.one;
             }
             else if (isReduced)
@@ -182,6 +242,7 @@ namespace Lumenfall.UI.HUD
 
         private void StopSlideRoutine()
         {
+            onSlideOutComplete = null;
             if (slideRoutine != null)
             {
                 StopCoroutine(slideRoutine);

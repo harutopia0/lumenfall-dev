@@ -271,6 +271,26 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
+    /// Published when the gameplay opening intro finishes (or via debug hotkey) so the HUD reveals cleanly.
+    /// </summary>
+    public readonly struct IntroCompletedEvent
+    {
+        /// <summary>
+        /// When <c>true</c>, resets and replays the HUD appear sequence even if the intro already completed.
+        /// </summary>
+        public readonly bool ReplayIfAlreadyPlayed;
+
+        /// <summary>
+        /// Initializes an <see cref="IntroCompletedEvent"/> payload.
+        /// </summary>
+        /// <param name="replayIfAlreadyPlayed"><c>true</c> for debug replay triggers; <c>false</c> for one-shot cutscenes.</param>
+        public IntroCompletedEvent(bool replayIfAlreadyPlayed = false)
+        {
+            ReplayIfAlreadyPlayed = replayIfAlreadyPlayed;
+        }
+    }
+
+    /// <summary>
     /// Sets the persistent transition screen fade overlay alpha and raycast blocking state.
     /// </summary>
     public readonly struct ScreenFadeSetEvent
@@ -374,6 +394,10 @@ namespace Lumenfall.Core
         /// <summary>
         /// Initializes a <see cref="TerrainThunkEvent"/> payload.
         /// </summary>
+        /// <param name="attacker">Root GameObject of the attacking entity.</param>
+        /// <param name="hitPoint">World-space contact coordinate on the struck surface.</param>
+        /// <param name="hitDirection">Normalized melee strike direction.</param>
+        /// <param name="isSpikeOrBlock"><c>true</c> for metallic spike/block tinks; <c>false</c> for solid terrain thunks.</param>
         public TerrainThunkEvent(GameObject attacker, Vector2 hitPoint, Vector2 hitDirection, bool isSpikeOrBlock)
         {
             Attacker = attacker;
