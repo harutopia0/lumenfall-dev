@@ -31,6 +31,7 @@ public class Player_DashState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         player.lastDashTime = Time.time;
         if (!player.groundDetected)
         {

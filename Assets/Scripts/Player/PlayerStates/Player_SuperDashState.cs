@@ -34,6 +34,7 @@ public class Player_SuperDashState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         rb.gravityScale = 0;
         player.canAirDash = true;
         player.canDoubleJump = true;

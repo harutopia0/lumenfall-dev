@@ -28,6 +28,7 @@ public class Player_FireballState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         rb.gravityScale = 0f;
         rb.linearVelocity = Vector2.zero;
     }

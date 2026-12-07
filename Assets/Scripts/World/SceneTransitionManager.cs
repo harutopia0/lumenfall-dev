@@ -27,6 +27,9 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
     private TransitionFadeHelper fadeHelper;
     private string currentLoadedRoomScene;
     private string persistentSceneName;
+    private bool hasPlayedOpeningIntro;
+    private Coroutine activeTransitionRoutine;
+    private Coroutine activeIntroFadeRoutine;
 
     /// <summary>
     /// Initializes persistent singleton ownership and the fade helper overlay.
@@ -43,14 +46,17 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
     private void OnEnable()
     {
+        if (instance != this) return;
         EventBus.Subscribe<SceneTransitionEvent>(OnSceneTransitionRequested);
         EventBus.Subscribe<ScreenFadeSetEvent>(OnScreenFadeSetRequested);
     }
 
     private void OnDisable()
     {
+        if (instance != this) return;
         EventBus.Unsubscribe<SceneTransitionEvent>(OnSceneTransitionRequested);
         EventBus.Unsubscribe<ScreenFadeSetEvent>(OnScreenFadeSetRequested);
+        StopActiveIntroFade();
     }
 
     private void OnSceneTransitionRequested(SceneTransitionEvent evt)
@@ -60,6 +66,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
     private void OnScreenFadeSetRequested(ScreenFadeSetEvent evt)
     {
+        StopActiveIntroFade();
         SetFadeAlpha(evt.Alpha, evt.BlockRaycasts);
     }
 
@@ -79,6 +86,10 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
             }
 
             EventBus.Publish(new SceneTransitionCompletedEvent(activeScene, isGameplay));
+            if (isGameplay && TryPrepareRoomIntro(activeScene, out RoomIntroSequence intro, out Player introPlayer))
+            {
+                activeIntroFadeRoutine = StartCoroutine(DirectPlayIntroFadeRoutine(intro, introPlayer));
+            }
         }
         else if (!string.IsNullOrEmpty(initialRoomScene))
         {
@@ -123,7 +134,9 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
     /// <param name="targetSpawnPointName">Spawn point identifier inside <paramref name="nextSceneName"/>.</param>
     public void TransitionToScene(string nextSceneName, string targetSpawnPointName)
     {
-        StartCoroutine(TransitionRoutine(nextSceneName, targetSpawnPointName));
+        if (activeTransitionRoutine != null) return;
+        StopActiveIntroFade();
+        activeTransitionRoutine = StartCoroutine(TransitionRoutine(nextSceneName, targetSpawnPointName));
     }
 
     /// <summary>
@@ -150,46 +163,118 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         }
 
         EventBus.Publish(new SceneTransitionCompletedEvent(loadedScene, isGameplay));
+        if (isGameplay && TryPrepareRoomIntro(loadedScene, out RoomIntroSequence intro, out Player introPlayer))
+        {
+            activeIntroFadeRoutine = StartCoroutine(DirectPlayIntroFadeRoutine(intro, introPlayer));
+        }
     }
 
     private IEnumerator TransitionRoutine(string nextSceneName, string targetSpawnPointName)
     {
         PlayerSpawnResolver.SetPlayerInputEnabled(false);
         fadeHelper.SetAlpha(0f, true);
-
         yield return StartCoroutine(fadeHelper.FadeRoutine(0f, 1f));
 
-        if (!string.IsNullOrEmpty(currentLoadedRoomScene) && currentLoadedRoomScene != nextSceneName)
-        {
-            Scene oldScene = SceneManager.GetSceneByName(currentLoadedRoomScene);
-            if (oldScene.IsValid() && oldScene.isLoaded)
-            {
-                AsyncOperation unloadOp = SceneManager.UnloadSceneAsync(oldScene);
-                while (unloadOp != null && !unloadOp.isDone) yield return null;
-            }
-        }
-
+        yield return UnloadPreviousRoomIfNeeded(nextSceneName);
         yield return LoadAdditiveAndActivate(nextSceneName);
         currentLoadedRoomScene = nextSceneName;
+
         Scene newScene = SceneManager.GetSceneByName(nextSceneName);
-
         bool isGameplay = IsGameplayScene(nextSceneName);
-        PlayerSpawnResolver.SetPlayerActive(isGameplay, enableInput: false);
-        if (isGameplay)
-        {
-            PlayerSpawnResolver.PlacePlayerInScene(targetSpawnPointName, defaultSpawnPointName, newScene);
-        }
+        if (!isGameplay) hasPlayedOpeningIntro = false;
 
+        PrepareDestinationScene(newScene, targetSpawnPointName, isGameplay, out RoomIntroSequence intro, out Player introPlayer);
         EventBus.Publish(new SceneTransitionCompletedEvent(newScene, isGameplay));
 
         yield return new WaitForEndOfFrame();
         yield return StartCoroutine(fadeHelper.FadeRoutine(1f, 0f));
 
+        CompleteRoomTransition(isGameplay, intro, introPlayer);
+        activeTransitionRoutine = null;
+    }
+
+    private IEnumerator UnloadPreviousRoomIfNeeded(string nextSceneName)
+    {
+        if (string.IsNullOrEmpty(currentLoadedRoomScene) || currentLoadedRoomScene == nextSceneName) yield break;
+
+        Scene oldScene = SceneManager.GetSceneByName(currentLoadedRoomScene);
+        if (!oldScene.IsValid() || !oldScene.isLoaded) yield break;
+
+        AsyncOperation unloadOp = SceneManager.UnloadSceneAsync(oldScene);
+        while (unloadOp != null && !unloadOp.isDone) yield return null;
+    }
+
+    private void PrepareDestinationScene(
+        Scene newScene,
+        string targetSpawnPointName,
+        bool isGameplay,
+        out RoomIntroSequence intro,
+        out Player introPlayer)
+    {
+        intro = null;
+        introPlayer = null;
+        PlayerSpawnResolver.SetPlayerActive(isGameplay, enableInput: false);
+        if (!isGameplay) return;
+
+        PlayerSpawnResolver.PlacePlayerInScene(targetSpawnPointName, defaultSpawnPointName, newScene);
+        TryPrepareRoomIntro(newScene, out intro, out introPlayer);
+    }
+
+    private void CompleteRoomTransition(bool isGameplay, RoomIntroSequence intro, Player introPlayer)
+    {
         fadeHelper.SetAlpha(0f, false);
+        if (intro != null)
+        {
+            intro.BeginPostFadeSequence(introPlayer);
+            return;
+        }
+
         if (isGameplay)
         {
             PlayerSpawnResolver.SetPlayerInputEnabled(true);
         }
+    }
+
+    private void StopActiveIntroFade()
+    {
+        if (activeIntroFadeRoutine == null) return;
+        StopCoroutine(activeIntroFadeRoutine);
+        activeIntroFadeRoutine = null;
+    }
+
+    private bool TryPrepareRoomIntro(Scene targetScene, out RoomIntroSequence introSequence, out Player player)
+    {
+        introSequence = null;
+        player = null;
+        if (hasPlayedOpeningIntro || !targetScene.IsValid() || !targetScene.isLoaded) return false;
+
+        foreach (GameObject root in targetScene.GetRootGameObjects())
+        {
+            introSequence = root.GetComponentInChildren<RoomIntroSequence>(true);
+            if (introSequence != null) break;
+        }
+
+        if (introSequence == null) return false;
+
+        player = FindAnyObjectByType<Player>(FindObjectsInactive.Include);
+        if (player == null) return false;
+
+        hasPlayedOpeningIntro = true;
+        introSequence.PrepareBeforeFadeIn(player, isReplay: false);
+        return true;
+    }
+
+    private IEnumerator DirectPlayIntroFadeRoutine(RoomIntroSequence intro, Player introPlayer)
+    {
+        fadeHelper?.SetAlpha(1f, true);
+        yield return null;
+        if (fadeHelper != null)
+        {
+            yield return StartCoroutine(fadeHelper.FadeRoutine(1f, 0f));
+            fadeHelper.SetAlpha(0f, false);
+        }
+        intro?.BeginPostFadeSequence(introPlayer);
+        activeIntroFadeRoutine = null;
     }
 
     private static IEnumerator LoadAdditiveAndActivate(string sceneName)

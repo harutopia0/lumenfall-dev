@@ -19,9 +19,6 @@ public class MainMenuController : MonoBehaviour
     [Tooltip("Full-screen button to capture click/tap anywhere on screen.")]
     [SerializeField] private Button fullScreenButton;
 
-    [Tooltip("Optional prompt root GameObject containing the banner and label.")]
-    [SerializeField] private GameObject promptRoot;
-
     [Tooltip("Optional CanvasGroup on prompt root for pulsing breathing animation.")]
     [SerializeField] private CanvasGroup promptCanvasGroup;
 

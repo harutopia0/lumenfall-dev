@@ -146,6 +146,7 @@ namespace Lumenfall.UI.HUD
                 isPlayingIntro = false;
                 SyncCompletedMasksToCurrentHealth();
                 EvaluateLowHealthState(currentHealth == 1);
+                EventBus.Publish(new HudIntroFinishedEvent());
             }
         }
 
@@ -554,6 +555,7 @@ namespace Lumenfall.UI.HUD
             finishIntroRoutine = null;
             SyncCompletedMasksToCurrentHealth();
             EvaluateLowHealthState(currentHealth == 1);
+            EventBus.Publish(new HudIntroFinishedEvent());
         }
 
         private bool AreAnyActiveMasksPlayingAppear()

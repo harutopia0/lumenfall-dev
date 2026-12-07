@@ -106,34 +106,6 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Published when an entity receives damage.
-    /// </summary>
-    public readonly struct EntityDamagedEvent
-    {
-        /// <summary>Damaged entity GameObject.</summary>
-        public readonly GameObject Target;
-
-        /// <summary>Damage amount inflicted.</summary>
-        public readonly float Damage;
-
-        /// <summary>Transform of the damage source.</summary>
-        public readonly Transform DamageDealer;
-
-        /// <summary>
-        /// Initializes an <see cref="EntityDamagedEvent"/> payload.
-        /// </summary>
-        /// <param name="target">Damaged entity GameObject.</param>
-        /// <param name="damage">Damage amount inflicted.</param>
-        /// <param name="damageDealer">Source transform causing the damage.</param>
-        public EntityDamagedEvent(GameObject target, float damage, Transform damageDealer)
-        {
-            Target = target;
-            Damage = damage;
-            DamageDealer = damageDealer;
-        }
-    }
-
-    /// <summary>
     /// Request to transition additively from the current room scene to another scene and spawn point.
     /// </summary>
     public readonly struct SceneTransitionEvent
@@ -405,5 +377,42 @@ namespace Lumenfall.Core
             HitDirection = hitDirection;
             IsSpikeOrBlock = isSpikeOrBlock;
         }
+    }
+
+    /// <summary>
+    /// Controls continuous camera rumble trauma (such as long-fall rumble) independently from burst shakes.
+    /// </summary>
+    public readonly struct CameraRumbleEvent
+    {
+        /// <summary><c>true</c> to sustain continuous rumble; <c>false</c> to stop it.</summary>
+        public readonly bool IsActive;
+
+        /// <summary>Normalized rumble intensity clamped to [0, 1].</summary>
+        public readonly float Intensity;
+
+        /// <summary>
+        /// Initializes a <see cref="CameraRumbleEvent"/> payload.
+        /// </summary>
+        /// <param name="isActive"><c>true</c> to activate continuous rumble; <c>false</c> to clear it.</param>
+        /// <param name="intensity">Rumble trauma intensity in [0, 1].</param>
+        public CameraRumbleEvent(bool isActive, float intensity)
+        {
+            IsActive = isActive;
+            Intensity = isActive ? Mathf.Clamp01(intensity) : 0f;
+        }
+    }
+
+    /// <summary>
+    /// Requests the active scene intro sequence to reset and replay from the beginning (debug <c>F6</c>).
+    /// </summary>
+    public readonly struct OpeningIntroReplayRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Published by <see cref="Lumenfall.UI.HUD.HealthHudController"/> once all intro health masks finish appearing.
+    /// </summary>
+    public readonly struct HudIntroFinishedEvent
+    {
     }
 }

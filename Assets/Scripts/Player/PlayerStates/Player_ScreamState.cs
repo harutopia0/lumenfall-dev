@@ -29,6 +29,7 @@ public class Player_ScreamState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         rb.gravityScale = 0f;
         rb.linearVelocity = Vector2.zero;
     }

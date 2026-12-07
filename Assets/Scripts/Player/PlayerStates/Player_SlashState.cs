@@ -78,6 +78,12 @@ public class Player_SlashState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
+        if (player.groundDetected && player.ShouldHardLand())
+        {
+            stateMachine.ChangeState(player.hardLandState);
+            return;
+        }
+
         if (triggerCalled)
         {
             if (player.groundDetected)
