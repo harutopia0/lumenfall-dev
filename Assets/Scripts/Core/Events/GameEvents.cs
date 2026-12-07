@@ -106,34 +106,6 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Published when an entity receives damage.
-    /// </summary>
-    public readonly struct EntityDamagedEvent
-    {
-        /// <summary>Damaged entity GameObject.</summary>
-        public readonly GameObject Target;
-
-        /// <summary>Damage amount inflicted.</summary>
-        public readonly float Damage;
-
-        /// <summary>Transform of the damage source.</summary>
-        public readonly Transform DamageDealer;
-
-        /// <summary>
-        /// Initializes an <see cref="EntityDamagedEvent"/> payload.
-        /// </summary>
-        /// <param name="target">Damaged entity GameObject.</param>
-        /// <param name="damage">Damage amount inflicted.</param>
-        /// <param name="damageDealer">Source transform causing the damage.</param>
-        public EntityDamagedEvent(GameObject target, float damage, Transform damageDealer)
-        {
-            Target = target;
-            Damage = damage;
-            DamageDealer = damageDealer;
-        }
-    }
-
-    /// <summary>
     /// Request to transition additively from the current room scene to another scene and spawn point.
     /// </summary>
     public readonly struct SceneTransitionEvent
@@ -271,6 +243,26 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
+    /// Published when the gameplay opening intro finishes (or via debug hotkey) so the HUD reveals cleanly.
+    /// </summary>
+    public readonly struct IntroCompletedEvent
+    {
+        /// <summary>
+        /// When <c>true</c>, resets and replays the HUD appear sequence even if the intro already completed.
+        /// </summary>
+        public readonly bool ReplayIfAlreadyPlayed;
+
+        /// <summary>
+        /// Initializes an <see cref="IntroCompletedEvent"/> payload.
+        /// </summary>
+        /// <param name="replayIfAlreadyPlayed"><c>true</c> for debug replay triggers; <c>false</c> for one-shot cutscenes.</param>
+        public IntroCompletedEvent(bool replayIfAlreadyPlayed = false)
+        {
+            ReplayIfAlreadyPlayed = replayIfAlreadyPlayed;
+        }
+    }
+
+    /// <summary>
     /// Sets the persistent transition screen fade overlay alpha and raycast blocking state.
     /// </summary>
     public readonly struct ScreenFadeSetEvent
@@ -374,6 +366,10 @@ namespace Lumenfall.Core
         /// <summary>
         /// Initializes a <see cref="TerrainThunkEvent"/> payload.
         /// </summary>
+        /// <param name="attacker">Root GameObject of the attacking entity.</param>
+        /// <param name="hitPoint">World-space contact coordinate on the struck surface.</param>
+        /// <param name="hitDirection">Normalized melee strike direction.</param>
+        /// <param name="isSpikeOrBlock"><c>true</c> for metallic spike/block tinks; <c>false</c> for solid terrain thunks.</param>
         public TerrainThunkEvent(GameObject attacker, Vector2 hitPoint, Vector2 hitDirection, bool isSpikeOrBlock)
         {
             Attacker = attacker;
@@ -381,5 +377,42 @@ namespace Lumenfall.Core
             HitDirection = hitDirection;
             IsSpikeOrBlock = isSpikeOrBlock;
         }
+    }
+
+    /// <summary>
+    /// Controls continuous camera rumble trauma (such as long-fall rumble) independently from burst shakes.
+    /// </summary>
+    public readonly struct CameraRumbleEvent
+    {
+        /// <summary><c>true</c> to sustain continuous rumble; <c>false</c> to stop it.</summary>
+        public readonly bool IsActive;
+
+        /// <summary>Normalized rumble intensity clamped to [0, 1].</summary>
+        public readonly float Intensity;
+
+        /// <summary>
+        /// Initializes a <see cref="CameraRumbleEvent"/> payload.
+        /// </summary>
+        /// <param name="isActive"><c>true</c> to activate continuous rumble; <c>false</c> to clear it.</param>
+        /// <param name="intensity">Rumble trauma intensity in [0, 1].</param>
+        public CameraRumbleEvent(bool isActive, float intensity)
+        {
+            IsActive = isActive;
+            Intensity = isActive ? Mathf.Clamp01(intensity) : 0f;
+        }
+    }
+
+    /// <summary>
+    /// Requests the active scene intro sequence to reset and replay from the beginning (debug <c>F6</c>).
+    /// </summary>
+    public readonly struct OpeningIntroReplayRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Published by <see cref="Lumenfall.UI.HUD.HealthHudController"/> once all intro health masks finish appearing.
+    /// </summary>
+    public readonly struct HudIntroFinishedEvent
+    {
     }
 }

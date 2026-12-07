@@ -118,6 +118,9 @@ public class Player : Entity
     /// <summary>Post-teleport hazard recovery state playing stand-up animation.</summary>
     public Player_HazardRespawnState hazardRespawnState { get; private set; }
 
+    /// <summary>Opening intro ground wake-up state.</summary>
+    public Player_WakeUpGroundState wakeUpGroundState { get; private set; }
+
     /// <summary>
     /// Maximum horizontal walking speed.
     /// </summary>
@@ -146,12 +149,41 @@ public class Player : Entity
     public float jumpBufferTimer { get; set; }
 
     [Header("Hard Landing Details")]
+    /// <summary>Continuous falling duration in seconds before triggering hard-landing effects and recovery.</summary>
     public float bigFallTime = 1.1f;
+
+    /// <summary>Duration in seconds of the grounded hard-landing recovery lock.</summary>
     public float hardLandingTime = 0.8f;
+
+    /// <summary>Maximum downward fall speed matching Hollow Knight's MAX_FALL_VELOCITY.</summary>
+    public float maxFallSpeed = 20f;
+
+    [Tooltip("Continuous camera rumble trauma intensity active while falling past bigFallTime.")]
+    [SerializeField] private float fallRumbleIntensity = 0.25f;
+
+    /// <summary>Gets accumulated continuous falling duration in seconds.</summary>
     public float fallTimer { get; private set; }
 
+    [Header("Opening Intro")]
+    [Tooltip("Delay in seconds the player remains lying motionless after the first gameplay input before waking up (default 27/18s = 1.5s).")]
+    [Min(0f)]
+    [SerializeField] private float wakeUpGroundInputDelay = 27f / 18f;
+
+    [Tooltip("Duration in seconds of the 19-frame 18 FPS Wake Up Ground animation clip (frames 27-45).")]
+    [Min(0f)]
+    [SerializeField] private float wakeUpGroundDuration = 19f / 18f;
+
+    /// <summary>Gets delay in seconds after the first gameplay input before starting Wake Up Ground playback.</summary>
+    public float WakeUpGroundInputDelay => wakeUpGroundInputDelay;
+
+    /// <summary>Gets duration in seconds of the opening Wake Up Ground animation clip.</summary>
+    public float WakeUpGroundDuration => wakeUpGroundDuration;
+
     [Header("Slash Cooldown")]
+    /// <summary>Minimum cooldown interval in seconds between nail slashes.</summary>
     public float attackCooldown = 0.41f;
+
+    /// <summary>Gets or sets timestamp of the most recent nail slash.</summary>
     public float lastAttackTime { get; set; } = -10f;
 
     /// <summary>Active horizontal dash duration in seconds.</summary>
@@ -266,6 +298,7 @@ public class Player : Entity
 
     private Collider2D mainCollider;
     private readonly Collider2D[] hardLandCheckBuffer = new Collider2D[4];
+    private bool isFallRumbleActive;
 
     /// <summary>
     /// Initializes player components, input bindings, default gravity, and all FSM states.
@@ -320,6 +353,7 @@ public class Player : Entity
         spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
         hurtState = new Player_HurtState(this, stateMachine, "hurt");
         hazardRespawnState = new Player_HazardRespawnState(this, stateMachine, "hazardRespawn");
+        wakeUpGroundState = new Player_WakeUpGroundState(this, stateMachine, "wakeUpGround");
     }
 
     /// <summary>
@@ -337,6 +371,14 @@ public class Player : Entity
         else
             jumpBufferTimer -= Time.deltaTime;
 
+        UpdateFallTimer();
+        UpdateFallEffects();
+
+        base.Update();
+    }
+
+    private void UpdateFallTimer()
+    {
         if (stateMachine.currentState == wallSlideState)
         {
             fallTimer = 0f;
@@ -345,20 +387,31 @@ public class Player : Entity
         {
             fallTimer += Time.deltaTime;
         }
-        else if (rb.linearVelocity.y >= 0f && !groundDetected)
+        else if (rb.linearVelocity.y > 0.01f && !groundDetected)
         {
             fallTimer = 0f;
         }
+    }
 
-        bool isLongFalling = fallTimer >= bigFallTime && !groundDetected &&
-                             stateMachine.currentState != wallSlideState &&
-                             stateMachine.currentState != dashState &&
-                             stateMachine.currentState != diveFallState &&
-                             stateMachine.currentState != spikeHitState &&
-                             stateMachine.currentState != deadState;
+    private void UpdateFallEffects()
+    {
+        bool isLongFalling = fallTimer >= bigFallTime && !groundDetected && IsAirborneLongFallState();
         playerAudio?.SetFallingLoop(isLongFalling);
+        if (isLongFalling == isFallRumbleActive) return;
 
-        base.Update();
+        isFallRumbleActive = isLongFalling;
+        EventBus.Publish(new CameraRumbleEvent(isLongFalling, isLongFalling ? fallRumbleIntensity : 0f));
+    }
+
+    private bool IsAirborneLongFallState()
+    {
+        EntityState current = stateMachine.currentState;
+        return current != wallSlideState
+            && current != dashState
+            && current != diveFallState
+            && current != spikeHitState
+            && current != deadState
+            && current != wakeUpGroundState;
     }
 
     /// <summary>Returns <c>true</c> when the nail attack cooldown has elapsed.</summary>
@@ -430,12 +483,68 @@ public class Player : Entity
     }
 
     /// <summary>
-    /// Initializes the player state machine into <see cref="idleState"/>.
+    /// Initializes the player state machine into <see cref="idleState"/> if no intro state is already active.
     /// </summary>
     protected override void Start()
     {
         base.Start();
-        stateMachine.Initalize(idleState);
+        if (stateMachine.currentState == null)
+        {
+            stateMachine.Initalize(idleState);
+        }
+    }
+
+    /// <summary>
+    /// Resets horizontal facing to <see cref="Entity.defaultFacing"/>.
+    /// </summary>
+    public void FaceDefaultDirection()
+    {
+        if (facingDirection != defaultFacing)
+        {
+            Flip();
+        }
+    }
+
+    /// <summary>
+    /// Clears cached directional, coyote, and jump-buffer input values.
+    /// </summary>
+    public void ClearBufferedInputs()
+    {
+        moveInput = Vector2.zero;
+        jumpBufferTimer = 0f;
+        coyoteTimer = 0f;
+    }
+
+    /// <summary>
+    /// Transitions the player into <see cref="wakeUpGroundState"/> lying motionless at frame 0.
+    /// </summary>
+    /// <param name="isReplay"><c>true</c> for debug <c>F6</c> replays; <c>false</c> for first room entry.</param>
+    public void StartOpeningWakeUpIntro(bool isReplay)
+    {
+        wakeUpGroundState.Configure(isReplay);
+        stateMachine.canChangeState = true;
+        if (stateMachine.currentState == null)
+        {
+            stateMachine.Initalize(wakeUpGroundState);
+            return;
+        }
+
+        stateMachine.ChangeState(wakeUpGroundState);
+    }
+
+    /// <summary>
+    /// Restores full gameplay input after the HUD intro sequence finishes appearing.
+    /// </summary>
+    public void UnlockInputAfterOpeningIntro()
+    {
+        ResetFallTimer();
+        jumpBufferTimer = 0f;
+        coyoteTimer = 0f;
+        input?.Enable();
+        if (input != null)
+        {
+            moveInput = input.Player.Movement.ReadValue<Vector2>();
+        }
     }
 
     /// <summary>
@@ -529,6 +638,20 @@ public class Player : Entity
         if (health != null)
         {
             health.OnDamaged -= HandleDamaged;
+        }
+
+        if (anim != null)
+        {
+            anim.speed = 1f;
+        }
+
+        wakeUpGroundState?.CleanupOnDisable();
+        playerAudio?.SetFallingLoop(false);
+
+        if (isFallRumbleActive)
+        {
+            isFallRumbleActive = false;
+            EventBus.Publish(new CameraRumbleEvent(false, 0f));
         }
 
         input.Player.Movement.performed -= OnMovementPerformed;

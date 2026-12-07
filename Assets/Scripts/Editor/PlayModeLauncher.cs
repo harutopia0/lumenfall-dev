@@ -31,6 +31,8 @@ public static class PlayModeLauncher
 
     private static void OnPlayModeStateChanged(PlayModeStateChange state)
     {
+        if (Application.isBatchMode) return;
+
         if (state == PlayModeStateChange.ExitingEditMode)
         {
             if (isDialogActive) return;

@@ -41,6 +41,11 @@ public class Entity : MonoBehaviour, IKnockbackable
     [Header("Collision detection")]
     [SerializeField] protected LayerMask whatIsGround;
 
+    [Tooltip("Optional layer mask for wall detection; falls back to whatIsGround when unassigned (0).")]
+    [SerializeField] protected LayerMask whatIsWall;
+
+    private LayerMask WallLayerMask => whatIsWall != 0 ? whatIsWall : whatIsGround;
+
     [Header("Ground Check")]
     [SerializeField] private Transform groundCheck;
     [SerializeField] private float groundCheckDistance = 1.3f;
@@ -212,16 +217,17 @@ public class Entity : MonoBehaviour, IKnockbackable
     public void RefreshWallDetection()
     {
         Vector2 wallOrigin = GetSensorOrigin(primaryWallCheck);
+        LayerMask wallMask = WallLayerMask;
 
         if (secondaryWallCheck != null)
         {
             Vector2 secondaryWallOrigin = GetSensorOrigin(secondaryWallCheck);
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround)
-                    && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
+            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask)
+                    && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask);
         }
         else
         {
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, whatIsGround);
+            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask);
         }
     }
 

@@ -29,6 +29,7 @@ public class Player_HurtState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         if (rb != null)
         {
             rb.simulated = true;

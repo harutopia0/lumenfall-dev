@@ -1,9 +1,24 @@
+using UnityEngine;
+
+/// <summary>
+/// Airborne descending state handling fall gravity multiplier, terminal fall velocity clamping,
+/// mid-air jumps, wall slide entry, and normal vs. hard landing transitions.
+/// </summary>
 public class Player_FallState : Player_AiredState
 {
+    /// <summary>
+    /// Initializes a new falling state instance.
+    /// </summary>
+    /// <param name="player">Owning <see cref="Player"/> instance.</param>
+    /// <param name="stateMachine">Parent state machine managing player states.</param>
+    /// <param name="animBoolName">Animator boolean parameter toggled by this state.</param>
     public Player_FallState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {
     }
 
+    /// <summary>
+    /// Applies downward fall gravity scaling on entering free-fall.
+    /// </summary>
     public override void Enter()
     {
         base.Enter();
@@ -11,54 +26,85 @@ public class Player_FallState : Player_AiredState
         UpdateGravity();
     }
 
+    /// <summary>
+    /// Updates fall gravity scaling and clamps downward speed to <see cref="Player.maxFallSpeed"/>.
+    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
 
         UpdateGravity();
+        if (rb.linearVelocity.y < -player.maxFallSpeed)
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, -player.maxFallSpeed);
+        }
     }
 
+    /// <summary>
+    /// Checks buffered/double jumps, ground landing, and wall-slide transitions each frame.
+    /// </summary>
     public override void Update()
     {
         base.Update();
 
         if (stateMachine.currentState != this) return;
-
-        if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0)
-        {
-            player.jumpBufferTimer = 0;
-            player.coyoteTimer = 0;
-            stateMachine.ChangeState(player.jumpState);
-            return;
-        }
-
-        if (input.Player.Jump.WasPressedThisFrame() && player.canDoubleJump)
-        {
-            player.jumpBufferTimer = 0;
-            stateMachine.ChangeState(player.doubleJumpState);
-            return;
-        }
+        if (TryHandleAirborneJump()) return;
 
         if (player.groundDetected)
         {
-            if (player.ShouldHardLand())
-            {
-                stateMachine.ChangeState(player.hardLandState);
-            }
-            else if (player.moveInput.x != 0)
-            {
-                stateMachine.ChangeState(player.runState);
-            }
-            else
-            {
-                stateMachine.ChangeState(player.landState);
-            }
+            HandleGroundedTransition();
             return;
         }
 
         if (player.wallDetected)
         {
             stateMachine.ChangeState(player.wallSlideState);
+        }
+    }
+
+    /// <summary>
+    /// Restores default rigidbody gravity scale when leaving the fall state.
+    /// </summary>
+    public override void Exit()
+    {
+        base.Exit();
+
+        rb.gravityScale = player.defaultGravityScale;
+    }
+
+    private bool TryHandleAirborneJump()
+    {
+        if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0)
+        {
+            player.jumpBufferTimer = 0;
+            player.coyoteTimer = 0;
+            stateMachine.ChangeState(player.jumpState);
+            return true;
+        }
+
+        if (input.Player.Jump.WasPressedThisFrame() && player.canDoubleJump)
+        {
+            player.jumpBufferTimer = 0;
+            stateMachine.ChangeState(player.doubleJumpState);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void HandleGroundedTransition()
+    {
+        if (player.ShouldHardLand())
+        {
+            stateMachine.ChangeState(player.hardLandState);
+        }
+        else if (player.moveInput.x != 0)
+        {
+            stateMachine.ChangeState(player.runState);
+        }
+        else
+        {
+            stateMachine.ChangeState(player.landState);
         }
     }
 
@@ -72,12 +118,5 @@ public class Player_FallState : Player_AiredState
         {
             rb.gravityScale = player.defaultGravityScale;
         }
-    }
-
-    public override void Exit()
-    {
-        base.Exit();
-
-        rb.gravityScale = player.defaultGravityScale;
     }
 }

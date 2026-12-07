@@ -20,20 +20,29 @@ public class CameraShake : MonoBehaviour
     [SerializeField] private float traumaDecay = 1.6f;
 
     private float trauma;
+    private float continuousRumbleIntensity;
 
     private void OnEnable()
     {
         EventBus.Subscribe<CameraShakeEvent>(OnCameraShakeEvent);
+        EventBus.Subscribe<CameraRumbleEvent>(OnCameraRumbleEvent);
     }
 
     private void OnDisable()
     {
         EventBus.Unsubscribe<CameraShakeEvent>(OnCameraShakeEvent);
+        EventBus.Unsubscribe<CameraRumbleEvent>(OnCameraRumbleEvent);
+        continuousRumbleIntensity = 0f;
     }
 
     private void OnCameraShakeEvent(CameraShakeEvent evt)
     {
         AddTrauma(evt.Trauma);
+    }
+
+    private void OnCameraRumbleEvent(CameraRumbleEvent evt)
+    {
+        continuousRumbleIntensity = evt.IsActive ? evt.Intensity : 0f;
     }
 
     /// <summary>
@@ -56,9 +65,10 @@ public class CameraShake : MonoBehaviour
         posOffset = Vector3.zero;
         angleZ = 0f;
 
-        if (trauma <= 0f) return;
+        float activeTrauma = Mathf.Max(trauma, continuousRumbleIntensity);
+        if (activeTrauma <= 0f) return;
 
-        float shake = trauma * trauma;
+        float shake = activeTrauma * activeTrauma;
         float noiseTime = Time.unscaledTime * shakeFrequency;
 
         float offsetX = (Mathf.PerlinNoise(noiseTime, 1.5f) * 2f - 1f) * maxShakeOffset.x * shake;
