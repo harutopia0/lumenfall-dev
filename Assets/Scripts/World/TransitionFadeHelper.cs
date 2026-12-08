@@ -13,7 +13,7 @@ public class TransitionFadeHelper
     /// Initializes a fade helper bound to a persistent <see cref="CanvasGroup"/>.
     /// </summary>
     /// <param name="fadeCanvasGroup">Target overlay CanvasGroup.</param>
-    /// <param name="fadeDuration">Fade transition duration in seconds.</param>
+    /// <param name="fadeDuration">Default fade transition duration in seconds.</param>
     public TransitionFadeHelper(CanvasGroup fadeCanvasGroup, float fadeDuration)
     {
         this.fadeCanvasGroup = fadeCanvasGroup;
@@ -36,21 +36,34 @@ public class TransitionFadeHelper
     /// <summary>
     /// Interpolates fade overlay opacity from <paramref name="fromAlpha"/> to <paramref name="toAlpha"/> using unscaled time.
     /// </summary>
-    /// <param name="fromAlpha">Starting alpha opacity.</param>
-    /// <param name="toAlpha">Target alpha opacity.</param>
-    /// <returns>Coroutine enumerator advancing over <see cref="fadeDuration"/> seconds.</returns>
     public IEnumerator FadeRoutine(float fromAlpha, float toAlpha)
+    {
+        yield return FadeRoutine(fromAlpha, toAlpha, fadeDuration);
+    }
+
+    /// <summary>
+    /// Interpolates fade overlay opacity from <paramref name="fromAlpha"/> to <paramref name="toAlpha"/>
+    /// over <paramref name="durationOverride"/> seconds using unscaled time.
+    /// </summary>
+    public IEnumerator FadeRoutine(float fromAlpha, float toAlpha, float durationOverride)
     {
         if (fadeCanvasGroup == null) yield break;
 
+        float duration = Mathf.Max(0f, durationOverride);
+        if (duration <= 0f)
+        {
+            fadeCanvasGroup.alpha = Mathf.Clamp01(toAlpha);
+            yield break;
+        }
+
         float timer = 0f;
-        while (timer < fadeDuration)
+        while (timer < duration)
         {
             timer += Time.unscaledDeltaTime;
-            float t = fadeDuration > 0f ? timer / fadeDuration : 1f;
+            float t = Mathf.Clamp01(timer / duration);
             fadeCanvasGroup.alpha = Mathf.Lerp(fromAlpha, toAlpha, t);
             yield return null;
         }
-        fadeCanvasGroup.alpha = toAlpha;
+        fadeCanvasGroup.alpha = Mathf.Clamp01(toAlpha);
     }
 }

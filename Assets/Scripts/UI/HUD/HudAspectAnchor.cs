@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Keeps the orthographic HUD camera and Anchor TL aligned across aspect ratios matching Hollow Knight's ForceCameraAspect.
+    /// Keeps the orthographic HUD camera and Anchor TL aligned across aspect ratios.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class HudAspectAnchor : MonoBehaviour

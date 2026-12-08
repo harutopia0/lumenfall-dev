@@ -90,6 +90,7 @@ public class Player_SuperDashChargeState : PlayerState
             if (chargeTimer <= 0f)
             {
                 isFullyCharged = true;
+                player.vfx?.SetSuperDashFlashing(true);
                 player.playerAudio?.PlaySuperDashReady();
                 EventBus.Publish(new CameraShakeEvent(0.12f));
             }
@@ -111,6 +112,7 @@ public class Player_SuperDashChargeState : PlayerState
             player.health.OnDamaged -= HandleDamagedWhileCharging;
         }
         anim.SetBool("isWallCharge", false);
+        player.vfx?.SetSuperDashFlashing(false);
         player.playerVfx.SetSuperDashCharging(false);
         player.playerAudio?.SetSuperDashChargeLoop(false);
         rb.gravityScale = player.defaultGravityScale;

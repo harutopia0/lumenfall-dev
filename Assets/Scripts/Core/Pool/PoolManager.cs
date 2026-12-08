@@ -12,6 +12,7 @@ namespace Lumenfall.Core
         private readonly Dictionary<GameObject, Queue<GameObject>> poolDictionary = new Dictionary<GameObject, Queue<GameObject>>();
         private readonly Dictionary<GameObject, GameObject> instanceToPrefabMap = new Dictionary<GameObject, GameObject>();
         private readonly Dictionary<GameObject, PooledObject> instanceToPooledMap = new Dictionary<GameObject, PooledObject>();
+        private readonly HashSet<GameObject> activeInstances = new HashSet<GameObject>();
 
         [Header("Pool Settings")]
         [SerializeField] private int defaultPoolSize = 10;
@@ -74,6 +75,7 @@ namespace Lumenfall.Core
             obj.transform.position = position;
             obj.transform.rotation = rotation;
             obj.SetActive(true);
+            activeInstances.Add(obj);
 
             if (instanceToPooledMap.TryGetValue(obj, out PooledObject pooled) && pooled != null)
             {
@@ -102,6 +104,7 @@ namespace Lumenfall.Core
                 pooled.NotifyReturnToPool();
             }
 
+            activeInstances.Remove(instance);
             instance.SetActive(false);
             instance.transform.SetParent(transform, false);
 
@@ -128,8 +131,29 @@ namespace Lumenfall.Core
         internal void UnregisterDestroyedInstance(GameObject instance)
         {
             if (ReferenceEquals(instance, null)) return;
+            activeInstances.Remove(instance);
             instanceToPrefabMap.Remove(instance);
             instanceToPooledMap.Remove(instance);
+        }
+
+        /// <summary>
+        /// Immediately returns all currently active pooled instances back to their pools (e.g. on scene unload).
+        /// </summary>
+        public void RecycleAllActive()
+        {
+            StopAllCoroutines();
+            if (activeInstances.Count == 0) return;
+
+            List<GameObject> snapshot = new List<GameObject>(activeInstances);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                GameObject instance = snapshot[i];
+                if (instance != null)
+                {
+                    Despawn(instance);
+                }
+            }
+            activeInstances.Clear();
         }
 
         private IEnumerator DespawnRoutine(GameObject instance, float delay)

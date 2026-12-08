@@ -36,7 +36,7 @@ public abstract class PlayerState : EntityState
     {
         base.Update();
 
-        if (input.Player.Dash.WasPressedThisFrame() && CanDash())
+        if (!player.IsInputIgnored && input.Player.Dash.WasPressedThisFrame() && CanDash())
         {
             stateMachine.ChangeState(player.dashState);
         }

@@ -5,6 +5,8 @@ using UnityEngine;
 /// </summary>
 public class Player_GroundedState : PlayerState
 {
+    private bool wasUpHeld;
+
     /// <summary>
     /// Initializes a new grounded state instance.
     /// </summary>
@@ -22,6 +24,7 @@ public class Player_GroundedState : PlayerState
     {
         base.Enter();
 
+        wasUpHeld = player.moveInput.y > 0.5f;
         player.canAirDash = true;
         player.canDoubleJump = true;
         player.ResetFallTimer();
@@ -37,18 +40,34 @@ public class Player_GroundedState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
+        bool isUpHeld = player.moveInput.y > 0.5f;
+        bool upPressedThisFrame = isUpHeld && !wasUpHeld;
+        wasUpHeld = isUpHeld;
+
+        if (upPressedThisFrame)
+        {
+            if (player.CurrentDoor != null && player.CurrentDoor.TryTriggerDoor(player))
+            {
+                return;
+            }
+
+            if (player.NearBench && player.CurrentBench != null && player.CurrentBench.TrySit(player))
+            {
+                return;
+            }
+        }
+
         if (input.Player.Cast.WasPressedThisFrame())
         {
             if (TryTransitionToSpellState()) return;
         }
 
-        if (input.Player.Focus.WasPressedThisFrame() && player.health.CanHeal())
+        if (input.Player.Focus.WasPressedThisFrame()
+            && player.soul != null
+            && player.soul.HasEnoughSoul(player.soul.FocusSoulCost))
         {
-            if (player.soul != null && player.soul.HasEnoughSoul(player.soul.FocusSoulCost))
-            {
-                stateMachine.ChangeState(player.focusChargeState);
-                return;
-            }
+            stateMachine.ChangeState(player.focusChargeState);
+            return;
         }
 
         if (rb.linearVelocity.y < 0 && !player.groundDetected)

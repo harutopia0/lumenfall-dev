@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Easing curves matching Hollow Knight PlayMaker/iTween HUD transitions.
+    /// Easing curves for HUD transitions.
     /// </summary>
     public enum HudEaseType
     {
@@ -22,7 +22,7 @@ namespace Lumenfall.UI.HUD
         /// <summary>
         /// Evaluates a normalized curve factor in [0, 1] for <paramref name="easeType"/>.
         /// </summary>
-        /// <param name="easeType">Target Hollow Knight easing curve.</param>
+        /// <param name="easeType">Target easing curve.</param>
         /// <param name="t">Normalized elapsed time clamped to [0, 1].</param>
         /// <returns>Evaluated progress factor.</returns>
         public static float Evaluate(HudEaseType easeType, float t)

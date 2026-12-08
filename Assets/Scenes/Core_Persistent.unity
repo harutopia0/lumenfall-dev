@@ -2839,6 +2839,49 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 469136328}
   m_CullTransparentMesh: 1
+--- !u!21 &496309503
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: HudLiquid
+  m_Shader: {fileID: 4800000, guid: b4393d5eed04fbb47a6ad811ef8b78a6, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _USEALPHACHANNEL_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _AlphaTex:
+        m_Texture: {fileID: 2800000, guid: f5c8f828d9640b1c964ed29a2e9b0dda, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: ca1fbd39a1ea3a123103dd9232dc4bf1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _OuterFeather: 0.115
+    - _UseAlphaChannel: 1
+    m_Colors:
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _MaskCenter: {r: -12.431601, g: 6.349, b: 0, a: 0}
+    - _MaskInvSize: {r: 0.60168475, g: 0.5931198, b: 0, a: 0}
+    - _MaskSubRect: {r: 0.70703125, g: 0.74560547, b: 0.053710938, a: 0.053710938}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
 --- !u!1 &508155542
 GameObject:
   m_ObjectHideFlags: 0
@@ -3213,7 +3256,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1683256979}
+  - {fileID: 496309503}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4290,6 +4333,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 69302782ee77dea4abc3656e2cdc2244, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Lumenfall.UI.HUD.UIManager
+  introHudAppearDelay: 0.75
+  maskDelayAfterFrame: 0.35
   hudCamera: {fileID: 1797362344}
   hudCanvasController: {fileID: 1957025788}
   soulOrbController: {fileID: 711415583}
@@ -6808,49 +6853,6 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
---- !u!21 &1683256979
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: HudLiquid
-  m_Shader: {fileID: 4800000, guid: b4393d5eed04fbb47a6ad811ef8b78a6, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords:
-  - _USEALPHACHANNEL_ON
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs:
-    - _AlphaTex:
-        m_Texture: {fileID: 2800000, guid: f5c8f828d9640b1c964ed29a2e9b0dda, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _MainTex:
-        m_Texture: {fileID: 2800000, guid: ca1fbd39a1ea3a123103dd9232dc4bf1, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    m_Ints: []
-    m_Floats:
-    - _OuterFeather: 0.115
-    - _UseAlphaChannel: 1
-    m_Colors:
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _MaskCenter: {r: -12.431601, g: 6.349, b: 0, a: 0}
-    - _MaskInvSize: {r: 0.60168475, g: 0.5931198, b: 0, a: 0}
-    - _MaskSubRect: {r: 0.70703125, g: 0.74560547, b: 0.053710938, a: 0.053710938}
-  m_BuildTextureStacks: []
-  m_AllowLocking: 1
 --- !u!1 &1797362340
 GameObject:
   m_ObjectHideFlags: 0
@@ -7041,7 +7043,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SceneTransitionManager
   menuSceneName: MainMenu
   fadeCanvasGroup: {fileID: 878293283}
-  fadeDuration: 0.35
+  fadeDuration: 0.5
+  fadeInDuration: 0.4
   defaultSpawnPointName: _Spawns/Spawn_Default
   initialRoomScene: MainMenu
 --- !u!1 &1957025786

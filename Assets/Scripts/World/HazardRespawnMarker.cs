@@ -84,17 +84,34 @@ public class HazardRespawnMarker : MonoBehaviour
                 continue;
             }
 
-            if (!marker.isActiveAndEnabled) continue;
-
-            float sqrDist = ((Vector2)marker.transform.position - worldPosition).sqrMagnitude;
-            if (sqrDist < bestSqrDist)
-            {
-                bestSqrDist = sqrDist;
-                bestMarker = marker;
-            }
+            ConsiderMarker(marker, worldPosition, ref bestMarker, ref bestSqrDist);
         }
 
+#if UNITY_EDITOR
+        // In EditMode (and non-[ExecuteAlways] unit tests), OnEnable does not populate activeMarkers.
+        if (!Application.isPlaying && bestMarker == null)
+        {
+            HazardRespawnMarker[] sceneMarkers = FindObjectsByType<HazardRespawnMarker>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < sceneMarkers.Length; i++)
+            {
+                ConsiderMarker(sceneMarkers[i], worldPosition, ref bestMarker, ref bestSqrDist);
+            }
+        }
+#endif
+
         return bestMarker;
+    }
+
+    private static void ConsiderMarker(HazardRespawnMarker marker, Vector2 worldPosition, ref HazardRespawnMarker bestMarker, ref float bestSqrDist)
+    {
+        if (marker == null || !marker.isActiveAndEnabled) return;
+
+        float sqrDist = ((Vector2)marker.transform.position - worldPosition).sqrMagnitude;
+        if (sqrDist < bestSqrDist)
+        {
+            bestSqrDist = sqrDist;
+            bestMarker = marker;
+        }
     }
 
     private void OnDrawGizmos()

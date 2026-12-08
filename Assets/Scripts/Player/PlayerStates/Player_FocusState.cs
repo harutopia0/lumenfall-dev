@@ -9,8 +9,11 @@ public abstract class Player_FocusState : PlayerState
     /// <summary>Initial wind-up delay in seconds before Focus begins consuming SOUL on the first mask.</summary>
     protected const float FOCUS_STARTUP_DURATION = 0.25f;
 
-    /// <summary>Post-heal release grace duration in seconds during which early continuation drain is refunded.</summary>
-    protected const float REACTION_GRACE_DURATION = 0.25f;
+    /// <summary>First-mask reaction grace duration in seconds after SOUL drain starts.</summary>
+    protected const float FIRST_REACTION_GRACE_DURATION = 0.20f;
+
+    /// <summary>Post-heal continuation reaction grace duration in seconds.</summary>
+    protected const float REACTION_GRACE_DURATION = 0.45f;
 
     /// <summary>Total loop duration in seconds for post-heal Focus continuation (10 frames at 12 FPS).</summary>
     protected const float FOCUS_GET_LOOP_DURATION = 10f / 12f;
@@ -19,15 +22,21 @@ public abstract class Player_FocusState : PlayerState
     {
         public readonly float Duration;
         public readonly float Delay;
+        public readonly float GraceDuration;
         public readonly float Elapsed;
+        public readonly float TickInterval;
+        public readonly float TickTimer;
         public readonly int Drained;
         public readonly int TargetCost;
 
-        public SoulDrainSnapshot(float duration, float delay, float elapsed, int drained, int targetCost)
+        public SoulDrainSnapshot(float duration, float delay, float graceDuration, float elapsed, float tickInterval, float tickTimer, int drained, int targetCost)
         {
             Duration = duration;
             Delay = delay;
+            GraceDuration = graceDuration;
             Elapsed = elapsed;
+            TickInterval = tickInterval;
+            TickTimer = tickTimer;
             Drained = drained;
             TargetCost = targetCost;
         }
@@ -35,7 +44,10 @@ public abstract class Player_FocusState : PlayerState
 
     private float drainDuration;
     private float drainDelay;
+    private float drainGraceDuration;
     private float drainElapsed;
+    private float drainTickInterval;
+    private float drainTickTimer;
     private int drainedSoul;
     private int targetDrainCost;
     private SoulDrainSnapshot? pendingTransfer;
@@ -129,13 +141,17 @@ public abstract class Player_FocusState : PlayerState
     /// </summary>
     /// <param name="duration">Total duration of the current heal channel in seconds.</param>
     /// <param name="startupDelay">Initial wind-up delay in seconds during which no SOUL is consumed.</param>
-    protected void BeginSoulDrain(float duration, float startupDelay = 0f)
+    protected void BeginSoulDrain(float duration, float startupDelay = 0f, float graceDuration = REACTION_GRACE_DURATION)
     {
         drainDuration = Mathf.Max(0f, duration);
         drainDelay = Mathf.Clamp(startupDelay, 0f, drainDuration);
+        drainGraceDuration = Mathf.Max(0f, graceDuration);
         drainElapsed = 0f;
         drainedSoul = 0;
         targetDrainCost = player.soul != null ? player.soul.FocusSoulCost : 0;
+        float activeDuration = Mathf.Max(0f, drainDuration - drainDelay);
+        drainTickInterval = targetDrainCost > 0 && activeDuration > 0f ? activeDuration / targetDrainCost : 0f;
+        drainTickTimer = 0f;
         pendingTransfer = null;
     }
 
@@ -151,7 +167,10 @@ public abstract class Player_FocusState : PlayerState
         pendingTransfer = null;
         drainDuration = snapshot.Duration;
         drainDelay = snapshot.Delay;
+        drainGraceDuration = snapshot.GraceDuration;
         drainElapsed = snapshot.Elapsed;
+        drainTickInterval = snapshot.TickInterval;
+        drainTickTimer = snapshot.TickTimer;
         drainedSoul = snapshot.Drained;
         targetDrainCost = snapshot.TargetCost;
         return true;
@@ -164,16 +183,17 @@ public abstract class Player_FocusState : PlayerState
     protected void TransferSoulDrainTo(Player_FocusState nextState)
     {
         if (nextState == null) return;
-        nextState.pendingTransfer = new SoulDrainSnapshot(drainDuration, drainDelay, drainElapsed, drainedSoul, targetDrainCost);
+        nextState.pendingTransfer = new SoulDrainSnapshot(drainDuration, drainDelay, drainGraceDuration, drainElapsed, drainTickInterval, drainTickTimer, drainedSoul, targetDrainCost);
     }
 
     /// <summary>
-    /// Refunds any SOUL already deducted during the post-heal reaction grace window when stopping cleanly.
+    /// Refunds any SOUL already deducted during the active reaction grace window when stopping cleanly.
     /// </summary>
     /// <returns><c>true</c> if still within the grace window; otherwise <c>false</c>.</returns>
     protected bool RefundIfWithinReactionGrace()
     {
-        if (drainElapsed > REACTION_GRACE_DURATION) return false;
+        float activeElapsed = Mathf.Max(0f, drainElapsed - drainDelay);
+        if (activeElapsed > drainGraceDuration) return false;
 
         if (drainedSoul > 0 && player.soul != null)
         {
@@ -185,35 +205,39 @@ public abstract class Player_FocusState : PlayerState
     }
 
     /// <summary>
-    /// Advances progressive SOUL consumption for the current channel frame.
+    /// Advances discrete 1-SOUL-per-tick consumption during Focus channeling.
     /// </summary>
     /// <param name="deltaTime">Elapsed frame time in seconds.</param>
     /// <returns><c>true</c> if SOUL remains sufficient for the channel; <c>false</c> if SOUL ran out unexpectedly.</returns>
     protected bool StepSoulDrain(float deltaTime)
     {
-        if (player.soul == null || targetDrainCost <= 0) return true;
+        if (player.soul == null || targetDrainCost <= 0 || drainedSoul >= targetDrainCost) return true;
 
+        float prevElapsed = drainElapsed;
         drainElapsed += deltaTime;
         if (drainElapsed < drainDelay) return true;
 
-        float activeDuration = drainDuration - drainDelay;
-        float progress = activeDuration > 0f
-            ? Mathf.Clamp01((drainElapsed - drainDelay) / activeDuration)
-            : 1f;
-        int desiredTotal = Mathf.FloorToInt(progress * targetDrainCost);
-        int delta = desiredTotal - drainedSoul;
+        float activeStep = prevElapsed < drainDelay
+            ? drainElapsed - drainDelay
+            : deltaTime;
 
-        if (delta <= 0) return true;
-
-        int available = player.soul.CurrentSoul;
-        int actual = Mathf.Min(delta, available);
-        if (actual > 0)
+        if (drainTickInterval <= 0f)
         {
-            player.soul.ConsumeSoul(actual, isGradual: true);
-            drainedSoul += actual;
+            return CompleteSoulDrain();
         }
 
-        return actual >= delta;
+        drainTickTimer += activeStep;
+        while (drainTickTimer >= drainTickInterval && drainedSoul < targetDrainCost)
+        {
+            drainTickTimer -= drainTickInterval;
+            if (!player.soul.ConsumeSoul(1, isGradual: true))
+            {
+                return false;
+            }
+            drainedSoul++;
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -99,6 +99,16 @@ public class CameraAreaResolver : MonoBehaviour
     }
 
     /// <summary>
+    /// Clears all tracked lock areas when unloading a room scene.
+    /// </summary>
+    public void ClearAllAreas()
+    {
+        activeAreas.Clear();
+        currentArea = null;
+        CancelTransition();
+    }
+
+    /// <summary>
     /// Re-evaluates which overlapping <see cref="CameraLockArea"/> owns <paramref name="target"/> when multiple zones overlap.
     /// </summary>
     /// <param name="target">Tracked target transform positioned across overlapping seams.</param>

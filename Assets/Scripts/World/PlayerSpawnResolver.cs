@@ -3,15 +3,11 @@ using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
 /// <summary>
-/// Resolves room spawn points, player activation/input gating, and initial camera lock area placement.
+/// Resolves <see cref="TransitionPoint"/> gates, <see cref="RestBench"/> markers, <see cref="SpawnPoint"/> fallbacks,
+/// player activation/input gating, and initial camera lock area placement.
 /// </summary>
 public static class PlayerSpawnResolver
 {
-    /// <summary>
-    /// Enables or disables the active <see cref="Player"/> GameObject and synchronizes input state accordingly.
-    /// </summary>
-    /// <param name="active"><c>true</c> to activate the player GameObject; <c>false</c> to deactivate it.</param>
-    /// <param name="enableInput">Whether input should also be enabled when activating the player.</param>
     public static void SetPlayerActive(bool active, bool enableInput = true)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
@@ -21,10 +17,6 @@ public static class PlayerSpawnResolver
         SetPlayerInputEnabled(player, active && enableInput);
     }
 
-    /// <summary>
-    /// Enables or disables player input actions on the active <see cref="Player"/> instance.
-    /// </summary>
-    /// <param name="enabled"><c>true</c> to enable player input actions; <c>false</c> to disable them.</param>
     public static void SetPlayerInputEnabled(bool enabled)
     {
         Player player = Object.FindAnyObjectByType<Player>(FindObjectsInactive.Include);
@@ -32,11 +24,66 @@ public static class PlayerSpawnResolver
     }
 
     /// <summary>
-    /// Places the <see cref="Player"/> at the resolved <see cref="SpawnPoint"/> in <paramref name="targetScene"/> and notifies camera bounds via <see cref="EventBus"/>.
+    /// Finds the target <see cref="TransitionPoint"/> matching <paramref name="entryPointName"/> in <paramref name="targetScene"/>.
     /// </summary>
-    /// <param name="spawnPointName">Primary spawn point object name requested by the incoming transition.</param>
-    /// <param name="defaultSpawnPointName">Fallback spawn point object name when <paramref name="spawnPointName"/> is missing.</param>
-    /// <param name="targetScene">Newly loaded destination scene to search for spawn markers and camera zones.</param>
+    public static TransitionPoint FindTransitionPointInScene(Scene targetScene, string entryPointName)
+    {
+        if (string.IsNullOrEmpty(entryPointName) || !targetScene.IsValid() || !targetScene.isLoaded) return null;
+
+        foreach (TransitionPoint tp in TransitionPoint.TransitionPoints)
+        {
+            if (tp != null && tp.gameObject.scene == targetScene &&
+                string.Equals(tp.gameObject.name, entryPointName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return tp;
+            }
+        }
+
+        foreach (GameObject root in targetScene.GetRootGameObjects())
+        {
+            TransitionPoint[] gates = root.GetComponentsInChildren<TransitionPoint>(true);
+            foreach (TransitionPoint tp in gates)
+            {
+                if (tp != null && string.Equals(tp.gameObject.name, entryPointName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return tp;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds a <see cref="RestBench"/> matching <paramref name="markerName"/> in <paramref name="targetScene"/>.
+    /// </summary>
+    public static RestBench FindRestBenchInScene(Scene targetScene, string markerName)
+    {
+        if (!targetScene.IsValid() || !targetScene.isLoaded) return null;
+
+        RestBench fallback = null;
+        foreach (GameObject root in targetScene.GetRootGameObjects())
+        {
+            RestBench[] benches = root.GetComponentsInChildren<RestBench>(true);
+            foreach (RestBench bench in benches)
+            {
+                if (bench == null) continue;
+                if (fallback == null) fallback = bench;
+                if (!string.IsNullOrEmpty(markerName) &&
+                    string.Equals(bench.gameObject.name, markerName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return bench;
+                }
+            }
+        }
+
+        return fallback;
+    }
+
+    /// <summary>
+    /// Places the <see cref="Player"/> at the resolved <see cref="RespawnMarker"/> or <see cref="SpawnPoint"/>
+    /// in <paramref name="targetScene"/> and notifies camera bounds via <see cref="EventBus"/>.
+    /// </summary>
     public static void PlacePlayerInScene(string spawnPointName, string defaultSpawnPointName, Scene targetScene)
     {
         GameObject spawnPoint = ResolveSpawnPointObject(spawnPointName, defaultSpawnPointName, targetScene);
@@ -52,11 +99,19 @@ public static class PlayerSpawnResolver
 
             if (spawnPoint != null)
             {
-                player.transform.position = spawnPoint.transform.position;
-                targetPosition = spawnPoint.transform.position;
+                RespawnMarker marker = spawnPoint.GetComponent<RespawnMarker>();
+                Vector3 spawnWorldPos = marker != null ? marker.GetRespawnPosition() : spawnPoint.transform.position;
+                player.transform.position = spawnWorldPos;
+                targetPosition = spawnWorldPos;
+
+                if (marker != null)
+                {
+                    player.SetFacing(marker.respawnFacingRight ? FacingDirection.Right : FacingDirection.Left);
+                }
+
                 if (player.TryGetComponent<Rigidbody2D>(out var rb))
                 {
-                    rb.position = spawnPoint.transform.position;
+                    rb.position = spawnWorldPos;
                     rb.linearVelocity = Vector2.zero;
                 }
             }
@@ -64,6 +119,8 @@ public static class PlayerSpawnResolver
             {
                 targetPosition = player.transform.position;
             }
+
+            player.SetHazardRespawn(targetPosition);
         }
 
         Physics2D.SyncTransforms();
@@ -73,6 +130,29 @@ public static class PlayerSpawnResolver
         {
             EventBus.Publish(new CameraForceAreaEvent(area));
         }
+    }
+
+    public static CameraLockArea FindTargetAreaInScene(Scene scene, Vector2 position)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+
+        CameraLockArea fallbackArea = null;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
+            foreach (CameraLockArea area in areas)
+            {
+                if (fallbackArea == null) fallbackArea = area;
+
+                if (position.x >= area.MinX && position.x <= area.MaxX &&
+                    position.y >= area.MinY && position.y <= area.MaxY)
+                {
+                    return area;
+                }
+            }
+        }
+
+        return fallbackArea;
     }
 
     private static void SetPlayerInputEnabled(Player player, bool enabled)
@@ -104,35 +184,15 @@ public static class PlayerSpawnResolver
         {
             foreach (GameObject root in targetScene.GetRootGameObjects())
             {
+                RespawnMarker rm = root.GetComponentInChildren<RespawnMarker>(true);
+                if (rm != null) return rm.gameObject;
+
                 SpawnPoint sp = root.GetComponentInChildren<SpawnPoint>(true);
                 if (sp != null) return sp.gameObject;
             }
         }
 
         return null;
-    }
-
-    private static CameraLockArea FindTargetAreaInScene(Scene scene, Vector2 position)
-    {
-        if (!scene.IsValid() || !scene.isLoaded) return null;
-
-        CameraLockArea fallbackArea = null;
-        foreach (GameObject root in scene.GetRootGameObjects())
-        {
-            CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
-            foreach (CameraLockArea area in areas)
-            {
-                if (fallbackArea == null) fallbackArea = area;
-
-                if (position.x >= area.MinX && position.x <= area.MaxX &&
-                    position.y >= area.MinY && position.y <= area.MaxY)
-                {
-                    return area;
-                }
-            }
-        }
-
-        return fallbackArea;
     }
 
     private static GameObject FindObjectInScene(Scene scene, string objectName)

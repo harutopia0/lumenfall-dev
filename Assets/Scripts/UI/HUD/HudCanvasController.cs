@@ -5,19 +5,18 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Controls HUD root visibility, reduced scale/offset (HudGlobalHide), and slide-in/out transitions
-    /// matching Hollow Knight's Hud Canvas Offset & HudCanvas_SlideOut.
+    /// Controls HUD root visibility, reduced scale/offset, and slide-in/out transitions.
     /// </summary>
     public class HudCanvasController : MonoBehaviour
     {
         private const float GLOBAL_HIDE_OFFSET_Y = -200f;
 
-        [Header("Hud Canvas Offset (HudGlobalHide)")]
+        [Header("Hud Canvas Offset")]
         [SerializeField] private Transform canvasOffsetTransform;
         [SerializeField] private Vector2 reducedPos = new Vector2(-2.1f, 1.2f);
         [SerializeField] private Vector2 reducedScale = new Vector2(0.85f, 0.85f);
 
-        [Header("Hud Canvas (HudCanvas_SlideOut)")]
+        [Header("Hud Canvas Slide")]
         [SerializeField] private Transform hudCanvasTransform;
         [SerializeField] private Vector3 startPosition = new Vector3(-8.71f, 6.6f, 38.1f);
         [SerializeField] private Vector3 offOffset = new Vector3(0f, 50f, 0f);
@@ -61,7 +60,7 @@ namespace Lumenfall.UI.HUD
         }
 
         /// <summary>
-        /// Globally hides or restores HUD via Hud Canvas Offset (matches HK HudGlobalHide).
+        /// Globally hides or restores HUD via Hud Canvas Offset.
         /// </summary>
         /// <param name="hidden"><c>true</c> to shift HUD off-screen; <c>false</c> to restore normal offset.</param>
         public void SetGlobalHidden(bool hidden)
@@ -72,7 +71,7 @@ namespace Lumenfall.UI.HUD
         }
 
         /// <summary>
-        /// Toggles reduced corner positioning/scaling (matches HK HudGlobalHide.IsReduced).
+        /// Toggles reduced corner positioning/scaling.
         /// </summary>
         /// <param name="reduced"><c>true</c> to apply reduced corner scale/offset; <c>false</c> for default placement.</param>
         public void SetReduced(bool reduced)

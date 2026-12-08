@@ -27,6 +27,8 @@ public class Player_SuperDashState : PlayerState
     {
     }
 
+    public bool ResumeFromSceneTransition { get; set; }
+
     /// <summary>
     /// Suspends gravity, restores air charges, flips away from wall if wall-charged, activates flight VFX, and applies burst damage.
     /// </summary>
@@ -42,7 +44,10 @@ public class Player_SuperDashState : PlayerState
         transitioningToAirBrake = false;
         hitEnemies.Clear();
 
-        if (player.wallDetected)
+        bool resumingTransition = ResumeFromSceneTransition;
+        ResumeFromSceneTransition = false;
+
+        if (!resumingTransition && player.wallDetected)
         {
             player.Flip();
         }
@@ -53,9 +58,17 @@ public class Player_SuperDashState : PlayerState
 
         launchDir = player.facingDir;
 
-        player.playerVfx.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
+        if (!resumingTransition)
+        {
+            player.playerVfx.PlaySuperDashBurstVfx(player.transform.position, player.transform.rotation, launchDir);
+            player.playerAudio?.PlaySuperDashBurst();
+        }
+        else
+        {
+            cancelableTimer = Mathf.Max(player.superDashCancelableDelay, 0.25f);
+        }
+
         player.playerVfx.SetSuperDashTrail(true);
-        player.playerAudio?.PlaySuperDashBurst();
         player.playerAudio?.SetSuperDashFlightLoop(true);
 
         if (player.health != null)
@@ -91,7 +104,7 @@ public class Player_SuperDashState : PlayerState
             cancelableTimer -= Time.deltaTime;
         }
 
-        if (cancelableTimer <= 0f && (input.Player.Jump.WasPressedThisFrame() || input.Player.SuperDash.WasPressedThisFrame()))
+        if (cancelableTimer <= 0f && !player.IsInputIgnored && (input.Player.Jump.WasPressedThisFrame() || input.Player.SuperDash.WasPressedThisFrame()))
         {
             transitioningToAirBrake = true;
             stateMachine.ChangeState(player.superDashAirBrakeState);

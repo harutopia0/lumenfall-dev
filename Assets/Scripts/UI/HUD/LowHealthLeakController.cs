@@ -4,7 +4,7 @@ using Lumenfall.Core;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Controls the Knight Damage Leak particle emitter on the Player matching Hollow Knight's Knight Damage Leak:
+    /// Controls the Player Low Health Leak particle emitter on the Player:
     /// emits only while alive at exactly 1 health mask.
     /// </summary>
     [RequireComponent(typeof(ParticleSystem))]

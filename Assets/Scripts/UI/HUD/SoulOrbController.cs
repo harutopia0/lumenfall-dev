@@ -6,7 +6,7 @@ using Lumenfall.Core;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Coordinates Hollow Knight's Soul Orb HUD hierarchy: HUD_frame animations, Liquid world-masked fluid level/tint,
+    /// Coordinates the Soul Orb HUD hierarchy: HUD_frame animations, Liquid world-masked fluid level/tint,
     /// White Flash, Eyes (threshold >= 50), Orb Full cosmic glow + pulse, Burst Anim, and Can Heal Particles (threshold >= 33).
     /// </summary>
     public class SoulOrbController : MonoBehaviour

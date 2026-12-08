@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 namespace Lumenfall.Core
@@ -106,25 +107,65 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Request to transition additively from the current room scene to another scene and spawn point.
+    /// Request to transition additively from the current room scene to another scene and entry gate.
     /// </summary>
     public readonly struct SceneTransitionEvent
     {
         /// <summary>Destination Unity scene name.</summary>
         public readonly string SceneName;
 
-        /// <summary>Target spawn point object name inside the destination scene.</summary>
+        /// <summary>Target entry gate or spawn point identifier inside the destination scene.</summary>
         public readonly string SpawnPointName;
 
+        /// <summary>Gate orientation from which the player is exiting the source scene.</summary>
+        public readonly GatePosition LeaveDirection;
+
+        /// <summary>Optional extra delay in seconds before the player enters the destination room.</summary>
+        public readonly float EntryDelay;
+
+        /// <summary>When <c>true</c>, skips the default camera/screen fade-out before activating the next scene.</summary>
+        public readonly bool PreventCameraFadeOut;
+
+        /// <summary>When <c>true</c>, forces <see cref="Resources.UnloadUnusedAssets"/> after unloading the old room.</summary>
+        public readonly bool AlwaysUnloadUnusedAssets;
+
+        /// <summary>Optional ambient audio mixer snapshot applied on transition start.</summary>
+        public readonly AudioMixerSnapshot AtmosSnapshot;
+
+        /// <summary>Optional music audio mixer snapshot applied on transition start.</summary>
+        public readonly AudioMixerSnapshot MusicSnapshot;
+
         /// <summary>
-        /// Initializes a <see cref="SceneTransitionEvent"/> payload.
+        /// Initializes a basic <see cref="SceneTransitionEvent"/> payload.
         /// </summary>
         /// <param name="sceneName">Destination scene name.</param>
-        /// <param name="spawnPointName">Spawn point object name inside the destination scene.</param>
+        /// <param name="spawnPointName">Entry gate or spawn point name inside the destination scene.</param>
         public SceneTransitionEvent(string sceneName, string spawnPointName)
+            : this(sceneName, spawnPointName, GatePosition.Unknown, 0f, false, false, null, null)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a full <see cref="SceneTransitionEvent"/> payload matching <c>TransitionPoint</c> metadata.
+        /// </summary>
+        public SceneTransitionEvent(
+            string sceneName,
+            string spawnPointName,
+            GatePosition leaveDirection,
+            float entryDelay = 0f,
+            bool preventCameraFadeOut = false,
+            bool alwaysUnloadUnusedAssets = false,
+            AudioMixerSnapshot atmosSnapshot = null,
+            AudioMixerSnapshot musicSnapshot = null)
         {
             SceneName = sceneName;
             SpawnPointName = spawnPointName;
+            LeaveDirection = leaveDirection;
+            EntryDelay = entryDelay;
+            PreventCameraFadeOut = preventCameraFadeOut;
+            AlwaysUnloadUnusedAssets = alwaysUnloadUnusedAssets;
+            AtmosSnapshot = atmosSnapshot;
+            MusicSnapshot = musicSnapshot;
         }
     }
 
@@ -413,6 +454,42 @@ namespace Lumenfall.Core
     /// Published by <see cref="Lumenfall.UI.HUD.HealthHudController"/> once all intro health masks finish appearing.
     /// </summary>
     public readonly struct HudIntroFinishedEvent
+    {
+    }
+
+    /// <summary>
+    /// Requests all active persistent items in the current scene to save state into <see cref="SceneData"/> before unloading.
+    /// </summary>
+    public readonly struct SaveLevelStateRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Requests active semi-persistent items to reset their state (on player death or bench rest).
+    /// </summary>
+    public readonly struct ResetSemiPersistentRequestedEvent
+    {
+    }
+
+    /// <summary>
+    /// Published after the player completes entering a room and regains control.
+    /// </summary>
+    public readonly struct RoomFinishedEnteringEvent
+    {
+        public readonly Scene TargetScene;
+        public readonly string SceneName;
+
+        public RoomFinishedEnteringEvent(Scene targetScene, string sceneName)
+        {
+            TargetScene = targetScene;
+            SceneName = sceneName;
+        }
+    }
+
+    /// <summary>
+    /// Published by <see cref="Player_DeadState"/> when the player death animation finishes and respawn transition should begin.
+    /// </summary>
+    public readonly struct PlayerDeathRespawnRequestedEvent
     {
     }
 }

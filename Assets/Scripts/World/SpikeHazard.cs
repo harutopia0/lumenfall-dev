@@ -29,15 +29,27 @@ public class SpikeHazard : MonoBehaviour
         Player player = other.GetComponentInParent<Player>();
         if (player == null || !player.CanTriggerSpikeHazard()) return;
 
-        Vector3 respawnPos = ResolveRespawnPosition(player.transform.position);
+        Vector3 respawnPos = ResolveRespawnPosition(player, player.transform.position);
         player.TriggerSpikeHazard(respawnPos, damage);
     }
 
-    private Vector3 ResolveRespawnPosition(Vector3 fallbackPosition)
+    /// <summary>
+    /// Resolves the hazard respawn position by checkpoint priority:
+    /// explicit override -> last HazardRespawnTrigger/gate checkpoint -> nearest marker -> room spawn -> fallback.
+    /// </summary>
+    /// <param name="player">Player contacting the hazard.</param>
+    /// <param name="fallbackPosition">Fallback world position when no checkpoint or marker exists.</param>
+    /// <returns>Safe respawn world coordinate.</returns>
+    public Vector3 ResolveRespawnPosition(Player player, Vector3 fallbackPosition)
     {
         if (overrideRespawnPoint != null)
         {
             return overrideRespawnPoint.RespawnPosition;
+        }
+
+        if (player != null && player.LastHazardRespawnPosition.HasValue)
+        {
+            return player.LastHazardRespawnPosition.Value;
         }
 
         HazardRespawnMarker nearest = HazardRespawnMarker.FindNearest(fallbackPosition);
