@@ -3,7 +3,7 @@ using Lumenfall.Core;
 
 /// <summary>
 /// Pooled physical rock pebble spawned during Hard Land impacts, bouncing off ground geometry
-/// and shrinking away after settling (matching Hollow Knight's Particle Rock Small Shrinker).
+/// and shrinking away after settling.
 /// </summary>
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(SpriteRenderer))]
 public class HardLandRockDebris : MonoBehaviour, IPoolable

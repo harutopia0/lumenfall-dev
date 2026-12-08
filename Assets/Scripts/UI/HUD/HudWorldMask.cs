@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Replicates Hollow Knight's ToJ/Mask behavior for URP 2D by feeding world-space mask bounds
+    /// Applies world-space sprite masking in URP 2D by feeding world-space mask bounds
     /// of a sub-sprite rect (soul_orb_shape) into the target Liquid renderer material.
     /// </summary>
     [ExecuteAlways]

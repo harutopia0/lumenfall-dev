@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Controls one individual Hollow Knight health mask slot: Backboard/Transition animations
+    /// Controls one individual health mask slot: Backboard/Transition animations
     /// (Empty, Appear, Break, Refill, Max Up) and child Idle loop + Max Up particle bursts.
     /// </summary>
     public class HealthMaskController : MonoBehaviour

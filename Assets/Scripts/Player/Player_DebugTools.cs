@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
 using System;
 #endif
 using UnityEngine;
@@ -13,7 +13,7 @@ using Lumenfall.Core;
 [RequireComponent(typeof(Player), typeof(Player_Health), typeof(Player_Soul))]
 public class Player_DebugTools : MonoBehaviour
 {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
     private readonly struct DebugHotkeyBinding
     {
 #if ENABLE_INPUT_SYSTEM
@@ -52,7 +52,7 @@ public class Player_DebugTools : MonoBehaviour
     private Player player;
     private Player_Health health;
     private Player_Soul soul;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
     private DebugHotkeyBinding[] bindings;
 #endif
 
@@ -61,15 +61,16 @@ public class Player_DebugTools : MonoBehaviour
         player = GetComponent<Player>();
         health = GetComponent<Player_Health>();
         soul = GetComponent<Player_Soul>();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
+        if (!Debug.isDebugBuild && !Application.isEditor) return;
         bindings = BuildHotkeyBindings();
 #endif
     }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
     private void Update()
     {
-        if (!enableDebugHotkeys || bindings == null) return;
+        if ((!Debug.isDebugBuild && !Application.isEditor) || !enableDebugHotkeys || bindings == null) return;
 
         for (int i = 0; i < bindings.Length; i++)
         {

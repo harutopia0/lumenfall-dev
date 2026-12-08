@@ -17,6 +17,30 @@ public class BreakableFloor : MonoBehaviour, IBreakable
     {
         col = GetComponent<Collider2D>();
         sr = GetComponent<SpriteRenderer>();
+
+        if (TryGetComponent<PersistentBoolItem>(out var persistentItem))
+        {
+            persistentItem.OnGetSaveState += (ref bool val) => val = isBroken;
+            persistentItem.OnSetSaveState += (bool val) =>
+            {
+                if (!val) return;
+                isBroken = true;
+                ApplyBrokenVisualState();
+            };
+        }
+    }
+
+    private void ApplyBrokenVisualState()
+    {
+        if (disableColliderOnBreak && col != null)
+        {
+            col.enabled = false;
+        }
+
+        if (sr != null)
+        {
+            sr.enabled = false;
+        }
     }
 
     public void Break(Vector2 hitPoint, Vector2 hitDirection)

@@ -98,6 +98,15 @@ public class Player_Soul : MonoBehaviour
         EventBus.Publish(new PlayerSoulChangedEvent(currentSoul, maxSoul, true, focusSoulCost, isGradual: true));
     }
 
+    /// <summary>
+    /// Clears all stored SOUL (used on death respawn and main menu reset).
+    /// </summary>
+    public void ClearSoul()
+    {
+        currentSoul = 0;
+        EventBus.Publish(new PlayerSoulChangedEvent(currentSoul, maxSoul, false, focusSoulCost, isGradual: true));
+    }
+
 #if UNITY_EDITOR
     private void OnValidate()
     {

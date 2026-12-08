@@ -32,11 +32,14 @@ public class Player_Health : Entity_Health, IHealable
     public event Action OnDamaged;
 
     /// <summary>
+    private Player ownerPlayer;
+
     /// Initializes sprite renderer reference, base health state, and starting masks.
     /// </summary>
     protected override void Awake()
     {
         base.Awake();
+        ownerPlayer = GetComponent<Player>();
         sr = GetComponentInChildren<SpriteRenderer>();
         currentMasks = 5;
     }
@@ -81,7 +84,7 @@ public class Player_Health : Entity_Health, IHealable
     /// <summary>
     /// Gets whether combat or spell invincibility currently blocks incoming hit damage.
     /// </summary>
-    public bool IsInvincible => isInvincible || isSpellInvincible;
+    public bool IsInvincible => isInvincible || isSpellInvincible || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
 
     /// <summary>
     /// Enables or disables spell-granted invincibility (for example during Desolate Dive).
@@ -99,7 +102,7 @@ public class Player_Health : Entity_Health, IHealable
     /// <param name="damageDealer">Transform of the attacking entity used to compute knockback direction.</param>
     public override void TakeDamage(float damage, Transform damageDealer)
     {
-        if (isDead || isInvincible || isSpellInvincible) return;
+        if (isDead || IsInvincible) return;
 
         base.TakeDamage(damage, damageDealer);
 
@@ -146,6 +149,34 @@ public class Player_Health : Entity_Health, IHealable
         if (isDead || currentMasks >= maxMasks) return;
 
         currentMasks = Mathf.Min(currentMasks + maskAmount, maxMasks);
+        EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
+    }
+
+    /// <summary>
+    /// Restores all masks when resting at a <see cref="RestBench"/>.
+    /// </summary>
+    public void HealToFull()
+    {
+        if (isDead || currentMasks >= maxMasks) return;
+
+        currentMasks = maxMasks;
+        EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
+    }
+
+    /// <summary>
+    /// Resets masks and invincibility flags for a clean new gameplay session.
+    /// </summary>
+    public void ResetToFullForNewSession()
+    {
+        StopAllCoroutines();
+        isDead = false;
+        isInvincible = false;
+        isSpellInvincible = false;
+        currentMasks = maxMasks;
+        if (sr != null)
+        {
+            sr.enabled = true;
+        }
         EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
     }
 

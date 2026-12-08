@@ -6,7 +6,7 @@ using Lumenfall.Core;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Coordinates Health Mask 1..N transitions (Appear, Break, Refill, Max Up) and Hollow Knight's Low Health FX
+    /// Coordinates Health Mask 1..N transitions (Appear, Break, Refill, Max Up) and Low Health FX
     /// (Vignette scale/pulse 7s, ambient particles rate 18, and Mask 1 shake) via EventBus.
     /// </summary>
     public class HealthHudController : MonoBehaviour
@@ -121,7 +121,7 @@ namespace Lumenfall.UI.HUD
         }
 
         /// <summary>
-        /// Triggers the staggered Hollow Knight Health Appear sequence (<paramref name="baseDelay"/> + maskNumber * 0.2s).
+        /// Triggers the staggered Health Appear sequence (<paramref name="baseDelay"/> + maskNumber * 0.2s).
         /// </summary>
         /// <param name="baseDelay">Base pause in scaled seconds matching health_display's Appear Pause baseline.</param>
         public void PlayIntroAppear(float baseDelay = APPEAR_BASE_DELAY)

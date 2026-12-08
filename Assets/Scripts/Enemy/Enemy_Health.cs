@@ -39,6 +39,18 @@ public class Enemy_Health : Entity_Health
         base.Awake();
         enemy = GetComponent<Enemy>();
         currentHp = maxHp;
+
+        if (TryGetComponent<PersistentBoolItem>(out var persistentItem))
+        {
+            persistentItem.OnGetSaveState += (ref bool val) => val = isDead;
+            persistentItem.OnSetSaveState += (bool val) =>
+            {
+                if (!val) return;
+                isDead = true;
+                currentHp = 0f;
+                gameObject.SetActive(false);
+            };
+        }
     }
 
     private void Update()

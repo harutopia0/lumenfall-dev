@@ -121,6 +121,25 @@ public class Player : Entity
     /// <summary>Opening intro ground wake-up state.</summary>
     public Player_WakeUpGroundState wakeUpGroundState { get; private set; }
 
+    /// <summary>Cross-scene transition state handling exit/entry velocity, pit leaps, and carryover.</summary>
+    public Player_SceneTransitionState sceneTransitionState { get; private set; }
+
+    /// <summary>Bench sitting, resting, and wake-up state.</summary>
+    public Player_RestBenchState restBenchState { get; private set; }
+
+    public bool IsInSceneTransition => stateMachine != null && stateMachine.currentState == sceneTransitionState;
+    public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
+    public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
+    public bool IsInputIgnored { get; private set; }
+    public bool IsEnteringFromTransition { get; set; }
+    public bool ExitedSuperDashing { get; set; }
+    public float ExitedSuperDashRelativeY { get; set; }
+    public bool ExitedDive { get; set; }
+    public bool ForceHardLandOnEntry { get; set; }
+    public bool NearBench { get; private set; }
+    public RestBench CurrentBench { get; private set; }
+    public TransitionPoint CurrentDoor { get; private set; }
+
     /// <summary>
     /// Maximum horizontal walking speed.
     /// </summary>
@@ -155,7 +174,7 @@ public class Player : Entity
     /// <summary>Duration in seconds of the grounded hard-landing recovery lock.</summary>
     public float hardLandingTime = 0.8f;
 
-    /// <summary>Maximum downward fall speed matching Hollow Knight's MAX_FALL_VELOCITY.</summary>
+    /// <summary>Maximum downward fall speed clamp.</summary>
     public float maxFallSpeed = 20f;
 
     [Tooltip("Continuous camera rumble trauma intensity active while falling past bigFallTime.")]
@@ -301,6 +320,20 @@ public class Player : Entity
     private bool isFallRumbleActive;
 
     /// <summary>
+    /// Gets the last recorded safe hazard respawn coordinate (updated by <see cref="HazardRespawnTrigger"/> and room entry gates).
+    /// </summary>
+    public Vector3? LastHazardRespawnPosition { get; private set; }
+
+    /// <summary>
+    /// Records a safe world-space respawn position used when touching spikes or environmental hazards.
+    /// </summary>
+    /// <param name="position">World-space safe ground respawn coordinate.</param>
+    public void SetHazardRespawn(Vector3 position)
+    {
+        LastHazardRespawnPosition = position;
+    }
+
+    /// <summary>
     /// Initializes player components, input bindings, default gravity, and all FSM states.
     /// </summary>
     protected override void Awake()
@@ -354,6 +387,8 @@ public class Player : Entity
         hurtState = new Player_HurtState(this, stateMachine, "hurt");
         hazardRespawnState = new Player_HazardRespawnState(this, stateMachine, "hazardRespawn");
         wakeUpGroundState = new Player_WakeUpGroundState(this, stateMachine, "wakeUpGround");
+        sceneTransitionState = new Player_SceneTransitionState(this, stateMachine, string.Empty);
+        restBenchState = new Player_RestBenchState(this, stateMachine, string.Empty);
     }
 
     /// <summary>
@@ -366,7 +401,7 @@ public class Player : Entity
         else
             coyoteTimer -= Time.deltaTime;
 
-        if (input.Player.Jump.WasPressedThisFrame())
+        if (!IsInputIgnored && input.Player.Jump.WasPressedThisFrame())
             jumpBufferTimer = jumpBufferTime;
         else
             jumpBufferTimer -= Time.deltaTime;
@@ -411,7 +446,9 @@ public class Player : Entity
             && current != diveFallState
             && current != spikeHitState
             && current != deadState
-            && current != wakeUpGroundState;
+            && current != wakeUpGroundState
+            && current != sceneTransitionState
+            && current != restBenchState;
     }
 
     /// <summary>Returns <c>true</c> when the nail attack cooldown has elapsed.</summary>
@@ -460,7 +497,9 @@ public class Player : Entity
     /// </summary>
     public bool ShouldHardLand()
     {
-        if (fallTimer < bigFallTime) return false;
+        bool forced = ForceHardLandOnEntry;
+        ForceHardLandOnEntry = false;
+        if (!forced && fallTimer < bigFallTime) return false;
 
         Vector2 feet = GetFeetPosition();
         ContactFilter2D filter = new ContactFilter2D
@@ -502,6 +541,249 @@ public class Player : Entity
         if (facingDirection != defaultFacing)
         {
             Flip();
+        }
+    }
+
+    /// <summary>
+    /// Ensures the player faces the requested horizontal direction.
+    /// </summary>
+    public void SetFacing(FacingDirection direction)
+    {
+        if (facingDirection != direction)
+        {
+            Flip();
+        }
+    }
+
+    /// <summary>
+    /// Clears any active long-fall camera rumble.
+    /// </summary>
+    public void ClearKnockback()
+    {
+        ResetKnockback();
+    }
+
+    public void ZeroVelocity()
+    {
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+        }
+    }
+
+    public void ClearFallRumble()
+    {
+        if (isFallRumbleActive)
+        {
+            isFallRumbleActive = false;
+            EventBus.Publish(new CameraRumbleEvent(false, 0f));
+        }
+    }
+
+    public void SetNearBench(bool isNear, RestBench bench)
+    {
+        NearBench = isNear;
+        CurrentBench = isNear ? bench : (CurrentBench == bench ? null : CurrentBench);
+    }
+
+    public void SetNearDoor(bool isNear, TransitionPoint door)
+    {
+        if (isNear)
+        {
+            CurrentDoor = door;
+        }
+        else if (CurrentDoor == door)
+        {
+            CurrentDoor = null;
+        }
+    }
+
+    /// <summary>
+    /// Ignores player ability/jump/dash inputs without disabling the input asset,
+    /// allowing held directional movement to remain readable across scene transitions.
+    /// </summary>
+    public void SetInputIgnored(bool ignored)
+    {
+        IsInputIgnored = ignored;
+    }
+
+    /// <summary>
+    /// Transitions the player into <see cref="sceneTransitionState"/> when leaving a room through a gate.
+    /// </summary>
+    public void LeaveScene(GatePosition leaveDirection)
+    {
+        if (stateMachine == null || sceneTransitionState == null) return;
+
+        EntityState previousState = stateMachine.currentState;
+        ExitedSuperDashing = previousState == superDashState;
+        ExitedDive = previousState == diveFallState;
+        ExitedSuperDashRelativeY = (ExitedSuperDashing && TransitionPoint.LastEntered != null)
+            ? transform.position.y - TransitionPoint.LastEntered.transform.position.y
+            : 0f;
+
+        jumpBufferTimer = 0f;
+        coyoteTimer = 0f;
+        SetInputIgnored(true);
+        playerAudio?.SetFallingLoop(false);
+        ClearFallRumble();
+
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(sceneTransitionState);
+        sceneTransitionState.ConfigureExit(leaveDirection, previousState);
+    }
+
+    /// <summary>
+    /// Enters <see cref="superDashState"/> seamlessly from a scene transition without flipping or re-playing burst VFX.
+    /// </summary>
+    public void EnterCarryoverSuperDash()
+    {
+        if (stateMachine == null || superDashState == null) return;
+
+        superDashState.ResumeFromSceneTransition = true;
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(superDashState);
+        anim?.Play("playerSuperDash", 0, 0f);
+    }
+
+    /// <summary>
+    /// Enters <see cref="diveFallState"/> seamlessly from a scene transition without re-playing cast SFX.
+    /// </summary>
+    public void EnterCarryoverDiveFall()
+    {
+        if (stateMachine == null || diveFallState == null) return;
+
+        diveFallState.ResumeFromSceneTransition = true;
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(diveFallState);
+        anim?.Play("playerDiveFall", 0, 0f);
+    }
+
+    /// <summary>
+    /// Places the player into <see cref="sceneTransitionState"/> at <paramref name="enterGate"/> before fade-in begins.
+    /// </summary>
+    public void PrepareEnterScene(TransitionPoint enterGate)
+    {
+        if (stateMachine == null || sceneTransitionState == null) return;
+
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(sceneTransitionState);
+        sceneTransitionState.PlaceAtGate(enterGate);
+    }
+
+    /// <summary>
+    /// Finalizes room entry, restores input (including continuous horizontal hold), and updates hazard respawn.
+    /// </summary>
+    public void FinishedEnteringScene(
+        EntityState nextState,
+        bool setHazardRespawn = true,
+        Vector3? hazardRespawnOverride = null,
+        bool keepCurrentState = false)
+    {
+        IsEnteringFromTransition = false;
+        SetInputIgnored(false);
+        if (input != null)
+        {
+            input.Enable();
+            moveInput = input.Player.Movement.ReadValue<Vector2>();
+        }
+
+        canAirDash = true;
+        canDoubleJump = true;
+        ResetFallTimer();
+
+        if (setHazardRespawn)
+        {
+            SetHazardRespawn(hazardRespawnOverride ?? transform.position);
+        }
+
+        if (!keepCurrentState)
+        {
+            EntityState resolvedState = nextState ?? (Mathf.Abs(moveInput.x) > 0.01f ? (EntityState)runState : idleState);
+            if (resolvedState == runState && Mathf.Abs(moveInput.x) > 0.01f)
+            {
+                SetFacing(moveInput.x > 0f ? FacingDirection.Right : FacingDirection.Left);
+            }
+
+            stateMachine.canChangeState = true;
+            stateMachine.ChangeState(resolvedState);
+        }
+    }
+
+    /// <summary>
+    /// Enters <see cref="restBenchState"/> on the specified <see cref="RestBench"/>.
+    /// </summary>
+    public void EnterBench(RestBench bench, bool respawnResting = false)
+    {
+        if (bench == null || stateMachine == null || restBenchState == null) return;
+
+        CurrentBench = bench;
+        NearBench = true;
+        restBenchState.RespawnResting = respawnResting;
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(restBenchState);
+    }
+
+    /// <summary>
+    /// Raycasts downward from (<paramref name="x"/>, <paramref name="startY"/>) against <see cref="Entity.whatIsGround"/>
+    /// and returns the root Y coordinate that places the collider's feet flush on the floor.
+    /// </summary>
+    public float FindGroundPointY(float x, float startY, float maxDistance = 12f, float? fallbackY = null)
+    {
+        float probeY = startY;
+        float remaining = maxDistance;
+        for (int attempt = 0; attempt < 4 && remaining > 0.1f; attempt++)
+        {
+            RaycastHit2D hit = Physics2D.Raycast(new Vector2(x, probeY), Vector2.down, remaining, whatIsGround);
+            if (hit.collider == null) break;
+            if (hit.fraction > 0f)
+            {
+                return hit.point.y + GetColliderFeetOffset();
+            }
+
+            probeY -= 0.5f;
+            remaining -= 0.5f;
+        }
+
+        return fallbackY ?? startY;
+    }
+
+    /// <summary>
+    /// Finds the nearest grounded player root position directly below <paramref name="startPoint"/>.
+    /// </summary>
+    public Vector2 FindGroundPoint(Vector2 startPoint, float maxDistance = 12f)
+    {
+        return new Vector2(startPoint.x, FindGroundPointY(startPoint.x, startPoint.y + 1f, maxDistance));
+    }
+
+    /// <summary>
+    /// Resets session-level player state when returning to the main menu.
+    /// </summary>
+    public void ResetSessionState()
+    {
+        IsEnteringFromTransition = false;
+        SetInputIgnored(false);
+        ExitedSuperDashing = false;
+        ExitedSuperDashRelativeY = 0f;
+        ExitedDive = false;
+        ForceHardLandOnEntry = false;
+        NearBench = false;
+        CurrentBench = null;
+        CurrentDoor = null;
+
+        playerAudio?.StopAllLoops();
+        ClearFallRumble();
+        ResetKnockback();
+        ResetFallTimer();
+        ClearBufferedInputs();
+
+        health?.ResetToFullForNewSession();
+        soul?.ClearSoul();
+
+        if (rb != null)
+        {
+            rb.simulated = true;
+            rb.gravityScale = defaultGravityScale;
+            rb.linearVelocity = Vector2.zero;
         }
     }
 
@@ -567,6 +849,8 @@ public class Player : Entity
                stateMachine.currentState != deadState &&
                stateMachine.currentState != spikeHitState &&
                stateMachine.currentState != hazardRespawnState &&
+               stateMachine.currentState != sceneTransitionState &&
+               stateMachine.currentState != restBenchState &&
                health != null &&
                !health.IsDead;
     }
@@ -597,6 +881,7 @@ public class Player : Entity
         if (health == null || !health.IsDead) return;
 
         health.Revive();
+        soul?.ClearSoul();
         ResetKnockback();
         playerAudio?.StopAllLoops();
 
@@ -664,7 +949,8 @@ public class Player : Entity
         if (health == null || health.IsDead || stateMachine == null) return;
         if (stateMachine.currentState == deadState ||
             stateMachine.currentState == spikeHitState ||
-            stateMachine.currentState == hazardRespawnState)
+            stateMachine.currentState == hazardRespawnState ||
+            stateMachine.currentState == sceneTransitionState)
         {
             return;
         }

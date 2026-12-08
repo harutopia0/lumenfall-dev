@@ -23,7 +23,7 @@ public class Player_FocusChargeState : Player_FocusState
     public override void Enter()
     {
         base.Enter();
-        BeginSoulDrain(player.focusChargeTime, FOCUS_STARTUP_DURATION);
+        BeginSoulDrain(player.focusChargeTime, FOCUS_STARTUP_DURATION, FIRST_REACTION_GRACE_DURATION);
         player.playerVfx.SetFocusCharging(true);
         player.playerAudio?.SetFocusChargingLoop(true);
     }
@@ -37,7 +37,14 @@ public class Player_FocusChargeState : Player_FocusState
 
         if (stateMachine.currentState != this) return;
 
-        if (!input.Player.Focus.IsPressed() || !StepSoulDrain(Time.deltaTime))
+        if (!input.Player.Focus.IsPressed())
+        {
+            RefundIfWithinReactionGrace();
+            stateMachine.ChangeState(player.focusEndState);
+            return;
+        }
+
+        if (!StepSoulDrain(Time.deltaTime))
         {
             stateMachine.ChangeState(player.focusEndState);
             return;

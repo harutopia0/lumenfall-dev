@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Describes one packed tk2d-style frame inside a texture atlas, including upright mesh extents and transposed packing flag.
+    /// Describes one packed frame inside a sprite atlas, including upright mesh extents and transposed packing flag.
     /// </summary>
     [Serializable]
     public struct HudAtlasFrameSpec
@@ -31,7 +31,7 @@ namespace Lumenfall.UI.HUD
     }
 
     /// <summary>
-    /// Renders atlas frames using cached quad meshes that preserve tk2d flipped-UV packing without mutating source PNGs.
+    /// Renders atlas frames using cached quad meshes that preserve flipped-UV packing without mutating source PNGs.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class HudAtlasQuadAnimator : MonoBehaviour
@@ -249,7 +249,7 @@ namespace Lumenfall.UI.HUD
                 }
                 else
                 {
-                    // Auto-chain Fill -> Idle when a non-looping clip finishes, matching HK tk2d wrapMode=Once + Idle follow-up
+                    // Auto-chain Fill -> Idle when a non-looping clip finishes
                     if (clipLookup.TryGetValue("Idle", out HudAtlasClipSpec idleClip) && idleClip != activeClip)
                     {
                         activeClip = idleClip;

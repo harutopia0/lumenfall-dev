@@ -22,7 +22,7 @@ public static class HudRebuilder
     private const string MainCamPrefabPath = "Assets/Prefabs/Main Camera.prefab";
     private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
 
-    [MenuItem("Lumenfall/HUD/Rebuild HK HUD")]
+    [MenuItem("Lumenfall/HUD/Rebuild HUD")]
     public static void BuildAll()
     {
         EnsureFolder(MaterialsDir);
@@ -72,7 +72,7 @@ public static class HudRebuilder
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[HudRebuilder] Successfully rebuilt HK HUD in Core_Persistent.unity.");
+        Debug.Log("[HudRebuilder] Successfully rebuilt HUD in Core_Persistent.unity.");
     }
 
     private static void ConfigureTextures()
@@ -248,7 +248,7 @@ public static class HudRebuilder
             new HudSpriteClip { name = "Health Idle", frames = idleSprites, fps = 20f, loop = true, loopStart = 0 }
         });
 
-        // Child: Max Up particle container (matches Health 1 -> Max Up -> Max Up 1 & 2 in export_alt: exact wz = -9.135, above Pulse/Burst (-5.0), below Can Heal (-10.0))
+        // Child: Max Up particle container (wz = -9.135, above Pulse/Burst (-5.0), below Can Heal (-10.0))
         GameObject maxUpGo = new GameObject("Max Up");
         maxUpGo.layer = UiLayer;
         maxUpGo.transform.SetParent(root.transform, false);
@@ -368,7 +368,7 @@ public static class HudRebuilder
         GameObject leakGo = new GameObject("Knight Damage Leak");
         leakGo.layer = contents.layer;
         leakGo.transform.SetParent(contents.transform, false);
-        // Matches export_alt Knight/Low Health Leak: same layer/order as Knight, slightly behind sprite (+Z) so dark smoke emerges behind silhouette
+        // Same sorting layer/order as Player, slightly behind sprite (+Z) so dark smoke emerges behind silhouette
         leakGo.transform.localPosition = new Vector3(0f, -0.2f, 0.0001f);
         leakGo.transform.localEulerAngles = new Vector3(-90f, 0f, 0f);
         leakGo.transform.localScale = new Vector3(1f, 0.3f, 1f);
@@ -541,7 +541,7 @@ public static class HudRebuilder
         whiteFlashSr.sortingOrder = 12;
         whiteFlashSr.enabled = false;
 
-        // 3c. Orb Full + Pulse Sprite (HK soul_orb_glow0000: 130x125@100PPU * 1.5824263 => world 2.05715 x 1.97803)
+        // 3c. Orb Full + Pulse Sprite (soul_orb_glow0000: 130x125@100PPU * 1.5824263 => world 2.05715 x 1.97803)
         GameObject orbFullGo = new GameObject("Orb Full");
         orbFullGo.layer = UiLayer;
         orbFullGo.transform.SetParent(soulOrbGo.transform, false);
@@ -569,7 +569,7 @@ public static class HudRebuilder
         float pulseHighAlpha = hasMultipleGlowFrames ? 1f : 0.28f;
         orbFullGo.SetActive(false);
 
-        // 3d. Eyes (tk2d flipped=1 sprite from HUD Cln.png: [152] soul_orb_eyes)
+        // 3d. Eyes (flipped=1 sprite from HUD Cln.png: [152] soul_orb_eyes)
         GameObject eyesGo = new GameObject("Eyes");
         eyesGo.layer = UiLayer;
         eyesGo.transform.SetParent(soulOrbGo.transform, false);
@@ -596,7 +596,7 @@ public static class HudRebuilder
             Array.Empty<HudAtlasClipSpec>(),
             cloneMaterialForMask: false);
 
-        // 3e. HUD_frame (HK pos=(0.12, 0.92, -1.853); 018-hud-frame offset (0, -0.046875), 050-hud-frame-idle offset (0, -0.0390625))
+        // 3e. HUD_frame (pos=(0.12, 0.92, -1.853); 018-hud-frame offset (0, -0.046875), 050-hud-frame-idle offset (0, -0.0390625))
         GameObject frameGo = new GameObject("HUD_frame");
         frameGo.layer = UiLayer;
         frameGo.transform.SetParent(soulOrbGo.transform, false);
@@ -613,7 +613,7 @@ public static class HudRebuilder
             new HudSpriteClip { name = "HUD Frame Idle", frames = hudFrameIdleSprites, fps = 30f, loop = true, localOffset = new Vector2(0f, -0.0390625f) }
         });
 
-        // 3f. Burst Anim (HK (-0.71500754, 0.4318241, -5) + scale 2 * 017-soul-burst cell reqOff (0, +0.1875) => y=0.8068241)
+        // 3f. Burst Anim ((-0.71500754, 0.4318241, -5) + scale 2 * 017-soul-burst cell reqOff (0, +0.1875) => y=0.8068241)
         GameObject burstGo = new GameObject("Burst Anim");
         burstGo.layer = UiLayer;
         burstGo.transform.SetParent(soulOrbGo.transform, false);

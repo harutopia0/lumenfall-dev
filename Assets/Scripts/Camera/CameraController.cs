@@ -72,6 +72,7 @@ public class CameraController : Singleton<CameraController>
     private float currentFallLeadOffset;
     private Vector2 logicalPosition;
     private bool hasLogicalPosition;
+    private bool isFrozen;
 
     /// <summary>
     /// Initializes singleton registration, sibling camera components, and initial target references.
@@ -166,10 +167,63 @@ public class CameraController : Singleton<CameraController>
     }
 
     /// <summary>
+    /// Freezes camera tracking in place during scene fade-out so it does not follow the player past room edges.
+    /// </summary>
+    public void FreezeInPlace()
+    {
+        isFrozen = true;
+    }
+
+    /// <summary>
+    /// Resumes camera tracking after a freeze.
+    /// </summary>
+    public void Unfreeze()
+    {
+        isFrozen = false;
+    }
+
+    /// <summary>
+    /// Clears tracked lock areas when unloading the previous room scene.
+    /// </summary>
+    public void ClearAreasOnUnload()
+    {
+        areaResolver?.ClearAllAreas();
+    }
+
+    /// <summary>
+    /// Unfreezes the camera and snaps to the player inside the new room bounds before fading in.
+    /// </summary>
+    /// <param name="forceDirect"><c>true</c> for horizontal gate entry; <c>false</c> to include a slight facing offset.</param>
+    public void PositionToHero(bool forceDirect)
+    {
+        isFrozen = false;
+        EnsureTargetReferences();
+        if (target == null) return;
+        if (cam == null) cam = GetComponent<Camera>();
+
+        areaResolver.CancelTransition();
+        scouting.Reset();
+        currentFallLeadOffset = 0f;
+
+        Vector2 basePos = (Vector2)target.position + targetOffset;
+        if (!forceDirect && player != null)
+        {
+            basePos.x += player.facingDir * 1f;
+        }
+
+        Vector2 clamped = areaResolver.ClampToCurrentArea(basePos, cam, target, cameraDistanceZ);
+        logicalPosition = clamped;
+        hasLogicalPosition = true;
+        transform.position = new Vector3(clamped.x, clamped.y, cameraDistanceZ);
+        transform.localRotation = Quaternion.identity;
+    }
+
+    /// <summary>
     /// Cancels active room transitions and scouting offsets, snapping immediately to the clamped target position.
     /// </summary>
     public void SnapToTarget()
     {
+        isFrozen = false;
         EnsureTargetReferences();
         if (target == null) return;
 
@@ -188,6 +242,8 @@ public class CameraController : Singleton<CameraController>
 
     private void LateUpdate()
     {
+        if (isFrozen) return;
+
         EnsureTargetReferences();
         if (target == null) return;
         if (cam == null) cam = GetComponent<Camera>();

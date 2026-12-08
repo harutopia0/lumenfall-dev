@@ -25,6 +25,8 @@ public class Player_DiveFallState : PlayerState
     {
     }
 
+    public bool ResumeFromSceneTransition { get; set; }
+
     /// <summary>
     /// Clears hit tracking, locks downward plunge speed, and grants spell i-frames.
     /// </summary>
@@ -32,13 +34,22 @@ public class Player_DiveFallState : PlayerState
     {
         base.Enter();
 
-        hitTargets.Clear();
+        bool resumingTransition = ResumeFromSceneTransition;
+        if (!resumingTransition)
+        {
+            hitTargets.Clear();
+        }
+        ResumeFromSceneTransition = false;
+
         rb.gravityScale = 0f;
         rb.linearVelocity = new Vector2(0f, player.spells.DiveFallSpeed);
 
         player.health.SetInvincible(true);
         player.playerVfx.SetDiveTrailVfx(true);
-        player.playerAudio?.PlayDiveFall();
+        if (!resumingTransition)
+        {
+            player.playerAudio?.PlayDiveFall();
+        }
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Lumenfall.UI.HUD
 {
     /// <summary>
-    /// Serializable sprite sequence clip with Hollow Knight tk2d playback semantics.
+    /// Serializable sprite sequence clip for frame-based HUD playback.
     /// </summary>
     [Serializable]
     public class HudSpriteClip

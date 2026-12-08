@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Coordinates Hollow Knight-style Hard Land VFX: single ground impact-lines flash,
+/// Coordinates Hard Land VFX: single ground impact-lines flash,
 /// back and front expanding dust clouds, and flung physical rock debris particles.
 /// </summary>
 [RequireComponent(typeof(PooledObject))]
