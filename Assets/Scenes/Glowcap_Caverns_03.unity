@@ -3705,7 +3705,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 32ac4852c6af4c80b0c9df2aa583fd5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Lumenfall::HazardRespawnMarker
-  respawnFacingRight: 1
   showGizmos: 1
   gizmoColor: {r: 0.2, g: 0.95, b: 0.75, a: 0.35}
   playerSprite: {fileID: 21300000, guid: db972a9764414674e9a1fd1e5b4ec5e1, type: 3}
@@ -27569,6 +27568,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5090102614649292168, guid: 7f7d29cac4d6df043a318648fba8b6cc, type: 3}
   m_PrefabInstance: {fileID: 314377573}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &318718572
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 318718573}
+  - component: {fileID: 318718574}
+  m_Layer: 0
+  m_Name: Hazard Respawn Marker
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &318718573
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 318718572}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.5, y: 3.75, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1619559347}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &318718574
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 318718572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32ac4852c6af4c80b0c9df2aa583fd5c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lumenfall::HazardRespawnMarker
+  showGizmos: 1
+  gizmoColor: {r: 0.2, g: 0.95, b: 0.75, a: 0.35}
+  playerSprite: {fileID: 21300000, guid: db972a9764414674e9a1fd1e5b4ec5e1, type: 3}
+  visualScale: {x: 1.25, y: 1.25}
+  visualOffset: {x: 0, y: 0}
 --- !u!1001 &318977150
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -49479,6 +49527,7 @@ Transform:
   m_Children:
   - {fileID: 1728665835}
   - {fileID: 2047673536}
+  - {fileID: 1619559347}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &592434975
@@ -160846,7 +160895,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 32ac4852c6af4c80b0c9df2aa583fd5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Lumenfall::HazardRespawnMarker
-  respawnFacingRight: 1
   showGizmos: 1
   gizmoColor: {r: 0.2, g: 0.95, b: 0.75, a: 0.35}
   playerSprite: {fileID: 21300000, guid: db972a9764414674e9a1fd1e5b4ec5e1, type: 3}
@@ -191402,6 +191450,118 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5090102614649292168, guid: 7f7d29cac4d6df043a318648fba8b6cc, type: 3}
   m_PrefabInstance: {fileID: 1618547668}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1619559346
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1619559347}
+  - component: {fileID: 1619559349}
+  - component: {fileID: 1619559348}
+  m_Layer: 0
+  m_Name: bot1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1619559347
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1619559346}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 103, y: -0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 318718573}
+  m_Father: {fileID: 590610914}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1619559348
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1619559346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31e47e3eb4a0e8e4d89ba14501c5bb81, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lumenfall::TransitionPoint
+  isADoor: 0
+  dontWalkOutOfDoor: 0
+  doorPromptMarker: {fileID: 0}
+  doorPromptActionText: ENTER
+  doorPromptKeyText: W
+  entryDelay: 0
+  alwaysEnterRight: 1
+  alwaysEnterLeft: 0
+  hardLandOnExit: 0
+  targetScene: Ribhaven_03
+  entryPoint: top1
+  entryOffset: {x: 0, y: 0}
+  alwaysUnloadUnusedAssets: 0
+  nonHazardGate: 0
+  respawnMarker: {fileID: 318718573}
+  atmosSnapshot: {fileID: 0}
+  enviroSnapshot: {fileID: 0}
+  actorSnapshot: {fileID: 0}
+  musicSnapshot: {fileID: 0}
+  customFade: 0
+--- !u!61 &1619559349
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1619559346}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 6, y: 2}
+  m_EdgeRadius: 0
 --- !u!1001 &1619861291
 PrefabInstance:
   m_ObjectHideFlags: 0
