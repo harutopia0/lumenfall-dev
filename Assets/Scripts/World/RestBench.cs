@@ -15,8 +15,16 @@ public class RestBench : MonoBehaviour
     [Header("Optional Prompt UI")]
     [SerializeField] private PromptMarker promptMarker;
     [SerializeField] private string promptActionText = "REST";
-    [SerializeField] private string promptKeyText = "W";
+    [SerializeField] private string promptKeyText = "";
     [SerializeField] private GameObject promptObject;
+
+    [Header("Gizmos")]
+    [Tooltip("Toggles always-visible bench wireframe, sit anchor preview, and label in the Scene view.")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
 
     public PromptMarker PromptMarker => promptMarker;
     public Vector2 SitOffset => sitOffset;
@@ -132,5 +140,75 @@ public class RestBench : MonoBehaviour
     public FacingDirection GetSitFacingDirection()
     {
         return sitFacingRight ? FacingDirection.Right : FacingDirection.Left;
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawBenchGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawBenchGizmos(selected: true);
+    }
+
+    private void DrawBenchGizmos(bool selected)
+    {
+        Color baseColor = new Color(0.25f, 0.85f, 1f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(
+            transform,
+            col,
+            wireColor,
+            fillColor,
+            selected,
+            null,
+            wireColor);
+
+        if (selected)
+        {
+            Vector3 sitPos = GetSitPosition(null);
+            if ((sitPos - center).sqrMagnitude > 0.0001f)
+            {
+                Gizmos.color = new Color(baseColor.r, baseColor.g, baseColor.b, 0.65f);
+                Gizmos.DrawLine(center, sitPos);
+            }
+
+            Gizmos.color = new Color(baseColor.r, baseColor.g, baseColor.b, 0.35f);
+            Gizmos.DrawSphere(sitPos, 0.1f);
+            Gizmos.color = wireColor;
+            Gizmos.DrawWireSphere(sitPos, 0.14f);
+        }
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+
+            bool hasPrompt = promptMarker != null || promptObject != null;
+            string labelText = hasPrompt
+                ? $"[BENCH] {gameObject.name}"
+                : $"[BENCH] {gameObject.name}\n(no prompt)";
+
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }
