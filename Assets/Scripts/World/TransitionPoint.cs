@@ -55,7 +55,15 @@ public class TransitionPoint : MonoBehaviour
     public AudioMixerSnapshot musicSnapshot;
     public bool customFade;
 
+    [Header("Gizmos")]
+    [Tooltip("Toggles always-visible gate wireframe, respawn link, and destination label in the Scene view.")]
+    [SerializeField] private bool showGizmos = true;
+
     private bool isTransitioning;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
 
     private void Start()
     {
@@ -288,5 +296,71 @@ public class TransitionPoint : MonoBehaviour
             alwaysUnloadUnusedAssets,
             atmosSnapshot,
             musicSnapshot));
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawGateGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawGateGizmos(selected: true);
+    }
+
+    private void DrawGateGizmos(bool selected)
+    {
+        Color baseColor = isADoor
+            ? new Color(0.85f, 0.35f, 1f, 1f)
+            : new Color(1f, 0.55f, 0.1f, 1f);
+
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+        Color lineColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 0.95f : 0.7f);
+
+        Collider2D col = GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(
+            transform,
+            col,
+            wireColor,
+            fillColor,
+            selected,
+            respawnMarker,
+            lineColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+
+            string prefix = isADoor ? $"[DOOR] {gameObject.name}" : gameObject.name;
+            string labelText;
+            if (!string.IsNullOrEmpty(targetScene))
+            {
+                string dest = string.IsNullOrEmpty(entryPoint) ? targetScene : $"{targetScene} -> {entryPoint}";
+                labelText = $"{prefix}\n-> {dest}";
+            }
+            else
+            {
+                labelText = $"{prefix}\n(unlinked)";
+            }
+
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }
