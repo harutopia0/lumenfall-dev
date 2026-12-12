@@ -8,6 +8,7 @@ using UnityEngine;
 public class Enemy_PatrolState : EnemyState
 {
     private readonly Func<EnemyState> getPauseState;
+    private readonly Func<EnemyState> getTurnState;
     private readonly Func<bool> tryEnterAggro;
     private float turnCooldownTimer;
 
@@ -24,21 +25,24 @@ public class Enemy_PatrolState : EnemyState
         StateMachine stateMachine,
         string animBoolName,
         Func<EnemyState> getPauseState = null,
-        Func<bool> tryEnterAggro = null) : base(enemy, stateMachine, animBoolName)
+        Func<bool> tryEnterAggro = null,
+        Func<EnemyState> getTurnState = null) : base(enemy, stateMachine, animBoolName)
     {
         this.getPauseState = getPauseState;
         this.tryEnterAggro = tryEnterAggro;
+        this.getTurnState = getTurnState;
     }
 
     /// <summary>
-    /// Corrects starting direction if spawned directly against a wall or ledge.
+    /// Corrects starting direction if spawned directly against a wall or ledge while grounded.
     /// </summary>
     public override void Enter()
     {
         base.Enter();
         turnCooldownTimer = 0f;
 
-        if (enemy.wallDetected || !enemy.HasGroundAhead())
+        bool isGrounded = enemy.groundDetected || enemy.HasGroundFloorContact();
+        if (enemy.wallDetected || (isGrounded && !enemy.HasGroundAhead()))
         {
             enemy.Flip();
             turnCooldownTimer = enemy.TurnCooldown;
@@ -67,16 +71,32 @@ public class Enemy_PatrolState : EnemyState
             turnCooldownTimer -= Time.deltaTime;
         }
 
-        enemy.SetMovementVelocity(enemy.MoveSpeed * enemy.facingDir, rb.linearVelocity.y, allowFlip: false);
-
-        if (turnCooldownTimer <= 0f && (enemy.wallDetected || !enemy.HasGroundAhead()))
+        bool isGrounded = enemy.groundDetected || enemy.HasGroundFloorContact();
+        if (turnCooldownTimer <= 0f && (enemy.wallDetected || (isGrounded && !enemy.HasGroundAhead())))
         {
             HandleEdgeOrWall();
         }
     }
 
+    public override void PhysicsUpdate()
+    {
+        base.PhysicsUpdate();
+        if (rb != null)
+        {
+            enemy.SetMovementVelocity(enemy.MoveSpeed * enemy.facingDir, rb.linearVelocity.y, allowFlip: false);
+        }
+    }
+
     private void HandleEdgeOrWall()
     {
+        EnemyState turnState = getTurnState != null ? getTurnState() : null;
+        if (turnState != null)
+        {
+            enemy.SetMovementVelocity(0f, rb.linearVelocity.y, allowFlip: false);
+            stateMachine.ChangeState(turnState);
+            return;
+        }
+
         EnemyState pauseState = getPauseState != null ? getPauseState() : null;
         if (pauseState != null && enemy.TurnPauseDuration > 0f)
         {

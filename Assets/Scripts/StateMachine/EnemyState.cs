@@ -26,7 +26,10 @@ public abstract class EnemyState : EntityState
     public override void Enter()
     {
         triggerCalled = false;
-        enemy.SetAnimBoolSafe(animBoolName, true);
+        if (!string.IsNullOrEmpty(animBoolName))
+        {
+            enemy.SetExclusiveAnimBool(animBoolName);
+        }
     }
 
     /// <summary>
@@ -34,7 +37,10 @@ public abstract class EnemyState : EntityState
     /// </summary>
     public override void Exit()
     {
-        enemy.SetAnimBoolSafe(animBoolName, false);
+        if (!string.IsNullOrEmpty(animBoolName))
+        {
+            enemy.SetAnimBoolSafe(animBoolName, false);
+        }
     }
 
     /// <summary>

@@ -19,14 +19,38 @@ public class EnemyDeathVFX : MonoBehaviour, IPoolable
     [SerializeField] private float cameraShakeTrauma = 0.28f;
 
     private Animator[] childAnimators;
+    private SpriteRenderer[] childAnimRenderers;
+    private ParticleSystem[] childParticles;
+    private Vector3 defaultScale;
 
     private void Awake()
     {
+        defaultScale = transform.localScale;
         childAnimators = GetComponentsInChildren<Animator>(true);
+        if (childAnimators != null)
+        {
+            childAnimRenderers = new SpriteRenderer[childAnimators.Length];
+            for (int i = 0; i < childAnimators.Length; i++)
+            {
+                if (childAnimators[i] != null)
+                {
+                    childAnimRenderers[i] = childAnimators[i].GetComponent<SpriteRenderer>();
+                }
+            }
+        }
+        childParticles = GetComponentsInChildren<ParticleSystem>(true);
     }
 
     /// <summary>
-    /// Restarts child layer animations, flings orange droplets, and publishes kill camera shake.
+    /// Overrides the root scale multiplier for this pooled spawn (reset on return to pool).
+    /// </summary>
+    public void SetScaleMultiplier(float multiplier)
+    {
+        transform.localScale = defaultScale * Mathf.Max(0.01f, multiplier);
+    }
+
+    /// <summary>
+    /// Restarts child layer animations and particles, flings droplets, and publishes kill camera shake.
     /// </summary>
     public void OnSpawnFromPool()
     {
@@ -34,11 +58,29 @@ public class EnemyDeathVFX : MonoBehaviour, IPoolable
         {
             for (int i = 0; i < childAnimators.Length; i++)
             {
+                if (childAnimRenderers != null && i < childAnimRenderers.Length && childAnimRenderers[i] != null)
+                {
+                    childAnimRenderers[i].enabled = true;
+                }
+
                 Animator childAnim = childAnimators[i];
                 if (childAnim != null && childAnim.gameObject.activeInHierarchy)
                 {
+                    childAnim.Rebind();
+                    childAnim.Update(0f);
                     childAnim.Play(0, 0, 0f);
                 }
+            }
+        }
+
+        if (childParticles != null)
+        {
+            for (int i = 0; i < childParticles.Length; i++)
+            {
+                ParticleSystem ps = childParticles[i];
+                if (ps == null) continue;
+                ps.Clear();
+                ps.Play();
             }
         }
 
@@ -68,9 +110,38 @@ public class EnemyDeathVFX : MonoBehaviour, IPoolable
         }
     }
 
+    private void Update()
+    {
+        if (childAnimators == null || childAnimRenderers == null) return;
+
+        for (int i = 0; i < childAnimators.Length; i++)
+        {
+            Animator childAnim = childAnimators[i];
+            SpriteRenderer sr = i < childAnimRenderers.Length ? childAnimRenderers[i] : null;
+            if (childAnim == null || sr == null || !sr.enabled || !childAnim.gameObject.activeInHierarchy) continue;
+            if (childAnim.IsInTransition(0)) continue;
+
+            AnimatorStateInfo st = childAnim.GetCurrentAnimatorStateInfo(0);
+            if (!st.loop && st.normalizedTime >= 1f)
+            {
+                sr.enabled = false;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     public void OnReturnToPool()
     {
+        transform.localScale = defaultScale;
+
+        if (childParticles != null)
+        {
+            for (int i = 0; i < childParticles.Length; i++)
+            {
+                ParticleSystem ps = childParticles[i];
+                if (ps != null) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+        }
     }
 }
 

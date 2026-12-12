@@ -33,6 +33,18 @@ public class Enemy_Audio : MonoBehaviour
     public void PlayAlert() => Play3D(alertCue);
     public void PlayAttack() => Play3D(attackCue);
 
+    /// <summary>Plays an arbitrary spatialized 3D sound cue at the enemy's current position.</summary>
+    public void PlayOneShotCue(SoundCue cue) => Play3D(cue);
+
+    /// <summary>Assigns an AudioClip to the optional looping movement source and optionally starts playback.</summary>
+    public void SetLoopClip(AudioClip clip, bool playNow = false)
+    {
+        if (movementLoopSource == null) return;
+        movementLoopSource.clip = clip;
+        movementLoopSource.loop = true;
+        if (playNow) SetMovementLoop(true);
+    }
+
     public void SetMovementLoop(bool active)
     {
         if (movementLoopSource == null) return;

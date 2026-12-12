@@ -492,4 +492,38 @@ namespace Lumenfall.Core
     public readonly struct PlayerDeathRespawnRequestedEvent
     {
     }
+
+    /// <summary>
+    /// Published when an arena boss or mini-boss encounter starts and locks its gates.
+    /// </summary>
+    public readonly struct BossEncounterStartedEvent
+    {
+        public readonly string EncounterId;
+        public readonly string DisplayName;
+        public readonly bool IsBoss;
+
+        public BossEncounterStartedEvent(string encounterId, string displayName, bool isBoss)
+        {
+            EncounterId = encounterId;
+            DisplayName = displayName;
+            IsBoss = isBoss;
+        }
+    }
+
+    /// <summary>
+    /// Published when an arena boss, mini-boss, or ambush wave encounter is cleared.
+    /// </summary>
+    public readonly struct BossDefeatedEvent
+    {
+        public readonly string EncounterId;
+        public readonly string DisplayName;
+        public readonly Vector3 DefeatPosition;
+
+        public BossDefeatedEvent(string encounterId, string displayName, Vector3 defeatPosition)
+        {
+            EncounterId = encounterId;
+            DisplayName = displayName;
+            DefeatPosition = defeatPosition;
+        }
+    }
 }

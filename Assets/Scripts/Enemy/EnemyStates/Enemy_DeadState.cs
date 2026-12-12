@@ -12,6 +12,9 @@ public class Enemy_DeadState : EnemyState
     private float airTime;
     private float settleTimer;
     private bool corpseSettled;
+    private string activeDeathParam;
+
+    protected virtual bool DeferDeathVfxOnEnter => false;
 
     /// <summary>
     /// Initializes the enemy death state.
@@ -30,6 +33,10 @@ public class Enemy_DeadState : EnemyState
     {
         base.Enter();
 
+        string deathParam = enemy.HasAnimParam("deathAir") ? "deathAir" : animBoolName;
+        activeDeathParam = deathParam;
+        enemy.SetExclusiveAnimBool(deathParam);
+
         corpseSettled = false;
         airTime = 0f;
         settleTimer = enemy.CorpseSettleDelay;
@@ -43,11 +50,20 @@ public class Enemy_DeadState : EnemyState
         if (rb != null) rb.rotation = 0f;
 
         enemy.ApplyCorpseColliderOverride();
-        SpawnDeathVfx();
+        if (!DeferDeathVfxOnEnter)
+        {
+            SpawnDeathVfx();
+        }
         enemy.EnemyAudio?.PlayDeath();
         LaunchCorpsePhysics();
         Physics2D.SyncTransforms();
         stateMachine.SwitchOffStateMachine();
+    }
+
+    public override void Exit()
+    {
+        enemy.ClearAllAnimBools();
+        base.Exit();
     }
 
     /// <summary>
@@ -57,9 +73,26 @@ public class Enemy_DeadState : EnemyState
     {
         base.Update();
 
-        if (!enemy.KeepCorpse && triggerCalled)
+        if (!enemy.KeepCorpse)
         {
-            Object.Destroy(enemy.gameObject);
+            settleTimer -= Time.deltaTime;
+            bool clipFinished = false;
+            Animator animator = enemy.anim;
+            if (animator != null && !animator.IsInTransition(0))
+            {
+                AnimatorStateInfo st = animator.GetCurrentAnimatorStateInfo(0);
+                bool inDeathState = (!string.IsNullOrEmpty(activeDeathParam) && st.IsName(activeDeathParam))
+                    || st.IsName("dead")
+                    || st.IsName("death");
+                if (inDeathState && !st.loop && st.normalizedTime >= 1.0f)
+                {
+                    clipFinished = true;
+                }
+            }
+            if (triggerCalled || clipFinished || settleTimer <= 0f)
+            {
+                Object.Destroy(enemy.gameObject);
+            }
         }
     }
 
@@ -85,7 +118,7 @@ public class Enemy_DeadState : EnemyState
         }
     }
 
-    private void SpawnDeathVfx()
+    protected virtual void SpawnDeathVfx()
     {
         GameObject vfxPrefab = enemy.DeathVfxPrefab;
         if (vfxPrefab == null) return;
@@ -126,6 +159,10 @@ public class Enemy_DeadState : EnemyState
     private void SettleCorpse()
     {
         corpseSettled = true;
+        if (enemy.HasAnimParam("deathLand"))
+        {
+            enemy.SetExclusiveAnimBool("deathLand");
+        }
 
         if (rb != null)
         {

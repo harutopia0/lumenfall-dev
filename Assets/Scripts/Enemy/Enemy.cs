@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
@@ -24,8 +25,20 @@ public abstract class Enemy : Entity
     /// <summary>Gets the optional 3D enemy audio coordinator component.</summary>
     public Enemy_Audio EnemyAudio { get; private set; }
 
+    /// <summary>Gets the primary child SpriteRenderer for visibility and visual effects.</summary>
+    public SpriteRenderer SpriteRenderer { get; private set; }
+
+    /// <summary>Raised when this enemy transitions into <see cref="deadState"/>.</summary>
+    public event Action<Enemy> OnDefeated;
+
     /// <summary>Gets the player layer mask targeted by enemy detection and attacks.</summary>
     public LayerMask WhatIsPlayer => whatIsPlayer;
+
+    /// <summary>Gets the combined ground and wall layer mask for solid terrain collision checks.</summary>
+    public LayerMask TerrainLayerMask => whatIsWall != 0 ? (whatIsGround | whatIsWall) : whatIsGround;
+
+    /// <summary>Exposes the enemy finite state machine for coordinated transitions and testing.</summary>
+    public StateMachine StateMachine => stateMachine;
 
     /// <summary>Gets the configured patrol movement speed.</summary>
     public float MoveSpeed => moveSpeed;
@@ -105,9 +118,9 @@ public abstract class Enemy : Entity
     [Tooltip("Keeps the defeated enemy sprite resting on the ground instead of destroying immediately.")]
     [SerializeField] private bool keepCorpse = true;
     [Tooltip("Gravity scale applied to dead bodies while falling to rest on ground.")]
-    [SerializeField] private float deathGravityScale = 3.5f;
+    [SerializeField] private float deathGravityScale = 6.12f;
     [Tooltip("Initial launch speed on death (X flips away from attacker, Y pops upward).")]
-    [SerializeField] private Vector2 deathLaunchVelocity = new Vector2(3.5f, 5.5f);
+    [SerializeField] private Vector2 deathLaunchVelocity = new Vector2(6f, 14f);
     [Tooltip("Maximum time waiting for a corpse to settle onto ground before freezing physics.")]
     [SerializeField] private float corpseSettleDelay = 1.5f;
     [Tooltip("Optional pooled VFX prefab spawned on death.")]
@@ -121,8 +134,11 @@ public abstract class Enemy : Entity
 
     private static readonly ContactPoint2D[] groundContactBuffer = new ContactPoint2D[16];
     private readonly HashSet<int> animParameterHashes = new HashSet<int>();
+    private readonly List<int> animBoolHashes = new List<int>();
     private Vector2 hitImpulseVelocity;
     private float hitImpulseTimer;
+    private Vector2 cachedBodyLocalOffset;
+    private Vector2 cachedBodyHalfExtents = new Vector2(0.6f, 0.7f);
 
     /// <summary>
     /// Caches core enemy components, animator parameters, and spawn origin.
@@ -135,7 +151,9 @@ public abstract class Enemy : Entity
         ContactDamage = GetComponent<Enemy_ContactDamage>();
         BodyCollider = GetComponent<Collider2D>();
         EnemyAudio = GetComponent<Enemy_Audio>();
+        SpriteRenderer = GetComponentInChildren<SpriteRenderer>();
         SpawnPosition = transform.position;
+        CacheBodyColliderMetrics();
 
         if (whatIsPlayer == 0)
         {
@@ -215,7 +233,242 @@ public abstract class Enemy : Entity
     {
         base.EntityDeath();
         if (ContactDamage != null) ContactDamage.enabled = false;
+        OnDefeated?.Invoke(this);
         if (deadState != null) stateMachine.ChangeState(deadState);
+    }
+
+    /// <summary>Enables or disables hit invulnerability on <see cref="Health"/>.</summary>
+    public void SetInvulnerable(bool value)
+    {
+        if (Health != null) Health.IsInvulnerable = value;
+    }
+
+    /// <summary>Toggles body visibility, physics collider, and contact damage together (used for ambush/teleport).</summary>
+    public void SetBodyVisible(bool visible)
+    {
+        if (SpriteRenderer != null) SpriteRenderer.enabled = visible;
+        if (BodyCollider != null) BodyCollider.enabled = visible;
+        if (ContactDamage != null) ContactDamage.enabled = visible && (Health == null || !Health.IsDead);
+    }
+
+    /// <summary>Faces horizontally toward <paramref name="targetPos"/>.</summary>
+    public void ForceFaceTarget(Vector2 targetPos)
+    {
+        float dx = targetPos.x - transform.position.x;
+        if (Mathf.Abs(dx) > 0.01f)
+        {
+            HandleFlip(dx);
+        }
+    }
+
+    /// <summary>Checks if solid ground/wall lies ahead within <paramref name="distance"/> along <see cref="Entity.facingDir"/>.</summary>
+    public bool HasWallAhead(float distance)
+    {
+        Vector2 origin = BodyCollider != null ? (Vector2)BodyCollider.bounds.center : (Vector2)transform.position;
+        Vector2 dir = new Vector2(facingDir, 0f);
+        LayerMask mask = whatIsWall != 0 ? whatIsWall : whatIsGround;
+        return Physics2D.Raycast(origin, dir, distance, mask).collider != null;
+    }
+
+    /// <summary>Gravity scale multiplier converting export_alt (-60 u/s^2) gravityScale to Lumenfall (-9.81 u/s^2).</summary>
+    public const float ExportAltGravityScale = 60f / 9.81f;
+
+    /// <summary>Minimum world-unit clearance flying enemies and bosses must maintain from solid terrain/platforms.</summary>
+    public const float FlyingTerrainClearance = 1.0f;
+
+    /// <summary>
+    /// Deflects desired flight velocity along solid ground/wall normals so non-trigger flyers
+    /// glide around walls, platforms, and ceilings with at least 1.0u clearance (export_alt <c>flyer_receive_direction_msg</c> parity).
+    /// </summary>
+    public Vector2 DeflectFlyVelocityFromWalls(Vector2 desiredVel, float probeDistance = FlyingTerrainClearance)
+    {
+        if (desiredVel.sqrMagnitude < 0.0001f || whatIsGround == 0) return desiredVel;
+
+        Vector2 origin = BodyCollider != null ? (Vector2)BodyCollider.bounds.center : (Vector2)transform.position;
+        Vector2 dir = desiredVel.normalized;
+        float speed = desiredVel.magnitude;
+        float radius = BodyCollider != null
+            ? Mathf.Max(0.25f, Mathf.Min(BodyCollider.bounds.extents.x, BodyCollider.bounds.extents.y) * 0.85f)
+            : 0.45f;
+
+        LayerMask terrainMask = whatIsWall != 0 ? (whatIsGround | whatIsWall) : whatIsGround;
+        RaycastHit2D hit = Physics2D.CircleCast(origin, radius, dir, probeDistance, terrainMask);
+        if (hit.collider == null) return desiredVel;
+
+        Vector2 n = hit.normal.normalized;
+        float inward = Vector2.Dot(desiredVel, n);
+        if (inward < 0f)
+        {
+            desiredVel -= n * inward;
+        }
+        desiredVel += n * (Mathf.Max(2f, speed) * 0.55f);
+        return desiredVel;
+    }
+
+    private void CacheBodyColliderMetrics()
+    {
+        if (BodyCollider == null) return;
+        if (BodyCollider is BoxCollider2D box)
+        {
+            cachedBodyLocalOffset = box.offset;
+            cachedBodyHalfExtents = box.size * 0.5f;
+        }
+        else if (BodyCollider is CircleCollider2D circle)
+        {
+            cachedBodyLocalOffset = circle.offset;
+            cachedBodyHalfExtents = new Vector2(circle.radius, circle.radius);
+        }
+        else if (BodyCollider is CapsuleCollider2D cap)
+        {
+            cachedBodyLocalOffset = cap.offset;
+            cachedBodyHalfExtents = cap.size * 0.5f;
+        }
+        else if (BodyCollider.enabled)
+        {
+            cachedBodyHalfExtents = BodyCollider.bounds.extents;
+            cachedBodyLocalOffset = (Vector2)BodyCollider.bounds.center - (Vector2)transform.position;
+        }
+    }
+
+    private void GetLiveBodyMetrics(out Vector2 halfExtents, out Vector2 centerOffset)
+    {
+        Vector3 s = BodyCollider != null ? BodyCollider.transform.lossyScale : transform.lossyScale;
+
+        if (BodyCollider is BoxCollider2D box)
+        {
+            halfExtents = new Vector2(box.size.x * 0.5f * Mathf.Abs(s.x), box.size.y * 0.5f * Mathf.Abs(s.y));
+            centerOffset = new Vector2(box.offset.x * s.x, box.offset.y * s.y);
+            return;
+        }
+        if (BodyCollider is CircleCollider2D circle)
+        {
+            float r = circle.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y));
+            halfExtents = new Vector2(r, r);
+            centerOffset = new Vector2(circle.offset.x * s.x, circle.offset.y * s.y);
+            return;
+        }
+        if (BodyCollider is CapsuleCollider2D cap)
+        {
+            halfExtents = new Vector2(cap.size.x * 0.5f * Mathf.Abs(s.x), cap.size.y * 0.5f * Mathf.Abs(s.y));
+            centerOffset = new Vector2(cap.offset.x * s.x, cap.offset.y * s.y);
+            return;
+        }
+        if (BodyCollider != null && BodyCollider.enabled)
+        {
+            halfExtents = BodyCollider.bounds.extents;
+            centerOffset = (Vector2)BodyCollider.bounds.center - (Vector2)transform.position;
+            return;
+        }
+
+        halfExtents = new Vector2(
+            cachedBodyHalfExtents.x * Mathf.Abs(s.x),
+            cachedBodyHalfExtents.y * Mathf.Abs(s.y));
+        centerOffset = new Vector2(
+            cachedBodyLocalOffset.x * s.x,
+            cachedBodyLocalOffset.y * s.y);
+    }
+
+    /// <summary>
+    /// Probes left and right from <paramref name="probeOrigin"/> against <see cref="TerrainLayerMask"/>
+    /// to resolve real room wall boundaries without artificial invisible walls.
+    /// </summary>
+    public void ProbeRoomHorizontalWalls(Vector2 probeOrigin, float maxSearchDistance, float margin, out float minX, out float maxX)
+    {
+        float search = Mathf.Max(2f, maxSearchDistance);
+        minX = probeOrigin.x - search + margin;
+        maxX = probeOrigin.x + search - margin;
+
+        LayerMask terrainMask = TerrainLayerMask;
+        if (terrainMask != 0)
+        {
+            RaycastHit2D leftHit = Physics2D.Raycast(probeOrigin, Vector2.left, search, terrainMask);
+            if (leftHit.collider != null && leftHit.distance > 0.05f)
+            {
+                minX = leftHit.point.x + margin;
+            }
+
+            RaycastHit2D rightHit = Physics2D.Raycast(probeOrigin, Vector2.right, search, terrainMask);
+            if (rightHit.collider != null && rightHit.distance > 0.05f)
+            {
+                maxX = rightHit.point.x - margin;
+            }
+        }
+
+        if (minX > maxX)
+        {
+            float mid = (minX + maxX) * 0.5f;
+            minX = mid - 0.5f;
+            maxX = mid + 0.5f;
+        }
+    }
+
+    /// <summary>
+    /// Clamps a desired world position for flying enemies/bosses so their collider stays inside
+    /// <paramref name="bounds"/> (if resolved) AND at least <paramref name="clearance"/> units away from any floor, platform, wall, or ceiling.
+    /// Safe to call even while <see cref="BodyCollider"/> is temporarily disabled during teleports.
+    /// </summary>
+    public Vector2 ClampFlyingPosition(Vector2 desiredPos, EnemyArenaBounds bounds, float clearance = FlyingTerrainClearance)
+    {
+        GetLiveBodyMetrics(out Vector2 halfExtents, out Vector2 centerOffset);
+        float halfW = halfExtents.x;
+        float halfH = halfExtents.y;
+
+        Vector2 center = desiredPos + centerOffset;
+        if (bounds.IsResolved)
+        {
+            float minX = bounds.MinX + halfW + clearance * 0.5f;
+            float maxX = bounds.MaxX - halfW - clearance * 0.5f;
+            if (minX > maxX) minX = maxX = (bounds.MinX + bounds.MaxX) * 0.5f;
+            center.x = Mathf.Clamp(center.x, minX, maxX);
+
+            float minY = bounds.FloorY + halfH + clearance;
+            float maxY = bounds.CeilingY - halfH - clearance * 0.5f;
+            if (minY > maxY) minY = maxY = Mathf.Max(minY, (bounds.FloorY + bounds.CeilingY) * 0.5f);
+            center.y = Mathf.Clamp(center.y, minY, maxY);
+        }
+
+        LayerMask terrainMask = TerrainLayerMask;
+        if (terrainMask != 0)
+        {
+            // Keep >= clearance away from real left/right walls even when bounds are not resolved
+            RaycastHit2D leftHit = Physics2D.BoxCast(center, new Vector2(0.2f, halfH * 1.4f), 0f, Vector2.left, halfW + clearance + 0.5f, terrainMask);
+            if (leftHit.collider != null)
+            {
+                float minAllowedCenterX = leftHit.point.x + halfW + clearance;
+                if (center.x < minAllowedCenterX) center.x = minAllowedCenterX;
+            }
+
+            RaycastHit2D rightHit = Physics2D.BoxCast(center, new Vector2(0.2f, halfH * 1.4f), 0f, Vector2.right, halfW + clearance + 0.5f, terrainMask);
+            if (rightHit.collider != null)
+            {
+                float maxAllowedCenterX = rightHit.point.x - halfW - clearance;
+                if (center.x > maxAllowedCenterX && maxAllowedCenterX >= center.x - 3f)
+                {
+                    center.x = maxAllowedCenterX;
+                }
+            }
+
+            // Keep >= clearance above any floor or mid-air platform beneath target
+            RaycastHit2D downHit = Physics2D.BoxCast(center, new Vector2(halfW * 1.6f, 0.2f), 0f, Vector2.down, halfH + clearance + 1.5f, terrainMask);
+            if (downHit.collider != null)
+            {
+                float minAllowedCenterY = downHit.point.y + halfH + clearance;
+                if (center.y < minAllowedCenterY) center.y = minAllowedCenterY;
+            }
+
+            // Keep >= clearance below any ceiling/platform underside above target
+            RaycastHit2D upHit = Physics2D.BoxCast(center, new Vector2(halfW * 1.6f, 0.2f), 0f, Vector2.up, halfH + clearance, terrainMask);
+            if (upHit.collider != null)
+            {
+                float maxAllowedCenterY = upHit.point.y - halfH - clearance;
+                if (center.y > maxAllowedCenterY && maxAllowedCenterY > center.y - 2f)
+                {
+                    center.y = maxAllowedCenterY;
+                }
+            }
+        }
+
+        return center - centerOffset;
     }
 
     /// <summary>
@@ -327,6 +580,38 @@ public abstract class Enemy : Entity
         return Physics2D.Linecast(origin, point, whatIsGround).collider == null;
     }
 
+    /// <summary>Returns whether the active AnimatorController defines <paramref name="paramName"/>.</summary>
+    public bool HasAnimParam(string paramName)
+    {
+        if (anim == null || string.IsNullOrEmpty(paramName)) return false;
+        return animParameterHashes.Contains(Animator.StringToHash(paramName));
+    }
+
+    /// <summary>
+    /// Sets every Animator boolean parameter to false except <paramref name="activeParam"/> (if present),
+    /// ensuring clean exclusive AnyState transitions.
+    /// </summary>
+    public void SetExclusiveAnimBool(string activeParam)
+    {
+        if (anim == null) return;
+        int activeHash = string.IsNullOrEmpty(activeParam) ? 0 : Animator.StringToHash(activeParam);
+        for (int i = 0; i < animBoolHashes.Count; i++)
+        {
+            int hash = animBoolHashes[i];
+            anim.SetBool(hash, hash == activeHash);
+        }
+    }
+
+    /// <summary>Clears all cached Animator boolean parameters to false.</summary>
+    public void ClearAllAnimBools()
+    {
+        if (anim == null) return;
+        for (int i = 0; i < animBoolHashes.Count; i++)
+        {
+            anim.SetBool(animBoolHashes[i], false);
+        }
+    }
+
     /// <summary>
     /// Safely toggles an Animator boolean parameter if it exists on the active controller.
     /// </summary>
@@ -349,6 +634,14 @@ public abstract class Enemy : Entity
         if (anim == null || string.IsNullOrEmpty(paramName)) return;
         int hash = Animator.StringToHash(paramName);
         if (animParameterHashes.Contains(hash)) anim.SetFloat(hash, value);
+    }
+
+    /// <summary>Safely fires an Animator trigger parameter if it exists on the active controller.</summary>
+    public void TriggerAnimSafe(string paramName)
+    {
+        if (anim == null || string.IsNullOrEmpty(paramName)) return;
+        int hash = Animator.StringToHash(paramName);
+        if (animParameterHashes.Contains(hash)) anim.SetTrigger(hash);
     }
 
     /// <summary>
@@ -385,12 +678,12 @@ public abstract class Enemy : Entity
         Gizmos.DrawLine(ledgeStart, ledgeStart + Vector2.down * ledgeCheckDistance);
     }
 
-    private void OnEnable()
+    protected virtual void OnEnable()
     {
         EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
 
-    private void OnDisable()
+    protected virtual void OnDisable()
     {
         EventBus.Unsubscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
@@ -403,11 +696,16 @@ public abstract class Enemy : Entity
     private void CacheAnimatorParameters()
     {
         animParameterHashes.Clear();
+        animBoolHashes.Clear();
         if (anim == null) return;
 
         foreach (AnimatorControllerParameter param in anim.parameters)
         {
             animParameterHashes.Add(param.nameHash);
+            if (param.type == AnimatorControllerParameterType.Bool)
+            {
+                animBoolHashes.Add(param.nameHash);
+            }
         }
     }
 

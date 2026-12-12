@@ -18,9 +18,9 @@ namespace Lumenfall.Core
         [SerializeField] private AudioMixerGroup sfxMixerGroup;
 
         [Header("3D Spatial Settings")]
-        [SerializeField] [Range(0f, 1f)] private float spatialBlend3D = 0.85f;
-        [SerializeField] private float minDistance3D = 12f;
-        [SerializeField] private float maxDistance3D = 28f;
+        [SerializeField] [Range(0f, 1f)] private float spatialBlend3D = 1f;
+        [SerializeField] private float minDistance3D = 39f;
+        [SerializeField] private float maxDistance3D = 50f;
 
         private readonly Dictionary<AudioClip, float> lastPlayedTimeByClip = new Dictionary<AudioClip, float>();
 

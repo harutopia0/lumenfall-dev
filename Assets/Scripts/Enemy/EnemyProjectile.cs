@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Pooled projectile fired by ranged enemies such as <see cref="Enemy_Puffcap"/>.
+/// Pooled projectile fired by ranged enemies and bosses.
 /// </summary>
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(Collider2D))]
 public class EnemyProjectile : MonoBehaviour, IPoolable
@@ -25,16 +25,16 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
     [Header("Audio")]
     [SerializeField] private SoundCue impactSoundCue;
 
-    private Rigidbody2D rb;
+    protected Rigidbody2D rb;
     private PooledObject pooledObject;
     private TrailRenderer[] trails;
     private ParticleSystem[] particles;
-    private float damage = 1f;
-    private float activeGravityScale;
-    private float lifetimeTimer;
-    private bool isReleased;
+    protected float damage = 1f;
+    protected float activeGravityScale;
+    protected float lifetimeTimer;
+    protected bool isReleased;
 
-    private void Awake()
+    protected virtual void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         pooledObject = GetComponent<PooledObject>();
@@ -72,7 +72,7 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
         ResetVisualEffects(playParticles: true);
     }
 
-    private void FixedUpdate()
+    protected virtual void FixedUpdate()
     {
         if (isReleased || rb == null) return;
 
@@ -82,7 +82,7 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
         }
     }
 
-    private void Update()
+    protected virtual void Update()
     {
         if (isReleased) return;
 
@@ -163,7 +163,7 @@ public class EnemyProjectile : MonoBehaviour, IPoolable
         }
     }
 
-    private void ReleaseProjectile()
+    protected void ReleaseProjectile()
     {
         if (isReleased) return;
         isReleased = true;

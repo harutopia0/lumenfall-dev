@@ -1,36 +1,44 @@
 using UnityEngine;
 
 /// <summary>
-/// Four-way perimeter crawling state for <see cref="Enemy_Clingmite"/> that hugs floors, walls, and ceilings
-/// around both inner and outer 90-degree terrain corners.
+/// Four-way perimeter crawling state for Tiktik archetype (<see cref="Enemy_SurfaceCrawler"/>),
+/// ported directly from <c>export_alt/Climber.cs</c> with foot-origin <c>StickToGround()</c>,
+/// <c>FireRayLocal</c> corner detection, <c>spinTime = 0.25</c>, and <c>constrain</c> anti-drift.
 /// </summary>
 public class Enemy_SurfaceCrawlState : EnemyState
 {
-    private readonly float wallRayDistance;
-    private readonly float groundRayDistance;
-    private readonly float forwardFootOffset;
-    private readonly float cornerWrapStep;
-    private readonly float turnCooldown;
-    private readonly float surfaceAdhesionSpeed;
+    private enum Direction
+    {
+        Right = 0,
+        Down = 1,
+        Left = 2,
+        Up = 3
+    }
+
+    private readonly float wallRayPadding = 0.1f;
+    private readonly Vector2 constrain = new Vector2(0.1f, 0.1f);
+    private readonly float spinTime;
+    private readonly float minTurnDistance;
     private readonly LayerMask surfaceLayer;
-    private readonly int crawlSign;
+    private readonly bool clockwise;
 
-    private float turnCooldownTimer;
+    private BoxCollider2D boxCol;
+    private Direction currentDirection;
+    private Vector2 previousPos;
+    private Vector2 previousTurnPos;
 
-    /// <summary>
-    /// Initializes a 4-surface crawl state.
-    /// </summary>
-    /// <param name="enemy">Owning enemy controller.</param>
-    /// <param name="stateMachine">Parent state machine.</param>
-    /// <param name="animBoolName">Animator bool active while crawling.</param>
-    /// <param name="surfaceLayer">Ground/wall layer mask followed by the crawler.</param>
-    /// <param name="crawlClockwise">+1 to crawl along local right, -1 to crawl opposite.</param>
-    /// <param name="wallRayDistance">Forward ray length for inner corner detection.</param>
-    /// <param name="groundRayDistance">Downward ray length for outer corner detection.</param>
-    /// <param name="forwardFootOffset">Forward offset from center for ledge/corner detection.</param>
-    /// <param name="cornerWrapStep">Small translation step when wrapping around outer corners.</param>
-    /// <param name="turnCooldown">Cooldown between consecutive 90-degree corner rotations.</param>
-    /// <param name="surfaceAdhesionSpeed">Inward speed pressing the crawler against its active surface.</param>
+    private bool isTurning;
+    private bool turnClockwiseFlag;
+    private bool tweenPosFlag;
+    private float turnElapsed;
+    private float startRotZ;
+    private float targetRotZ;
+    private Vector2 startWrapPos;
+    private Vector2 targetWrapPos;
+
+    /// <summary>Gets whether a smooth 90-degree corner rotation is currently in progress.</summary>
+    public bool IsTurning => isTurning;
+
     public Enemy_SurfaceCrawlState(
         Enemy enemy,
         StateMachine stateMachine,
@@ -42,25 +50,21 @@ public class Enemy_SurfaceCrawlState : EnemyState
         float forwardFootOffset = 0.4f,
         float cornerWrapStep = 0.25f,
         float turnCooldown = 0.09f,
-        float surfaceAdhesionSpeed = 1.5f) : base(enemy, stateMachine, animBoolName)
+        float surfaceAdhesionSpeed = 1.5f,
+        float spinTime = 0.25f,
+        float minTurnDistance = 0.25f) : base(enemy, stateMachine, animBoolName)
     {
         this.surfaceLayer = surfaceLayer;
-        this.crawlSign = crawlClockwise ? 1 : -1;
-        this.wallRayDistance = wallRayDistance;
-        this.groundRayDistance = groundRayDistance;
-        this.forwardFootOffset = forwardFootOffset;
-        this.cornerWrapStep = cornerWrapStep;
-        this.turnCooldown = turnCooldown;
-        this.surfaceAdhesionSpeed = surfaceAdhesionSpeed;
+        this.clockwise = crawlClockwise;
+        this.spinTime = Mathf.Max(0f, spinTime);
+        this.minTurnDistance = Mathf.Max(0f, minTurnDistance);
     }
 
-    /// <summary>
-    /// Disables gravity and initializes surface crawl alignment.
-    /// </summary>
     public override void Enter()
     {
         base.Enter();
-        turnCooldownTimer = 0f;
+        boxCol = enemy.BodyCollider as BoxCollider2D;
+        isTurning = false;
 
         if (rb != null)
         {
@@ -68,6 +72,15 @@ public class Enemy_SurfaceCrawlState : EnemyState
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         }
 
+        StickToGround();
+        ResolveInitialDirection();
+        previousPos = rb != null ? rb.position : (Vector2)enemy.transform.position;
+        previousTurnPos = previousPos - (GetVelocity(currentDirection).normalized * minTurnDistance);
+
+        if (rb != null)
+        {
+            rb.linearVelocity = GetVelocity(currentDirection);
+        }
         enemy.EnemyAudio?.SetMovementLoop(true);
     }
 
@@ -77,148 +90,196 @@ public class Enemy_SurfaceCrawlState : EnemyState
         base.Exit();
     }
 
-    /// <summary>
-    /// Checks inner/outer corners and updates surface-hugging velocity in fixed time.
-    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
         if (rb == null) return;
 
-        if (turnCooldownTimer > 0f)
+        if (isTurning)
         {
-            turnCooldownTimer -= Time.fixedDeltaTime;
-        }
-
-        Vector2 forward = ((Vector2)enemy.transform.right * crawlSign).normalized;
-        Vector2 down = (-(Vector2)enemy.transform.up).normalized;
-
-        if (turnCooldownTimer <= 0f && TryHandleCorners(forward, down))
-        {
+            AdvanceCornerSpin(Time.fixedDeltaTime);
             return;
         }
 
-        rb.linearVelocity = forward * enemy.MoveSpeed + down * surfaceAdhesionSpeed;
+        Vector2 curPos = rb.position;
+        bool constrained = false;
+        if (Mathf.Abs(curPos.x - previousPos.x) > constrain.x)
+        {
+            curPos.x = previousPos.x;
+            constrained = true;
+        }
+        if (Mathf.Abs(curPos.y - previousPos.y) > constrain.y)
+        {
+            curPos.y = previousPos.y;
+            constrained = true;
+        }
+        if (constrained)
+        {
+            enemy.transform.position = new Vector3(curPos.x, curPos.y, enemy.transform.position.z);
+            rb.position = curPos;
+        }
+        else
+        {
+            previousPos = curPos;
+        }
+
+        if (Vector2.Distance(previousTurnPos, curPos) >= minTurnDistance)
+        {
+            if (!CheckGround())
+            {
+                BeginTurn(clockwise, tweenPos: false);
+                return;
+            }
+            if (CheckWall())
+            {
+                BeginTurn(!clockwise, tweenPos: true);
+                return;
+            }
+        }
+
+        rb.linearVelocity = GetVelocity(currentDirection);
     }
 
-    private bool TryHandleCorners(Vector2 forward, Vector2 down)
+    private void ResolveInitialDirection()
     {
-        Vector2 origin = rb != null ? rb.position : (Vector2)enemy.transform.position;
-        float surfaceExtent = ResolveColliderBottomExtent();
-
-        RaycastHit2D wallHit = Physics2D.Raycast(origin, forward, wallRayDistance, surfaceLayer);
-        if (wallHit.collider != null && wallHit.distance > 0.001f)
-        {
-            Vector2 snapPos = wallHit.point - forward * (surfaceExtent + 0.005f);
-            ApplyCornerTransform(snapPos, 90f * crawlSign);
-            turnCooldownTimer = turnCooldown;
-            return true;
-        }
-
-        Vector2 ledgeOrigin = origin + forward * forwardFootOffset;
-        RaycastHit2D floorHit = Physics2D.Raycast(ledgeOrigin, down, groundRayDistance, surfaceLayer);
-        if (floorHit.collider == null && TryResolveOuterCornerPose(origin, forward, down, surfaceExtent, out Vector2 wrapPos))
-        {
-            ApplyCornerTransform(wrapPos, -90f * crawlSign);
-            turnCooldownTimer = turnCooldown;
-            return true;
-        }
-
-        return false;
+        float z = ((enemy.transform.eulerAngles.z % 360f) + 360f) % 360f;
+        if (z >= 45f && z <= 135f)
+            currentDirection = clockwise ? Direction.Up : Direction.Down;
+        else if (z >= 135f && z <= 225f)
+            currentDirection = clockwise ? Direction.Left : Direction.Right;
+        else if (z >= 225f && z <= 315f)
+            currentDirection = clockwise ? Direction.Down : Direction.Up;
+        else
+            currentDirection = clockwise ? Direction.Right : Direction.Left;
     }
 
-    private bool TryResolveOuterCornerPose(Vector2 origin, Vector2 forward, Vector2 down, float surfaceExtent, out Vector2 wrapPos)
+    private void StickToGround()
     {
-        wrapPos = origin + forward * cornerWrapStep + down * cornerWrapStep;
-
-        float supportRayLen = Mathf.Max(groundRayDistance, surfaceExtent + 0.35f);
-        RaycastHit2D supportHit = Physics2D.Raycast(origin, down, supportRayLen, surfaceLayer);
-        if (supportHit.collider == null)
+        RaycastHit2D hit = FireRayLocal(Vector2.down, 2f);
+        if (hit.collider != null)
         {
-            float backOffset = ResolveColliderHalfWidth() * 0.7f;
-            supportHit = Physics2D.Raycast(origin - forward * backOffset, down, supportRayLen, surfaceLayer);
+            enemy.transform.position = new Vector3(hit.point.x, hit.point.y, enemy.transform.position.z);
+            if (rb != null) rb.position = hit.point;
+            Physics2D.SyncTransforms();
         }
-
-        if (supportHit.collider == null)
-        {
-            return false;
-        }
-
-        float downToSurface = Vector2.Dot(supportHit.point - origin, down);
-        Vector2 edgeProbeStart = origin + forward * (forwardFootOffset + 0.15f) + down * (downToSurface + 0.05f);
-        float edgeProbeDistance = forwardFootOffset + ResolveColliderHalfWidth() + 0.5f;
-        RaycastHit2D edgeHit = Physics2D.Raycast(edgeProbeStart, -forward, edgeProbeDistance, surfaceLayer);
-
-        if (edgeHit.collider == null || edgeHit.distance <= 0.001f)
-        {
-            return false;
-        }
-
-        Vector2 corner = forward * Vector2.Dot(edgeHit.point, forward) + down * Vector2.Dot(supportHit.point, down);
-        wrapPos = corner + forward * (surfaceExtent + 0.005f) + down * cornerWrapStep;
-        return true;
     }
 
-    private void ApplyCornerTransform(Vector2 newPosition, float deltaAngle)
+    private RaycastHit2D FireRayLocal(Vector2 direction, float length)
     {
-        Vector3 euler = enemy.transform.eulerAngles;
-        float snapped = Mathf.Round((euler.z + deltaAngle) / 90f) * 90f;
-        Quaternion targetRot = Quaternion.Euler(0f, 0f, snapped);
+        Vector2 localOrigin = boxCol != null ? boxCol.offset : Vector2.zero;
+        Vector2 worldOrigin = enemy.transform.TransformPoint(localOrigin);
+        Vector2 worldDir = enemy.transform.TransformDirection(direction);
+        return Physics2D.Raycast(worldOrigin, worldDir, length, surfaceLayer);
+    }
 
-        enemy.transform.SetPositionAndRotation(newPosition, targetRot);
+    private bool CheckGround()
+    {
+        return FireRayLocal(Vector2.down, 1f).collider != null;
+    }
+
+    private bool CheckWall()
+    {
+        float halfW = boxCol != null ? boxCol.size.x * 0.5f : 0.55f;
+        return FireRayLocal(clockwise ? Vector2.right : Vector2.left, halfW + wallRayPadding).collider != null;
+    }
+
+    private void BeginTurn(bool turnCw, bool tweenPos)
+    {
+        turnClockwiseFlag = turnCw;
+        tweenPosFlag = tweenPos;
+        turnElapsed = 0f;
+        startRotZ = enemy.transform.eulerAngles.z;
+        targetRotZ = startRotZ + (turnCw ? -90f : 90f);
+        startWrapPos = rb != null ? rb.position : (Vector2)enemy.transform.position;
+        targetWrapPos = startWrapPos + GetTweenPos(currentDirection);
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+
+        if (spinTime <= 0f)
+        {
+            FinishTurn();
+        }
+        else
+        {
+            isTurning = true;
+        }
+    }
+
+    private void AdvanceCornerSpin(float dt)
+    {
+        turnElapsed += dt;
+        float t = Mathf.Clamp01(turnElapsed / spinTime);
+        float angle = Mathf.Lerp(startRotZ, targetRotZ, t);
+        Quaternion rot = Quaternion.Euler(0f, 0f, angle);
+        Vector2 pos = tweenPosFlag ? Vector2.Lerp(startWrapPos, targetWrapPos, t) : startWrapPos;
+
+        enemy.transform.SetPositionAndRotation(new Vector3(pos.x, pos.y, enemy.transform.position.z), rot);
         if (rb != null)
         {
-            rb.position = newPosition;
-            rb.rotation = snapped;
+            rb.position = pos;
+            rb.rotation = angle;
             rb.linearVelocity = Vector2.zero;
         }
 
+        if (t >= 1f)
+        {
+            FinishTurn();
+        }
+    }
+
+    private void FinishTurn()
+    {
+        float snapped = Mathf.Round(targetRotZ / 90f) * 90f;
+        Quaternion finalRot = Quaternion.Euler(0f, 0f, snapped);
+        Vector2 finalPos = tweenPosFlag ? targetWrapPos : startWrapPos;
+
+        enemy.transform.SetPositionAndRotation(new Vector3(finalPos.x, finalPos.y, enemy.transform.position.z), finalRot);
+        int dirIdx = (int)currentDirection + (turnClockwiseFlag ? 1 : -1);
+        if (dirIdx < 0) dirIdx = 3;
+        else if (dirIdx > 3) dirIdx = 0;
+        currentDirection = (Direction)dirIdx;
+
+        if (rb != null)
+        {
+            rb.position = finalPos;
+            rb.rotation = snapped;
+            rb.linearVelocity = GetVelocity(currentDirection);
+        }
         Physics2D.SyncTransforms();
+
+        previousPos = finalPos;
+        previousTurnPos = finalPos;
+        isTurning = false;
     }
 
-    private float ResolveColliderBottomExtent()
+    private Vector2 GetVelocity(Direction dir)
     {
-        Collider2D col = enemy.BodyCollider;
-        float scaleY = Mathf.Abs(enemy.transform.lossyScale.y);
-
-        if (col is BoxCollider2D box)
+        float spd = enemy.MoveSpeed;
+        switch (dir)
         {
-            return Mathf.Abs(box.size.y * 0.5f - box.offset.y) * scaleY;
+            case Direction.Right: return new Vector2(spd, 0f);
+            case Direction.Down: return new Vector2(0f, -spd);
+            case Direction.Left: return new Vector2(-spd, 0f);
+            case Direction.Up: return new Vector2(0f, spd);
+            default: return Vector2.zero;
         }
-
-        if (col is CapsuleCollider2D capsule)
-        {
-            return Mathf.Abs(capsule.size.y * 0.5f - capsule.offset.y) * scaleY;
-        }
-
-        if (col is CircleCollider2D circle)
-        {
-            return Mathf.Abs(circle.radius - circle.offset.y) * scaleY;
-        }
-
-        return 0.57f;
     }
 
-    private float ResolveColliderHalfWidth()
+    private Vector2 GetTweenPos(Direction dir)
     {
-        Collider2D col = enemy.BodyCollider;
-        float scaleX = Mathf.Abs(enemy.transform.lossyScale.x);
-
-        if (col is BoxCollider2D box)
+        float halfW = boxCol != null ? boxCol.size.x * 0.5f : 0.55f;
+        float halfH = boxCol != null ? boxCol.size.y * 0.5f : 0.46f;
+        switch (dir)
         {
-            return Mathf.Abs(box.size.x * 0.5f) * scaleX;
+            case Direction.Right:
+                return new Vector2(halfW + wallRayPadding, clockwise ? halfH : -halfH);
+            case Direction.Up:
+                return new Vector2(clockwise ? -halfW : halfW, halfH + wallRayPadding);
+            case Direction.Down:
+                return new Vector2(clockwise ? halfW : -halfW, -halfH - wallRayPadding);
+            case Direction.Left:
+                return new Vector2(-halfW - wallRayPadding, clockwise ? -halfH : halfH);
+            default:
+                return Vector2.zero;
         }
-
-        if (col is CapsuleCollider2D capsule)
-        {
-            return Mathf.Abs(capsule.size.x * 0.5f) * scaleX;
-        }
-
-        if (col is CircleCollider2D circle)
-        {
-            return Mathf.Abs(circle.radius) * scaleX;
-        }
-
-        return 0.53f;
     }
 }
