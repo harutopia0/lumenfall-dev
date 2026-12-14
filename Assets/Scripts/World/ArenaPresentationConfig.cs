@@ -1,0 +1,28 @@
+using UnityEngine;
+using Lumenfall.Core;
+
+/// <summary>
+/// Centralized default presentation settings for <see cref="ArenaGate"/> and
+/// <see cref="ArenaEncounterController"/> (export_alt Battle Gate / Battle Control parity),
+/// allowing all boss/mini-boss rooms to inherit full audio, VFX, and timing defaults without per-scene edits.
+/// </summary>
+[CreateAssetMenu(fileName = "ArenaPresentationConfig", menuName = "Lumenfall/World/Arena Presentation Config")]
+public class ArenaPresentationConfig : ScriptableObject
+{
+    [Header("Arena Gate Defaults")]
+    public SoundCue defaultGateSlamCue;
+    public SoundCue defaultGateOpenCue;
+    public GameObject defaultGateDustVfxPrefab;
+    public float defaultGateCloseDuration = 0.22f;
+    public float defaultGateOpenDuration = 0.55f;
+    public float defaultGateSlamShake = 0.35f;
+
+    [Header("Boss Encounter Timing & Roar")]
+    public GameObject defaultRoarWaveVfxPrefab;
+    public float defaultBossEndWaitDuration = 2.3f;
+    public float defaultMiniBossEndWaitDuration = 1.3f;
+    public float defaultRoarLockDuration = 1.0f;
+    public float defaultRoarRumbleIntensity = 0.35f;
+    public float defaultVictoryHitStopDuration = 0.12f;
+    public float defaultVictoryShake = 0.55f;
+}

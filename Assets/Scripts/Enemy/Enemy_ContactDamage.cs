@@ -14,6 +14,12 @@ public class Enemy_ContactDamage : MonoBehaviour
     [Tooltip("Layer mask identifying the player collider.")]
     [SerializeField] private LayerMask whatIsPlayer;
 
+    /// <summary>Gets the contact damage in masks dealt to the player.</summary>
+    public float ContactDamage => contactDamage;
+
+    /// <summary>Updates the contact damage value at runtime or during prefab setup.</summary>
+    public void SetContactDamage(float damage) => contactDamage = Mathf.Max(0f, damage);
+
     private readonly Collider2D[] overlapBuffer = new Collider2D[2];
     private Collider2D bodyCollider;
     private Enemy_Health health;

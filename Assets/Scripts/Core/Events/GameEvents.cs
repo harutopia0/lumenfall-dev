@@ -236,6 +236,22 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
+    /// Event published on scene entry or respawn to initialize the full overlapping
+    /// <see cref="CameraLockArea"/> priority stack at the player's world position.
+    /// </summary>
+    public readonly struct CameraInitializeSceneAreasEvent
+    {
+        public readonly Scene TargetScene;
+        public readonly Vector2 WorldPosition;
+
+        public CameraInitializeSceneAreasEvent(Scene targetScene, Vector2 worldPosition)
+        {
+            TargetScene = targetScene;
+            WorldPosition = worldPosition;
+        }
+    }
+
+    /// <summary>
     /// Published after scene transition loads the target room and places the player.
     /// </summary>
     public readonly struct SceneTransitionCompletedEvent
@@ -491,5 +507,57 @@ namespace Lumenfall.Core
     /// </summary>
     public readonly struct PlayerDeathRespawnRequestedEvent
     {
+    }
+
+    /// <summary>
+    /// Published when an arena boss or mini-boss encounter starts and locks its gates.
+    /// </summary>
+    public readonly struct BossEncounterStartedEvent
+    {
+        public readonly string EncounterId;
+        public readonly string DisplayName;
+        public readonly bool IsBoss;
+
+        public BossEncounterStartedEvent(string encounterId, string displayName, bool isBoss)
+        {
+            EncounterId = encounterId;
+            DisplayName = displayName;
+            IsBoss = isBoss;
+        }
+    }
+
+    /// <summary>
+    /// Published when an arena boss, mini-boss, or ambush wave encounter is cleared.
+    /// </summary>
+    public readonly struct BossDefeatedEvent
+    {
+        public readonly string EncounterId;
+        public readonly string DisplayName;
+        public readonly Vector3 DefeatPosition;
+
+        public BossDefeatedEvent(string encounterId, string displayName, Vector3 defeatPosition)
+        {
+            EncounterId = encounterId;
+            DisplayName = displayName;
+            DefeatPosition = defeatPosition;
+        }
+    }
+
+    /// <summary>
+    /// Published when a main boss begins an encounter roar so the player can enter roar lock
+    /// and camera rumble / roar wave VFX can synchronize cleanly.
+    /// </summary>
+    public readonly struct BossRoarEvent
+    {
+        public readonly Vector3 SourcePosition;
+        public readonly float Duration;
+        public readonly bool LockPlayer;
+
+        public BossRoarEvent(Vector3 sourcePosition, float duration, bool lockPlayer = true)
+        {
+            SourcePosition = sourcePosition;
+            Duration = duration;
+            LockPlayer = lockPlayer;
+        }
     }
 }

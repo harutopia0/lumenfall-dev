@@ -7,7 +7,7 @@ using UnityEngine;
 public class Enemy_Health : Entity_Health
 {
     [Header("Enemy HP")]
-    [Tooltip("Maximum hit points (default: 8 for Turfback/Clingmite/Spore Gnat, 15 for Puffcap and Lichen Brawler).")]
+    [Tooltip("Maximum hit points (configured per enemy/boss archetype from export_alt).")]
     [SerializeField] private float maxHp = 8f;
 
     [Tooltip("Current remaining hit points.")]
@@ -25,11 +25,25 @@ public class Enemy_Health : Entity_Health
     /// <summary>Raised when the enemy survives an incoming hit, passing the attacker transform.</summary>
     public event Action<Transform> OnHit;
 
+    /// <summary>Optional interceptor evaluated before lethal death; returning true cancels death (e.g., Beast knockdown).</summary>
+    public Func<bool> InterceptLethalHit { get; set; }
+
+    /// <summary>When true, incoming damage is ignored cleanly (e.g., hidden in bush or mid-teleport).</summary>
+    public bool IsInvulnerable { get; set; }
+
     /// <summary>Gets the maximum hit point capacity.</summary>
     public float MaxHp => maxHp;
 
     /// <summary>Gets the remaining hit points.</summary>
     public float CurrentHp => currentHp;
+
+    /// <summary>Restores full HP and clears dead/evasion state for multi-phase or knockdown revives.</summary>
+    public void ResetFullHealth()
+    {
+        isDead = false;
+        currentHp = maxHp;
+        evasionByHitRemaining = 0f;
+    }
 
     /// <summary>
     /// Caches owning enemy reference and initializes full hit points.
@@ -90,7 +104,7 @@ public class Enemy_Health : Entity_Health
     /// <param name="ignoreEvasion">When true, bypasses the post-hit evasion window.</param>
     public void TakeDamage(float damage, Transform damageDealer, bool ignoreEvasion)
     {
-        if (isDead || damage <= 0f) return;
+        if (isDead || IsInvulnerable || damage <= 0f) return;
         if (!ignoreEvasion && evasionByHitRemaining > 0f) return;
 
         lastDamageDealer = damageDealer;
@@ -120,6 +134,10 @@ public class Enemy_Health : Entity_Health
         if (currentHp <= 0f)
         {
             currentHp = 0f;
+            if (InterceptLethalHit != null && InterceptLethalHit())
+            {
+                return;
+            }
             enemy.NotifyDeathHit(lastDamageDealer);
             Die();
         }

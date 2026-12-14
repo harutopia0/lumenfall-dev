@@ -66,6 +66,8 @@ public class Entity_Combat : MonoBehaviour
     private bool hasStartedTerrainCheckThisSwing;
     private bool hasAppliedHitFeedbackThisSwing;
     private bool hasHandledTinkThisSwing;
+    private bool hasCustomStrikeSpec;
+    private SlashStrikeSpec activeStrikeSpec;
 
     private void Awake()
     {
@@ -87,6 +89,20 @@ public class Entity_Combat : MonoBehaviour
     /// </summary>
     public void ArmSlashWindow()
     {
+        hasCustomStrikeSpec = false;
+        slashWindowArmed = true;
+        slashWindowActive = false;
+        ResetSwingTracking();
+    }
+
+    /// <summary>
+    /// Arms a new melee slash swing using a custom <see cref="SlashStrikeSpec"/> payload.
+    /// </summary>
+    public void ArmSlashWindow(in SlashStrikeSpec spec)
+    {
+        activeStrikeSpec = spec;
+        hasCustomStrikeSpec = true;
+        currentAttackDir = spec.AttackDirection;
         slashWindowArmed = true;
         slashWindowActive = false;
         ResetSwingTracking();
@@ -125,6 +141,7 @@ public class Entity_Combat : MonoBehaviour
 
         slashWindowActive = false;
         slashWindowArmed = false;
+        hasCustomStrikeSpec = false;
         hitTargetsThisSwing.Clear();
     }
 
@@ -135,6 +152,7 @@ public class Entity_Combat : MonoBehaviour
     {
         slashWindowActive = false;
         slashWindowArmed = false;
+        hasCustomStrikeSpec = false;
         hitTargetsThisSwing.Clear();
     }
 
@@ -144,6 +162,7 @@ public class Entity_Combat : MonoBehaviour
     public void PerformAttack()
     {
         if (slashWindowActive) return;
+        hasCustomStrikeSpec = false;
         ResetSwingTracking();
         EvaluateMeleeStrike();
         hitTargetsThisSwing.Clear();
@@ -161,11 +180,11 @@ public class Entity_Combat : MonoBehaviour
     private void EvaluateMeleeStrike()
     {
         hasEvaluatedThisSwing = true;
-        Transform checkPoint = GetCurrentCheckTransform();
-        Vector2 boxSize = GetCurrentBoxSize();
+        Vector2 attackOrigin = hasCustomStrikeSpec ? activeStrikeSpec.WorldCenter : (Vector2)GetCurrentCheckTransform().position;
+        Vector2 boxSize = hasCustomStrikeSpec ? activeStrikeSpec.BoxSize : GetCurrentBoxSize();
 
-        Collider2D[] targets = Physics2D.OverlapBoxAll(checkPoint.position, boxSize, 0f, whatIsTarget);
-        bool hitLivingTarget = DamageLivingTargets(targets, checkPoint.position);
+        Collider2D[] targets = Physics2D.OverlapBoxAll(attackOrigin, boxSize, 0f, whatIsTarget);
+        bool hitLivingTarget = DamageLivingTargets(targets, attackOrigin);
 
         if (hitLivingTarget && !hasAppliedHitFeedbackThisSwing)
         {
@@ -174,7 +193,7 @@ public class Entity_Combat : MonoBehaviour
         }
         else if (!hitLivingTarget && enableTerrainThunk && !hasHandledTinkThisSwing)
         {
-            if (TryHandleSpikeOrBlockTink(checkPoint.position, boxSize))
+            if (TryHandleSpikeOrBlockTink(attackOrigin, boxSize))
             {
                 hasHandledTinkThisSwing = true;
             }
@@ -182,12 +201,15 @@ public class Entity_Combat : MonoBehaviour
             {
                 hasStartedTerrainCheckThisSwing = true;
                 if (terrainCheckCo != null) StopCoroutine(terrainCheckCo);
-                terrainCheckCo = StartCoroutine(CheckForTerrainThunkCo(currentAttackDir));
+                AttackDirection thunkDir = hasCustomStrikeSpec ? activeStrikeSpec.AttackDirection : currentAttackDir;
+                Vector2? customDir = hasCustomStrikeSpec ? activeStrikeSpec.Direction : (Vector2?)null;
+                bool suppressRecoil = hasCustomStrikeSpec && activeStrikeSpec.SuppressTerrainRecoil;
+                terrainCheckCo = StartCoroutine(CheckForTerrainThunkCo(thunkDir, customDir, suppressRecoil));
             }
         }
         else if (!hitLivingTarget && currentAttackDir == AttackDirection.Down && whatIsPogoable != 0 && !hasHandledTinkThisSwing)
         {
-            if (Physics2D.OverlapBox(checkPoint.position, boxSize, 0f, whatIsPogoable) != null)
+            if (Physics2D.OverlapBox(attackOrigin, boxSize, 0f, whatIsPogoable) != null)
             {
                 hasHandledTinkThisSwing = true;
                 ApplyPogo();
@@ -230,6 +252,11 @@ public class Entity_Combat : MonoBehaviour
 
     private Vector2 ResolveAttackDirectionVector()
     {
+        if (hasCustomStrikeSpec && activeStrikeSpec.Direction.sqrMagnitude > 0.001f)
+        {
+            return activeStrikeSpec.Direction.normalized;
+        }
+
         switch (currentAttackDir)
         {
             case AttackDirection.Up:
@@ -245,6 +272,26 @@ public class Entity_Combat : MonoBehaviour
 
     private void ApplyHitFeedback()
     {
+        if (hasCustomStrikeSpec)
+        {
+            switch (activeStrikeSpec.RecoilMode)
+            {
+                case SlashRecoilMode.Horizontal:
+                    ApplyRecoil();
+                    break;
+                case SlashRecoilMode.Pogo:
+                    ApplyPogo();
+                    break;
+                case SlashRecoilMode.RecoilDown:
+                    ApplyRecoilDown();
+                    break;
+                case SlashRecoilMode.None:
+                default:
+                    break;
+            }
+            return;
+        }
+
         if (currentAttackDir == AttackDirection.Side)
         {
             ApplyRecoil();
@@ -267,9 +314,14 @@ public class Entity_Combat : MonoBehaviour
     /// Resolves the active hitbox center transform corresponding to <see cref="currentAttackDir"/>.
     /// </summary>
     /// <returns>The directional check transform, or the root transform when unassigned.</returns>
-    public Transform GetCurrentCheckTransform()
+    public Transform GetCurrentCheckTransform() => GetCurrentCheckTransform(currentAttackDir);
+
+    /// <summary>
+    /// Resolves the hitbox center transform for <paramref name="dir"/>.
+    /// </summary>
+    public Transform GetCurrentCheckTransform(AttackDirection dir)
     {
-        switch (currentAttackDir)
+        switch (dir)
         {
             case AttackDirection.Up:
                 return targetCheckUp != null ? targetCheckUp : transform;
@@ -281,9 +333,12 @@ public class Entity_Combat : MonoBehaviour
         }
     }
 
-    private Vector2 GetCurrentBoxSize()
+    /// <summary>
+    /// Returns the overlap box dimensions configured for <paramref name="dir"/>.
+    /// </summary>
+    public Vector2 GetBoxSizeForDirection(AttackDirection dir)
     {
-        switch (currentAttackDir)
+        switch (dir)
         {
             case AttackDirection.Up:
                 return boxSizeUp;
@@ -294,6 +349,8 @@ public class Entity_Combat : MonoBehaviour
                 return boxSizeSide;
         }
     }
+
+    private Vector2 GetCurrentBoxSize() => GetBoxSizeForDirection(currentAttackDir);
 
     private void ApplyPogo()
     {
@@ -362,7 +419,10 @@ public class Entity_Combat : MonoBehaviour
                 ApplyRecoilDown();
                 break;
             case AttackDirection.Side:
-                ApplyTerrainRecoil();
+                if (!hasCustomStrikeSpec || !activeStrikeSpec.SuppressTerrainRecoil)
+                {
+                    ApplyTerrainRecoil();
+                }
                 break;
         }
 
@@ -384,7 +444,8 @@ public class Entity_Combat : MonoBehaviour
                     return new Vector2(attackOrigin.x, Mathf.Min(b.max.y, attackOrigin.y));
                 case AttackDirection.Side:
                 default:
-                    int dir = entity != null ? entity.facingDir : 1;
+                    float dirX = ResolveAttackDirectionVector().x;
+                    int dir = dirX != 0f ? (dirX > 0f ? 1 : -1) : (entity != null ? entity.facingDir : 1);
                     return new Vector2(dir > 0 ? b.min.x : b.max.x, attackOrigin.y);
             }
         }
@@ -408,7 +469,7 @@ public class Entity_Combat : MonoBehaviour
         return hitCol.ClosestPoint(playerCenter);
     }
 
-    private IEnumerator CheckForTerrainThunkCo(AttackDirection attackDir)
+    private IEnumerator CheckForTerrainThunkCo(AttackDirection attackDir, Vector2? customCastDir = null, bool suppressRecoil = false)
     {
         float timer = nailTerrainCheckTime;
         Vector2 size = new Vector2(0.45f, 0.45f);
@@ -441,7 +502,9 @@ public class Entity_Combat : MonoBehaviour
                 case AttackDirection.Side:
                 default:
                     origin = new Vector2(bounds.center.x, bounds.center.y + 0.25f);
-                    castDir = Vector2.right * (entity != null ? entity.facingDir : 1);
+                    castDir = customCastDir.HasValue && customCastDir.Value.sqrMagnitude > 0.001f
+                        ? customCastDir.Value.normalized
+                        : Vector2.right * (entity != null ? entity.facingDir : 1);
                     dist = 2f;
                     break;
             }
@@ -458,13 +521,16 @@ public class Entity_Combat : MonoBehaviour
                 GameObject attacker = entity != null ? entity.gameObject : gameObject;
                 EventBus.Publish(new TerrainThunkEvent(attacker, hit.point, castDir, false));
 
-                if (attackDir == AttackDirection.Side)
+                if (!suppressRecoil)
                 {
-                    ApplyTerrainRecoil();
-                }
-                else if (attackDir == AttackDirection.Up)
-                {
-                    ApplyRecoilDown();
+                    if (attackDir == AttackDirection.Side)
+                    {
+                        ApplyTerrainRecoil();
+                    }
+                    else if (attackDir == AttackDirection.Up)
+                    {
+                        ApplyRecoilDown();
+                    }
                 }
 
                 terrainCheckCo = null;

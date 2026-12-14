@@ -58,6 +58,12 @@ public class Player_WallSlideState : PlayerState
             }
         }
 
+        if (input.Player.Attack.WasPressedThisFrame() && player.CanSlash())
+        {
+            stateMachine.ChangeState(player.wallSlashState);
+            return;
+        }
+
         if (input.Player.SuperDash.WasPressedThisFrame())
         {
             stateMachine.ChangeState(player.superDashChargeState);

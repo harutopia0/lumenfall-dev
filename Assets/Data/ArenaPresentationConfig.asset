@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99a5add6dec4005e20dea370ff53d5fe, type: 3}
+  m_Name: ArenaPresentationConfig
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaPresentationConfig
+  defaultGateSlamCue:
+    clips:
+    - {fileID: 8300000, guid: ed0c96df48f5b3679a89826c3d83802d, type: 3}
+    volume: 0.9
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.05
+  defaultGateOpenCue:
+    clips:
+    - {fileID: 8300000, guid: 9f004e9411b1563b636fe1369f92257c, type: 3}
+    volume: 0.85
+    pitchMin: 0.97
+    pitchMax: 1.03
+    spatial3D: 1
+    cooldown: 0.05
+  defaultGateDustVfxPrefab: {fileID: 100001, guid: 69d881f379f28d8057c377c4451b3cfb, type: 3}
+  defaultGateCloseDuration: 0.22
+  defaultGateOpenDuration: 0.55
+  defaultGateSlamShake: 0.35
+  defaultRoarWaveVfxPrefab: {fileID: 100001, guid: e61e30a6c0f96edf0cd4fbb10ecfd0ea, type: 3}
+  defaultBossEndWaitDuration: 2.3
+  defaultMiniBossEndWaitDuration: 1.3
+  defaultRoarLockDuration: 1
+  defaultRoarRumbleIntensity: 0.35
+  defaultVictoryHitStopDuration: 0.12
+  defaultVictoryShake: 0.55

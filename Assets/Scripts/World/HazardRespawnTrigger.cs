@@ -14,6 +14,10 @@ public class HazardRespawnTrigger : MonoBehaviour
     [Tooltip("If enabled, this trigger records its respawn marker only once per scene load.")]
     [SerializeField] private bool fireOnce;
 
+    [Header("Gizmos")]
+    [Tooltip("Toggles always-visible trigger wireframe and marker connector gizmos in the Scene view.")]
+    [SerializeField] private bool showGizmos = true;
+
     private bool inactive;
 
     /// <summary>
@@ -59,5 +63,33 @@ public class HazardRespawnTrigger : MonoBehaviour
         bool isPlayerTagged = other.CompareTag("Player")
             || (other.attachedRigidbody != null && other.attachedRigidbody.CompareTag("Player"));
         return isPlayerTagged ? other.GetComponentInParent<Player>() : null;
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawTriggerGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawTriggerGizmos(selected: true);
+    }
+
+    private void DrawTriggerGizmos(bool selected)
+    {
+        Color wireColor = new Color(0.2f, 0.95f, 0.75f, selected ? 1f : 0.7f);
+        Color fillColor = new Color(0.2f, 0.95f, 0.75f, 0.14f);
+        Color lineColor = selected ? Color.cyan : new Color(0.2f, 0.95f, 0.75f, 0.6f);
+
+        TriggerGizmoDrawer.DrawTriggerGizmo(
+            transform,
+            GetComponent<Collider2D>(),
+            wireColor,
+            fillColor,
+            selected,
+            respawnMarker != null ? respawnMarker.transform : null,
+            lineColor);
     }
 }

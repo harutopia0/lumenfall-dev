@@ -332,11 +332,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         {
             player.PrepareEnterScene(enterGate);
 
-            CameraLockArea area = PlayerSpawnResolver.FindTargetAreaInScene(newScene, player.transform.position);
-            if (area != null)
-            {
-                EventBus.Publish(new CameraForceAreaEvent(area));
-            }
+            EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
 
             GatePosition enterPos = enterGate.GetGatePosition();
             bool forceDirect = enterPos == GatePosition.Left || enterPos == GatePosition.Right;
@@ -447,11 +443,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
                 PlayerSpawnResolver.PlacePlayerInScene(SceneData.Instance.RespawnMarkerName, defaultSpawnPointName, newScene);
             }
 
-            CameraLockArea area = PlayerSpawnResolver.FindTargetAreaInScene(newScene, player.transform.position);
-            if (area != null)
-            {
-                EventBus.Publish(new CameraForceAreaEvent(area));
-            }
+            EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
 
             cameraController?.PositionToHero(forceDirect: false);
         }

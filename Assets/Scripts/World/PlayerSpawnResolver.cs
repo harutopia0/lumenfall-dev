@@ -125,11 +125,7 @@ public static class PlayerSpawnResolver
 
         Physics2D.SyncTransforms();
 
-        CameraLockArea area = FindTargetAreaInScene(targetScene, targetPosition);
-        if (area != null)
-        {
-            EventBus.Publish(new CameraForceAreaEvent(area));
-        }
+        EventBus.Publish(new CameraInitializeSceneAreasEvent(targetScene, targetPosition));
     }
 
     public static CameraLockArea FindTargetAreaInScene(Scene scene, Vector2 position)
@@ -137,22 +133,26 @@ public static class PlayerSpawnResolver
         if (!scene.IsValid() || !scene.isLoaded) return null;
 
         CameraLockArea fallbackArea = null;
+        CameraLockArea normalMatch = null;
+        CameraLockArea priorityMatch = null;
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
             foreach (CameraLockArea area in areas)
             {
+                if (area == null || !area.gameObject.activeInHierarchy || !area.enabled) continue;
                 if (fallbackArea == null) fallbackArea = area;
 
                 if (position.x >= area.MinX && position.x <= area.MaxX &&
                     position.y >= area.MinY && position.y <= area.MaxY)
                 {
-                    return area;
+                    if (area.MaxPriority) priorityMatch = area;
+                    else normalMatch = area;
                 }
             }
         }
 
-        return fallbackArea;
+        return priorityMatch != null ? priorityMatch : (normalMatch != null ? normalMatch : fallbackArea);
     }
 
     private static void SetPlayerInputEnabled(Player player, bool enabled)

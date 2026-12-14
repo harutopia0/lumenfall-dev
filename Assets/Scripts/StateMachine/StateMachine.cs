@@ -13,7 +13,7 @@ public class StateMachine
 
     public void PhysicsUpdateActiveState()
     {
-        currentState.PhysicsUpdate();
+        currentState?.PhysicsUpdate();
     }
 
     public void ChangeState(EntityState newState)
@@ -25,9 +25,17 @@ public class StateMachine
         currentState?.Enter();
     }
 
+    public void ResetAndInitialize(EntityState startState)
+    {
+        currentState?.Exit();
+        canChangeState = true;
+        currentState = startState;
+        currentState?.Enter();
+    }
+
     public void UpdateActiveState()
     {
-        currentState.Update();
+        currentState?.Update();
     }
 
     public void SwitchOffStateMachine() => canChangeState = false;

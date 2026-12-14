@@ -84,6 +84,7 @@ public class Player_VFX : MonoBehaviour
 
     private Vector3 initialChargeLocalPos;
     private Quaternion initialChargeLocalRot;
+    private Vector3 initialSlashVfxLocalScale = Vector3.one;
     private Animator focusChargeAnim;
     private Animator diveChargeAnim;
     private Animator diveTrailAnim;
@@ -101,6 +102,11 @@ public class Player_VFX : MonoBehaviour
         {
             initialChargeLocalPos = superDashChargeObj.transform.localPosition;
             initialChargeLocalRot = superDashChargeObj.transform.localRotation;
+        }
+
+        if (slashVfxAnim != null)
+        {
+            initialSlashVfxLocalScale = slashVfxAnim.transform.localScale;
         }
 
         if (focusChargeObj != null)
@@ -281,6 +287,32 @@ public class Player_VFX : MonoBehaviour
     }
 
     /// <summary>
+    /// Positions and orients the slash VFX animator from a data-driven <see cref="NailSlashProfile"/>.
+    /// </summary>
+    public void PlaySlashVfx(in NailSlashProfile profile, Transform anchor)
+    {
+        if (slashVfxAnim == null) return;
+
+        if (anchor != null)
+        {
+            Vector3 localPos = anchor.localPosition;
+            if (profile.mirrorHorizontal)
+            {
+                localPos.x = -localPos.x;
+            }
+            slashVfxAnim.transform.localPosition = localPos;
+        }
+
+        float scaleMult = profile.vfxScaleMultiplier > 0f ? profile.vfxScaleMultiplier : 1f;
+        Vector3 targetScale = initialSlashVfxLocalScale * scaleMult;
+        targetScale.x = profile.mirrorHorizontal ? -Mathf.Abs(targetScale.x) : Mathf.Abs(targetScale.x);
+        slashVfxAnim.transform.localScale = targetScale;
+
+        string stateName = string.IsNullOrEmpty(profile.vfxStateName) ? "slashEffect" : profile.vfxStateName;
+        slashVfxAnim.Play(stateName, 0, 0f);
+    }
+
+    /// <summary>
     /// Positions the slash VFX animator at the active attack check and plays the clip for <paramref name="dir"/>.
     /// </summary>
     /// <param name="dir">Active directional melee orientation.</param>
@@ -288,32 +320,31 @@ public class Player_VFX : MonoBehaviour
     {
         if (slashVfxAnim == null || combat == null) return;
 
-        Transform currentCheck = combat.GetCurrentCheckTransform();
-        if (currentCheck != null)
-        {
-            slashVfxAnim.transform.localPosition = currentCheck.localPosition;
-        }
-
+        NailSlashType fallbackType;
         switch (dir)
         {
-            case Entity_Combat.AttackDirection.Side:
-                slashVfxAnim.Play("slashEffect", 0, 0f);
-                break;
             case Entity_Combat.AttackDirection.Up:
-                slashVfxAnim.Play("upSlashEffect", 0, 0f);
+                fallbackType = NailSlashType.UpSlash;
                 break;
             case Entity_Combat.AttackDirection.Down:
-                slashVfxAnim.Play("downSlashEffect", 0, 0f);
+                fallbackType = NailSlashType.DownSlash;
+                break;
+            case Entity_Combat.AttackDirection.Side:
+            default:
+                fallbackType = NailSlashType.Slash;
                 break;
         }
+
+        PlaySlashVfx(NailSlashConfig.CreateDefaultProfile(fallbackType), combat.GetCurrentCheckTransform(dir));
     }
 
     /// <summary>
-    /// Stops any active slash VFX clip immediately (e.g., when a slash is interrupted).
+    /// Stops any active slash VFX clip immediately and restores default local scale.
     /// </summary>
     public void StopSlashVfx()
     {
         if (slashVfxAnim == null) return;
+        slashVfxAnim.transform.localScale = initialSlashVfxLocalScale;
         slashVfxAnim.Play("empty", 0, 0f);
     }
 
