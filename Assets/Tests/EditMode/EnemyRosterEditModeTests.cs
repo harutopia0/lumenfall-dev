@@ -81,13 +81,13 @@ namespace Lumenfall.Tests.EditMode
                 Assert.AreEqual(64f, sr.sprite.pixelsPerUnit, 0.01f, $"Sprite PPU must be 64 on {name}");
             }
 
-            // Solo Boss_BriarBeast (flattened onto root GameObject)
+            // Solo Boss_BriarBeast (unified single Enemy + IArenaBossEncounter component on root GameObject)
             GameObject briar = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             Assert.IsNotNull(briar, "Missing Boss_BriarBeast.prefab");
             Boss_BriarBeast coord = briar.GetComponent<Boss_BriarBeast>();
             Assert.IsNotNull(coord);
-            Assert.IsNotNull(coord.Beast);
-            Assert.AreSame(briar.GetComponent<BriarBeast>(), coord.Beast, "BriarBeast component must sit on root Boss_BriarBeast GameObject");
+            Assert.IsTrue(coord is IArenaBossEncounter, "Boss_BriarBeast must implement IArenaBossEncounter");
+            Assert.AreEqual(1, briar.GetComponents<Enemy>().Length, "Boss_BriarBeast must have exactly 1 Enemy component");
             Assert.AreEqual(LayerMask.NameToLayer("Enemy"), briar.layer, "Boss_BriarBeast root layer must be Enemy");
             Assert.AreEqual(300f, briar.GetComponent<Enemy_Health>().MaxHp, 0.01f);
 
@@ -96,7 +96,7 @@ namespace Lumenfall.Tests.EditMode
             GameObject petal = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_PetalMoth.prefab");
             Assert.IsTrue(((SoundCue)GetField(spore.GetComponent<Enemy_Sporeflit>(), "emergeCue")).IsValid, "Sporeflit emergeCue missing");
             Assert.IsTrue(((SoundCue)GetField(petal.GetComponent<Enemy_PetalMoth>(), "emergeCue")).IsValid, "PetalMoth emergeCue missing");
-            Assert.IsNotNull(GetField(coord.Beast, "rollEffectVisual"), "BriarBeast rollEffectVisual missing");
+            Assert.IsNotNull(GetField(coord, "rollEffectVisual"), "BriarBeast rollEffectVisual missing");
 
             GameObject spit = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/Enemies/BriarBeast_SpitGlob.prefab");
             EnemySpitGlob spitComp = spit.GetComponent<EnemySpitGlob>();
@@ -104,9 +104,9 @@ namespace Lumenfall.Tests.EditMode
             Assert.AreEqual(6208, ((LayerMask)GetField(spitComp, "whatIsGround")).value, "SpitGlob whatIsGround must be Ground|Ground_NoSlide|Breakable (6208)");
             Assert.AreEqual(128, ((LayerMask)GetField(spitComp, "whatIsPlayer")).value, "SpitGlob whatIsPlayer must be Player (128)");
             Assert.AreEqual(0.9f * Enemy.ExportAltGravityScale, spit.GetComponent<Rigidbody2D>().gravityScale, 0.05f, "SpitGlob gravityScale");
-            Assert.IsFalse(coord.Beast.GetComponent<Collider2D>().isTrigger, "BriarBeast BodyCollider must be solid");
-            Assert.AreEqual(2.0f * Enemy.ExportAltGravityScale, coord.Beast.GetComponent<Rigidbody2D>().gravityScale, 0.05f, "Beast gravityScale");
-            EnemyMeleeHitbox hitBall = (EnemyMeleeHitbox)GetField(coord.Beast, "hitBallHitbox");
+            Assert.IsFalse(coord.GetComponent<Collider2D>().isTrigger, "BriarBeast BodyCollider must be solid");
+            Assert.AreEqual(2.0f * Enemy.ExportAltGravityScale, coord.GetComponent<Rigidbody2D>().gravityScale, 0.05f, "Beast gravityScale");
+            EnemyMeleeHitbox hitBall = (EnemyMeleeHitbox)GetField(coord, "hitBallHitbox");
             Assert.IsNotNull(hitBall, "Beast missing hitBallHitbox");
             Assert.AreEqual(LayerMask.NameToLayer("Enemy"), hitBall.gameObject.layer, "HitBall layer must be Enemy");
             Assert.AreEqual(128, ((LayerMask)GetField(hitBall, "whatIsPlayer")).value, "HitBall whatIsPlayer must be Player (128)");
@@ -203,8 +203,8 @@ namespace Lumenfall.Tests.EditMode
 
             GameObject briar = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             Boss_BriarBeast coord = briar.GetComponent<Boss_BriarBeast>();
-            animatorsToVerify.Add(("BriarBeast", coord.Beast.GetComponentInChildren<Animator>(true)));
-            Transform rollFx = coord.Beast.transform.Find("RollEffect");
+            animatorsToVerify.Add(("BriarBeast", coord.GetComponentInChildren<Animator>(true)));
+            Transform rollFx = coord.transform.Find("RollEffect");
             Assert.IsNotNull(rollFx, "BriarBeast missing RollEffect child");
             animatorsToVerify.Add(("BriarBeast_RollEffect", rollFx.GetComponent<Animator>()));
 
@@ -316,8 +316,8 @@ namespace Lumenfall.Tests.EditMode
 
             GameObject briar = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             Boss_BriarBeast coord = briar.GetComponent<Boss_BriarBeast>();
-            Assert.IsNotNull(GetField(coord.Beast, "spitAnticHitbox"), "Beast missing spitAnticHitbox");
-            Assert.IsNotNull(GetField(coord.Beast, "spitHitbox"), "Beast missing spitHitbox");
+            Assert.IsNotNull(GetField(coord, "spitAnticHitbox"), "Beast missing spitAnticHitbox");
+            Assert.IsNotNull(GetField(coord, "spitHitbox"), "Beast missing spitHitbox");
 
             // Bloomflame_Pillar 1.49 x 11.84 + Visual child
             GameObject pillar = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/Enemies/Bloomflame_Pillar.prefab");
@@ -346,7 +346,7 @@ namespace Lumenfall.Tests.EditMode
 
             GameObject briar = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             Boss_BriarBeast coord = briar.GetComponent<Boss_BriarBeast>();
-            AssertAudioSourceParity("Boss_BriarBeast", coord.Beast.gameObject);
+            AssertAudioSourceParity("Boss_BriarBeast", coord.gameObject);
 
             // Specialized pooled Death / Combat VFX
             GameObject bloomDeath = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/Enemies/Bloomflame_DeathExplodeVfx.prefab");
@@ -374,14 +374,14 @@ namespace Lumenfall.Tests.EditMode
             var deadStateMotion = briarCtrl.layers[0].stateMachine.states.First(s => s.state.name == "dead").state.motion;
             Assert.IsNotNull(deadStateMotion);
             Assert.AreEqual("Lobster_Death", deadStateMotion.name, "BriarBeast dead state must use Lobster_Death clip");
-            ParticleSystem briarSteam = (ParticleSystem)GetField(coord.Beast, "corpseSteamParticles");
+            ParticleSystem briarSteam = (ParticleSystem)GetField(coord, "corpseSteamParticles");
             Assert.IsNotNull(briarSteam, "BriarBeast missing corpseSteamParticles");
             Assert.IsFalse(briarSteam.main.loop, "BriarBeast corpseSteamParticles must not loop forever");
-            Assert.IsNotNull(GetField(coord.Beast, "corpseChunkPrefab"), "BriarBeast missing corpseChunkPrefab");
-            ParticleSystem briarBlood = (ParticleSystem)GetField(coord.Beast, "steamBloodParticles");
+            Assert.IsNotNull(GetField(coord, "corpseChunkPrefab"), "BriarBeast missing corpseChunkPrefab");
+            ParticleSystem briarBlood = (ParticleSystem)GetField(coord, "steamBloodParticles");
             Assert.IsNotNull(briarBlood, "BriarBeast missing steamBloodParticles");
             Assert.IsTrue(briarBlood.GetComponent<ParticleSystemRenderer>().sharedMaterial.name.Contains("OrangeBlood"), "BriarBeast steamBloodParticles must use Particle_OrangeBlood_Mat");
-            Sprite[] chunkSprites = (Sprite[])GetField(coord.Beast, "corpseChunkSprites");
+            Sprite[] chunkSprites = (Sprite[])GetField(coord, "corpseChunkSprites");
             Assert.IsNotNull(chunkSprites);
             Assert.AreEqual(4, chunkSprites.Length, "BriarBeast must have 4 corpseChunkSprites");
 
@@ -482,9 +482,9 @@ namespace Lumenfall.Tests.EditMode
             Assert.AreEqual(3.0f, duelist.EvadeTriggerDistance, 0.01f);
             Assert.IsFalse((bool)GetField(duelist, "requireLineOfSight"));
 
-            Assert.AreSame(briarDeath, coord.Beast.DeathVfxPrefab, "BriarBeast deathVfxPrefab");
-            Assert.AreEqual(24f, coord.Beast.DetectionRadius, 0.01f);
-            Assert.IsFalse((bool)GetField(coord.Beast, "requireLineOfSight"));
+            Assert.AreSame(briarDeath, coord.DeathVfxPrefab, "BriarBeast deathVfxPrefab");
+            Assert.AreEqual(24f, coord.DetectionRadius, 0.01f);
+            Assert.IsFalse((bool)GetField(coord, "requireLineOfSight"));
 
             foreach (string name in new[] { "Enemy_Sporeflit", "Enemy_PetalMoth" })
             {
@@ -529,6 +529,37 @@ namespace Lumenfall.Tests.EditMode
 
             GameObject ringfall = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_RingfallElder.prefab");
             Assert.AreEqual(6.3f, (float)GetField(ringfall.GetComponent<Boss_RingfallElder>(), "hoverHeightOffset"), 0.05f, "RingfallElder hoverHeightOffset must match GG_Ghost_Hu (+6.3u)");
+        }
+
+        [Test]
+        public void ArenaPresentation_CorePersistentAndPooledVfx_AreProperlyWired()
+        {
+            ArenaPresentationConfig cfg = AssetDatabase.LoadAssetAtPath<ArenaPresentationConfig>("Assets/Data/ArenaPresentationConfig.asset");
+            Assert.IsNotNull(cfg, "Missing Assets/Data/ArenaPresentationConfig.asset");
+            Assert.IsTrue(cfg.defaultGateSlamCue.IsValid, "ArenaPresentationConfig missing defaultGateSlamCue");
+            Assert.IsTrue(cfg.defaultGateOpenCue.IsValid, "ArenaPresentationConfig missing defaultGateOpenCue");
+            Assert.IsNotNull(cfg.defaultGateDustVfxPrefab, "ArenaPresentationConfig missing defaultGateDustVfxPrefab");
+            Assert.IsNotNull(cfg.defaultRoarWaveVfxPrefab, "ArenaPresentationConfig missing defaultRoarWaveVfxPrefab");
+
+            foreach (GameObject vfxGo in new[] { cfg.defaultGateDustVfxPrefab, cfg.defaultRoarWaveVfxPrefab })
+            {
+                Assert.IsNotNull(vfxGo.GetComponent<PooledObject>(), $"{vfxGo.name} must have PooledObject directly attached");
+                ParticleSystemRenderer psr = vfxGo.GetComponentInChildren<ParticleSystemRenderer>(true);
+                Assert.IsNotNull(psr, $"{vfxGo.name} missing ParticleSystemRenderer");
+                Assert.IsNotNull(psr.sharedMaterial, $"{vfxGo.name} ParticleSystemRenderer missing material");
+                Assert.AreNotEqual("Sprites-Default", psr.sharedMaterial.name, $"{vfxGo.name} must not use Sprites-Default");
+            }
+
+            Assert.IsNotNull(cfg.defaultRoarWaveVfxPrefab.GetComponent<RoarWaveEmitterVFX>(), "RoarWaveEmitter_VFX missing RoarWaveEmitterVFX");
+
+            EditorSceneManager.OpenScene("Assets/Scenes/Core_Persistent.unity", OpenSceneMode.Single);
+            AudioManager audioMgr = Object.FindAnyObjectByType<AudioManager>(FindObjectsInactive.Include);
+            Assert.IsNotNull(audioMgr, "Core_Persistent missing AudioManager");
+            Assert.IsNotNull(GetField(audioMgr, "musicMixerGroup"), "AudioManager missing musicMixerGroup");
+
+            ArenaPresentationService svc = Object.FindAnyObjectByType<ArenaPresentationService>(FindObjectsInactive.Include);
+            Assert.IsNotNull(svc, "Core_Persistent missing ArenaPresentationService");
+            Assert.AreSame(cfg, svc.Config, "ArenaPresentationService must reference ArenaPresentationConfig.asset");
         }
 
         private static void AssertAudioSourceParity(string label, GameObject go)

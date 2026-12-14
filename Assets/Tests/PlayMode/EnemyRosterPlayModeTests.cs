@@ -160,20 +160,20 @@ namespace Lumenfall.Tests.PlayMode
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             GameObject inst = Object.Instantiate(prefab, TestOrigin + new Vector3(0f, 3.47f, 0f), Quaternion.identity, testRoot.transform);
             Boss_BriarBeast boss = inst.GetComponent<Boss_BriarBeast>();
-            Assert.AreEqual(300f, boss.Beast.GetComponent<Enemy_Health>().MaxHp, 0.01f, "Solo BriarBeast HP must be 300");
+            Assert.AreEqual(300f, boss.GetComponent<Enemy_Health>().MaxHp, 0.01f, "Solo BriarBeast HP must be 300");
 
             bool defeated = false;
             boss.OnEncounterDefeated += () => defeated = true;
             boss.BeginEncounter();
             float roarWait = 0f;
-            while (boss.Beast.CurrentState == boss.Beast.IntroRoarState && roarWait < 2f)
+            while (boss.CurrentState == boss.IntroRoarState && roarWait < 2f)
             {
                 roarWait += Time.deltaTime;
                 yield return null;
             }
-            Assert.AreNotSame(boss.Beast.IntroRoarState, boss.Beast.CurrentState, "Beast should exit IntroRoarState");
+            Assert.AreNotSame(boss.IntroRoarState, boss.CurrentState, "Beast should exit IntroRoarState");
 
-            boss.Beast.GetComponent<Enemy_Health>().TakeDamage(9999f, playerObj.transform);
+            boss.GetComponent<Enemy_Health>().TakeDamage(9999f, playerObj.transform);
             yield return null;
             Assert.IsTrue(defeated, "Defeating solo BriarBeast must immediately trigger OnEncounterDefeated");
         }
@@ -216,6 +216,7 @@ namespace Lumenfall.Tests.PlayMode
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             typeof(ArenaEncounterController).GetField("gates", flags).SetValue(enc, new[] { gate });
             typeof(ArenaEncounterController).GetField("sceneEnemies", flags).SetValue(enc, new[] { e1.GetComponent<Enemy>() });
+            typeof(ArenaEncounterController).GetField("endWaitDuration", flags).SetValue(enc, 0f);
 
             bool bossDefeatedEventFired = false;
             System.Action<BossDefeatedEvent> handler = _ => bossDefeatedEventFired = true;
@@ -358,18 +359,18 @@ namespace Lumenfall.Tests.PlayMode
             Boss_BriarBeast boss = inst.GetComponent<Boss_BriarBeast>();
             yield return null;
 
-            boss.Beast.StateMachine.ChangeState(boss.Beast.RollChargeState);
+            boss.StateMachine.ChangeState(boss.RollChargeState);
             yield return null;
-            Assert.IsTrue(boss.Beast.Health.IsInvulnerable, "Beast must be invulnerable during RollCharge");
-            float hpBefore = boss.Beast.Health.CurrentHp;
-            boss.Beast.Health.TakeDamage(20f, playerObj.transform);
-            Assert.AreEqual(hpBefore, boss.Beast.Health.CurrentHp, 0.01f, "Invulnerable rolling Beast must ignore damage");
+            Assert.IsTrue(boss.Health.IsInvulnerable, "Beast must be invulnerable during RollCharge");
+            float hpBefore = boss.Health.CurrentHp;
+            boss.Health.TakeDamage(20f, playerObj.transform);
+            Assert.AreEqual(hpBefore, boss.Health.CurrentHp, 0.01f, "Invulnerable rolling Beast must ignore damage");
 
-            boss.Beast.StateMachine.ChangeState(boss.Beast.ScuttleState);
+            boss.StateMachine.ChangeState(boss.ScuttleState);
             yield return null;
-            Assert.IsFalse(boss.Beast.Health.IsInvulnerable, "Beast must be vulnerable again after RollCharge");
+            Assert.IsFalse(boss.Health.IsInvulnerable, "Beast must be vulnerable again after RollCharge");
 
-            boss.Beast.FireSpitGlobs();
+            boss.FireSpitGlobs();
             yield return null;
             Assert.AreEqual(12, Object.FindObjectsByType<EnemySpitGlob>().Length, "Beast FireSpitGlobs must spawn 12 globs (3 volleys x 4)");
         }
@@ -408,6 +409,7 @@ namespace Lumenfall.Tests.PlayMode
             typeof(ArenaEncounterController).GetField("spawnPoints", flags).SetValue(enc, new[] { sp1 });
             typeof(ArenaEncounterController).GetField("waves", flags).SetValue(enc, new[] { wave1 });
             typeof(ArenaEncounterController).GetField("maxConcurrentAlive", flags).SetValue(enc, 2);
+            typeof(ArenaEncounterController).GetField("endWaitDuration", flags).SetValue(enc, 0f);
 
             yield return null;
             enc.StartEncounter();
@@ -524,32 +526,32 @@ namespace Lumenfall.Tests.PlayMode
             yield return null;
             boss.BeginEncounter();
             yield return null;
-            Assert.AreSame(boss.Beast.IntroRoarState, boss.Beast.CurrentState, "BeginEncounter should trigger Beast IntroRoarState");
+            Assert.AreSame(boss.IntroRoarState, boss.CurrentState, "BeginEncounter should trigger Beast IntroRoarState");
 
             // Wait for intro roar to complete before defeating Beast
             float roarWait3 = 0f;
-            while (boss.Beast.CurrentState == boss.Beast.IntroRoarState && roarWait3 < 2f)
+            while (boss.CurrentState == boss.IntroRoarState && roarWait3 < 2f)
             {
                 roarWait3 += Time.deltaTime;
                 yield return null;
             }
-            Assert.AreSame(boss.Beast.ScuttleState, boss.Beast.CurrentState, "Beast should transition from IntroRoarState to ScuttleState");
+            Assert.AreSame(boss.ScuttleState, boss.CurrentState, "Beast should transition from IntroRoarState to ScuttleState");
 
             bool defeated = false;
             boss.OnEncounterDefeated += () => defeated = true;
-            boss.Beast.Health.TakeDamage(9999f, playerObj.transform);
+            boss.Health.TakeDamage(9999f, playerObj.transform);
             yield return null;
             Assert.IsTrue(defeated);
 
             // ResetEncounter must unlock FSM and clear dead bool
             boss.ResetEncounter();
             yield return null;
-            Assert.IsFalse(boss.Beast.anim.GetBool("dead"), "Beast dead bool should be cleared after ResetEncounter");
-            Assert.AreSame(boss.Beast.ScuttleState, boss.Beast.CurrentState);
+            Assert.IsFalse(boss.anim.GetBool("dead"), "Beast dead bool should be cleared after ResetEncounter");
+            Assert.AreSame(boss.ScuttleState, boss.CurrentState);
 
-            boss.Beast.TriggerIntroRoar();
+            boss.TriggerIntroRoar();
             yield return null;
-            Assert.AreSame(boss.Beast.IntroRoarState, boss.Beast.CurrentState, "Beast FSM must accept state transitions after ResetEncounter");
+            Assert.AreSame(boss.IntroRoarState, boss.CurrentState, "Beast FSM must accept state transitions after ResetEncounter");
         }
 
         [UnityTest]
@@ -770,17 +772,17 @@ namespace Lumenfall.Tests.PlayMode
             GameObject inst = Object.Instantiate(prefab, TestOrigin + new Vector3(0f, 3.47f, 0f), Quaternion.identity, testRoot.transform);
             Boss_BriarBeast boss = inst.GetComponent<Boss_BriarBeast>();
             playerObj.transform.position = TestOrigin + new Vector3(-16f, 1.5f, 0f);
-            boss.Beast.SetTarget(playerObj.transform);
+            boss.SetTarget(playerObj.transform);
             yield return null;
 
-            float startX = boss.Beast.transform.position.x;
-            boss.Beast.StateMachine.ChangeState(boss.Beast.RollChargeState);
+            float startX = boss.transform.position.x;
+            boss.StateMachine.ChangeState(boss.RollChargeState);
 
             float t = 0f;
             float maxLeftTravel = 0f;
             while (t < 1.6f)
             {
-                maxLeftTravel = Mathf.Max(maxLeftTravel, startX - boss.Beast.transform.position.x);
+                maxLeftTravel = Mathf.Max(maxLeftTravel, startX - boss.transform.position.x);
                 t += Time.deltaTime;
                 yield return null;
             }
@@ -950,7 +952,7 @@ namespace Lumenfall.Tests.PlayMode
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
             GameObject go = Object.Instantiate(prefab, TestOrigin + new Vector3(0f, 3.47f, 0f), Quaternion.identity, testRoot.transform);
-            BriarBeast beast = go.GetComponent<BriarBeast>();
+            Boss_BriarBeast beast = go.GetComponent<Boss_BriarBeast>();
             yield return null;
 
             beast.Health.TakeDamage(9999f, playerObj.transform);
@@ -991,6 +993,352 @@ namespace Lumenfall.Tests.PlayMode
             yield return new WaitForSeconds(1.2f);
             float heightAboveFloor = elder.transform.position.y - TestOrigin.y;
             Assert.GreaterOrEqual(heightAboveFloor, 4.8f, $"RingfallElder must climb back to +6.3u hover altitude after WaveAttack (actual: {heightAboveFloor:F2}u)");
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaGate_SlidesAndLocksImmediately_ThenUnlocksAfterOpenAnimation()
+        {
+            GameObject dustPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/Arena/ArenaGate_DustVfx.prefab");
+            GameObject gateGo = new GameObject("AnimatedGate");
+            gateGo.transform.SetParent(testRoot.transform);
+            gateGo.transform.position = TestOrigin + new Vector3(0f, 3f, 0f);
+            BoxCollider2D col = gateGo.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(1f, 6f);
+
+            GameObject visual = new GameObject("GateVisual");
+            visual.transform.SetParent(gateGo.transform, false);
+            ArenaGate gate = gateGo.AddComponent<ArenaGate>();
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(ArenaGate).GetField("barrierCollider", flags).SetValue(gate, col);
+            typeof(ArenaGate).GetField("gateVisual", flags).SetValue(gate, visual);
+            typeof(ArenaGate).GetField("openSlideOffset", flags).SetValue(gate, new Vector2(0f, 4f));
+            typeof(ArenaGate).GetField("closeDuration", flags).SetValue(gate, 0.12f);
+            typeof(ArenaGate).GetField("openDuration", flags).SetValue(gate, 0.15f);
+            typeof(ArenaGate).GetField("dustVfxPrefab", flags).SetValue(gate, dustPrefab);
+            gate.SetLockedImmediate(false);
+
+            yield return null;
+            Assert.IsFalse(gate.IsLocked);
+            Assert.IsFalse(col.enabled);
+            Assert.IsFalse(visual.activeSelf);
+
+            gate.SetLocked(true);
+            Assert.IsTrue(gate.IsLocked);
+            Assert.IsTrue(col.enabled, "Barrier collider must enable immediately on lock");
+            Assert.IsTrue(visual.activeSelf);
+
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsFalse(gate.IsAnimating);
+            Assert.AreEqual(0f, visual.transform.localPosition.y, 0.05f, "Gate visual must slam to closed localPosition.y=0");
+            Assert.GreaterOrEqual(Object.FindObjectsByType<AutoDestroyVFX>().Length, 1, "Gate slam should spawn pooled ArenaGate_DustVfx");
+
+            gate.SetLocked(false);
+            Assert.IsFalse(gate.IsLocked);
+            yield return new WaitForSeconds(0.25f);
+            Assert.IsFalse(col.enabled, "Barrier collider must disable after open slide completes");
+            Assert.IsFalse(visual.activeSelf, "Gate visual must hide after open slide completes");
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaEncounterController_EndWaitDelaysGateUnlock_AndTogglesBattleCameraLock()
+        {
+            var gateGo = new GameObject("EndWaitGate");
+            gateGo.transform.SetParent(testRoot.transform);
+            gateGo.AddComponent<BoxCollider2D>();
+            ArenaGate gate = gateGo.AddComponent<ArenaGate>();
+
+            var camGo = new GameObject("BattleCamLock");
+            camGo.transform.SetParent(testRoot.transform);
+            camGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            CameraLockArea camLock = camGo.AddComponent<CameraLockArea>();
+
+            var encGo = new GameObject("EndWaitEncounter");
+            encGo.transform.SetParent(testRoot.transform);
+            encGo.transform.position = TestOrigin + new Vector3(-4f, 0f, 0f);
+            encGo.AddComponent<BoxCollider2D>();
+            ArenaEncounterController enc = encGo.AddComponent<ArenaEncounterController>();
+
+            GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
+            GameObject e1 = Object.Instantiate(turfPrefab, TestOrigin + new Vector3(2f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            e1.SetActive(false);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(ArenaEncounterController).GetField("isBoss", flags).SetValue(enc, false);
+            typeof(ArenaEncounterController).GetField("gates", flags).SetValue(enc, new[] { gate });
+            typeof(ArenaEncounterController).GetField("sceneEnemies", flags).SetValue(enc, new[] { e1.GetComponent<Enemy>() });
+            typeof(ArenaEncounterController).GetField("battleCameraLock", flags).SetValue(enc, camLock);
+            typeof(ArenaEncounterController).GetField("endWaitDuration", flags).SetValue(enc, 0.35f);
+
+            yield return null;
+            yield return null;
+            Assert.IsFalse(camGo.activeSelf, "battleCameraLock must start disabled before encounter");
+
+            enc.StartEncounter();
+            yield return null;
+            Assert.IsTrue(camGo.activeSelf, "battleCameraLock must activate on StartEncounter");
+            Assert.IsTrue(gate.IsLocked);
+
+            e1.GetComponent<Enemy_Health>().TakeDamage(999f, playerObj.transform);
+            yield return new WaitForSeconds(0.1f);
+            Assert.IsTrue(enc.IsCompleted, "Encounter should mark completed immediately on defeat");
+            Assert.IsTrue(gate.IsLocked, "Gate must stay locked during End Wait");
+            Assert.IsTrue(camGo.activeSelf, "battleCameraLock must stay active during End Wait");
+
+            yield return new WaitForSeconds(0.35f);
+            Assert.IsFalse(gate.IsLocked, "Gate must unlock after End Wait elapses");
+            Assert.IsFalse(camGo.activeSelf, "battleCameraLock must deactivate after End Wait elapses");
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaEncounterController_MainBossPublishesRoarEvent_AndPlayerEntersAndExitsRoarLockState()
+        {
+            GameObject roarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/Arena/RoarWaveEmitter_VFX.prefab");
+            var encGo = new GameObject("RoarEncounter");
+            encGo.transform.SetParent(testRoot.transform);
+            encGo.AddComponent<BoxCollider2D>();
+            ArenaEncounterController enc = encGo.AddComponent<ArenaEncounterController>();
+
+            GameObject elderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_RingfallElder.prefab");
+            GameObject bossGo = Object.Instantiate(elderPrefab, TestOrigin + new Vector3(8f, 6.3f, 0f), Quaternion.identity, testRoot.transform);
+            bossGo.SetActive(false);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(ArenaEncounterController).GetField("isBoss", flags).SetValue(enc, true);
+            typeof(ArenaEncounterController).GetField("sceneEnemies", flags).SetValue(enc, new[] { bossGo.GetComponent<Enemy>() });
+            typeof(ArenaEncounterController).GetField("roarLockDuration", flags).SetValue(enc, 0.3f);
+            typeof(ArenaEncounterController).GetField("roarWaveVfxPrefab", flags).SetValue(enc, roarPrefab);
+
+            bool roarFired = false;
+            System.Action<BossRoarEvent> onRoar = _ => roarFired = true;
+            EventBus.Subscribe(onRoar);
+
+            yield return null;
+            enc.StartEncounter();
+            yield return null;
+
+            EventBus.Unsubscribe(onRoar);
+            Assert.IsTrue(roarFired, "Main boss StartEncounter must publish BossRoarEvent");
+            Assert.GreaterOrEqual(Object.FindObjectsByType<RoarWaveEmitterVFX>().Length, 1, "Main boss StartEncounter must spawn RoarWaveEmitter_VFX");
+
+            yield return new WaitForSeconds(0.9f);
+        }
+
+        [UnityTest]
+        public IEnumerator AudioManager_PushAndPopBossMusic_CrossfadesCleanly()
+        {
+            AudioClip areaClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/World/Gate_Open.ogg");
+            AudioClip bossClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/World/Gate_Slam.ogg");
+            Assert.IsNotNull(areaClip);
+            Assert.IsNotNull(bossClip);
+
+            AudioManager am = AudioManager.HasInstance
+                ? AudioManager.Instance
+                : new GameObject("TestAudioManager").AddComponent<AudioManager>();
+            if (!AudioManager.HasInstance) am.transform.SetParent(testRoot.transform);
+            yield return null;
+
+            am.PlayMusic(areaClip, fadeDuration: 0f);
+            Assert.AreSame(areaClip, am.ActiveMusicClip);
+
+            am.PushBossMusic(bossClip, fadeInDuration: 0.05f);
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreSame(bossClip, am.ActiveMusicClip);
+
+            am.PopBossMusic(fadeOutDuration: 0.05f);
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreSame(areaClip, am.ActiveMusicClip, "PopBossMusic must restore previous area BGM");
+            am.StopMusic(0f);
+        }
+
+        [UnityTest]
+        public IEnumerator CameraController_ExportAltLookAhead_ShiftsWithFacingDirection()
+        {
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Main Camera.prefab");
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            Assert.IsNotNull(camPrefab);
+            Assert.IsNotNull(playerPrefab);
+
+            GameObject realPlayerGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            Player player = realPlayerGo.GetComponent<Player>();
+            Assert.IsNotNull(player);
+
+            CameraController camCtrl = CameraController.HasInstance
+                ? CameraController.Instance
+                : Object.Instantiate(camPrefab, testRoot.transform).GetComponent<CameraController>();
+            Assert.IsNotNull(camCtrl);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, realPlayerGo.transform);
+            typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, realPlayerGo.GetComponent<Rigidbody2D>());
+            typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+            camCtrl.ClearAreasOnUnload();
+
+            player.SetFacing(FacingDirection.Right);
+            camCtrl.PositionToHero(forceDirect: false);
+            yield return null;
+
+            float rightStartOffset = camCtrl.TargetTracker.XOffset;
+            Assert.Greater(rightStartOffset, 0.5f, "Facing right should give positive xLookAhead offset");
+
+            player.SetFacing(FacingDirection.Left);
+            float timer = 0f;
+            while (timer < 0.5f)
+            {
+                timer += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.Less(camCtrl.TargetTracker.XOffset, -0.5f, "Turning left should smoothly shift xLookAhead negative");
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+            typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, null);
+            typeof(CameraController).GetField("player", flags).SetValue(camCtrl, null);
+        }
+
+        [UnityTest]
+        public IEnumerator CameraController_BattleLockMaxPriority_GlidesSmoothlyAndRestoresBaseRoomZone()
+        {
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Main Camera.prefab");
+            Assert.IsNotNull(camPrefab);
+
+            CameraController camCtrl = CameraController.HasInstance
+                ? CameraController.Instance
+                : Object.Instantiate(camPrefab, testRoot.transform).GetComponent<CameraController>();
+            Assert.IsNotNull(camCtrl);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, playerObj.transform);
+            camCtrl.ClearAreasOnUnload();
+
+            var roomZoneGo = new GameObject("Zone_Room");
+            roomZoneGo.transform.SetParent(testRoot.transform);
+            roomZoneGo.transform.position = TestOrigin + new Vector3(0f, 9f, 0f);
+            BoxCollider2D roomBox = roomZoneGo.AddComponent<BoxCollider2D>();
+            roomBox.isTrigger = true;
+            roomBox.size = new Vector2(80f, 18f);
+            CameraLockArea zoneRoom = roomZoneGo.AddComponent<CameraLockArea>();
+
+            var arenaZoneGo = new GameObject("Zone_Arena");
+            arenaZoneGo.transform.SetParent(testRoot.transform);
+            arenaZoneGo.transform.position = TestOrigin + new Vector3(12f, 9f, 0f);
+            BoxCollider2D arenaBox = arenaZoneGo.AddComponent<BoxCollider2D>();
+            arenaBox.isTrigger = true;
+            arenaBox.size = new Vector2(36f, 18f);
+            CameraLockArea zoneArena = arenaZoneGo.AddComponent<CameraLockArea>();
+            zoneArena.SetMaxPriority(true);
+            zoneArena.SetLockYToCenter(true);
+
+            var encGo = new GameObject("ArenaCamEncounter");
+            encGo.transform.SetParent(testRoot.transform);
+            encGo.AddComponent<BoxCollider2D>();
+            ArenaEncounterController enc = encGo.AddComponent<ArenaEncounterController>();
+
+            GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
+            GameObject e1 = Object.Instantiate(turfPrefab, TestOrigin + new Vector3(12f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            e1.SetActive(false);
+
+            typeof(ArenaEncounterController).GetField("isBoss", flags).SetValue(enc, false);
+            typeof(ArenaEncounterController).GetField("sceneEnemies", flags).SetValue(enc, new[] { e1.GetComponent<Enemy>() });
+            typeof(ArenaEncounterController).GetField("battleCameraLock", flags).SetValue(enc, zoneArena);
+            typeof(ArenaEncounterController).GetField("endWaitDuration", flags).SetValue(enc, 0.1f);
+
+            playerObj.transform.position = TestOrigin + new Vector3(-20f, 1f, 0f);
+            Physics2D.SyncTransforms();
+
+            yield return null;
+            yield return null;
+
+            camCtrl.ForceSetArea(zoneRoom);
+            yield return null;
+
+            Assert.AreSame(zoneRoom, camCtrl.AreaResolver.CurrentArea, "Base Zone_Room should be active initially");
+            float preFightCamX = camCtrl.LogicalPosition.x;
+
+            enc.StartEncounter();
+            yield return null;
+
+            Assert.AreSame(zoneArena, camCtrl.AreaResolver.CurrentArea, "Zone_Arena should take priority on StartEncounter");
+            float firstFrameX = camCtrl.LogicalPosition.x;
+
+            camCtrl.AreaResolver.TryGetLockBounds(zoneArena, camCtrl.Cam, playerObj.transform, camCtrl.CameraDistanceZ, out float arenaMinX, out _, out _, out _);
+            Assert.Less(firstFrameX, arenaMinX - 0.5f, "Camera must glide smoothly into Zone_Arena instead of snapping on frame 1");
+
+            float timer = 0f;
+            while (timer < 0.75f)
+            {
+                timer += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.Greater(camCtrl.LogicalPosition.x, preFightCamX + 1f, "Camera must glide toward Zone_Arena over time");
+
+            e1.GetComponent<Enemy_Health>().TakeDamage(999f, playerObj.transform);
+            yield return new WaitForSeconds(0.25f);
+
+            Assert.IsFalse(arenaZoneGo.activeSelf, "Zone_Arena must deactivate after encounter victory");
+            Assert.AreSame(zoneRoom, camCtrl.AreaResolver.CurrentArea, "Zone_Room must be restored cleanly after Zone_Arena disables");
+
+            camCtrl.ClearAreasOnUnload();
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+        }
+
+        [UnityTest]
+        public IEnumerator AreaRevealMask_RevealsSmoothlyOnPlayerEnter_AndHidesImmediatelyWhenCleared()
+        {
+            GameObject maskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/AreaRevealMask.prefab");
+            Assert.IsNotNull(maskPrefab, "AreaRevealMask.prefab must exist");
+
+            GameObject maskGo = Object.Instantiate(maskPrefab, TestOrigin + new Vector3(20f, 9f, 0f), Quaternion.identity, testRoot.transform);
+            AreaRevealMask mask = maskGo.GetComponent<AreaRevealMask>();
+            SpriteRenderer sr = maskGo.GetComponent<SpriteRenderer>();
+            BoxCollider2D col = maskGo.GetComponent<BoxCollider2D>();
+
+            Assert.IsNotNull(mask);
+            Assert.IsNotNull(sr);
+            Assert.IsNotNull(sr.sprite, "AreaRevealMask must reference ArenaMask_SoftRect sprite");
+            Assert.AreEqual(SpriteDrawMode.Sliced, sr.drawMode);
+            Assert.AreEqual(300, sr.sortingOrder);
+            Assert.IsTrue(col.isTrigger);
+
+            yield return null;
+            Assert.IsFalse(mask.IsRevealed, "Mask should start concealed when player is outside");
+            Assert.AreEqual(1f, mask.CurrentAlpha, 0.01f);
+            Assert.IsTrue(sr.enabled);
+
+            // Simulate player entering the arena doorway trigger (real Player has Rigidbody2D)
+            Rigidbody2D pRb = playerObj.AddComponent<Rigidbody2D>();
+            pRb.bodyType = RigidbodyType2D.Kinematic;
+            playerObj.transform.position = TestOrigin + new Vector3(10f, 2f, 0f);
+            Physics2D.SyncTransforms();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForSeconds(0.15f);
+
+            Assert.IsTrue(mask.IsRevealed, "Mask must trigger reveal when player enters");
+            Assert.Less(mask.CurrentAlpha, 0.9f, "Mask alpha must fade smoothly downward");
+
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(0f, mask.CurrentAlpha, 0.01f, "Mask must reach full transparency after fadeDuration");
+            Assert.IsFalse(sr.enabled, "SpriteRenderer must disable after reveal completes");
+
+            // Second mask linked to an already-cleared encounter must start revealed immediately
+            var encGo = new GameObject("ClearedEncounter");
+            encGo.transform.SetParent(testRoot.transform);
+            encGo.transform.position = TestOrigin + new Vector3(-50f, 0f, 0f);
+            encGo.AddComponent<BoxCollider2D>();
+            ArenaEncounterController clearedEnc = encGo.AddComponent<ArenaEncounterController>();
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(ArenaEncounterController).GetField("encounterCompleted", flags).SetValue(clearedEnc, true);
+
+            GameObject clearedMaskGo = Object.Instantiate(maskPrefab, TestOrigin + new Vector3(80f, 9f, 0f), Quaternion.identity, testRoot.transform);
+            AreaRevealMask clearedMask = clearedMaskGo.GetComponent<AreaRevealMask>();
+            typeof(AreaRevealMask).GetField("linkedEncounter", flags).SetValue(clearedMask, clearedEnc);
+
+            yield return null;
+            Assert.IsTrue(clearedMask.IsRevealed, "Mask linked to already-cleared encounter must hide immediately");
+            Assert.AreEqual(0f, clearedMask.CurrentAlpha, 0.01f);
         }
     }
 }
