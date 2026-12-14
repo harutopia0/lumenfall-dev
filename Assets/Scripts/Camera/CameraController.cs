@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
 /// <summary>
@@ -77,6 +78,7 @@ public class CameraController : Singleton<CameraController>
         EventBus.Subscribe<CameraSnapRequestedEvent>(OnSnapRequested);
         EventBus.Subscribe<CameraAreaChangedEvent>(OnAreaChanged);
         EventBus.Subscribe<CameraForceAreaEvent>(OnForceArea);
+        EventBus.Subscribe<CameraInitializeSceneAreasEvent>(OnInitializeSceneAreas);
     }
 
     private void OnDisable()
@@ -84,6 +86,7 @@ public class CameraController : Singleton<CameraController>
         EventBus.Unsubscribe<CameraSnapRequestedEvent>(OnSnapRequested);
         EventBus.Unsubscribe<CameraAreaChangedEvent>(OnAreaChanged);
         EventBus.Unsubscribe<CameraForceAreaEvent>(OnForceArea);
+        EventBus.Unsubscribe<CameraInitializeSceneAreasEvent>(OnInitializeSceneAreas);
     }
 
     private void OnSnapRequested(CameraSnapRequestedEvent _) => SnapToTarget();
@@ -95,6 +98,11 @@ public class CameraController : Singleton<CameraController>
     }
 
     private void OnForceArea(CameraForceAreaEvent evt) => ForceSetArea(evt.Area);
+
+    private void OnInitializeSceneAreas(CameraInitializeSceneAreasEvent evt)
+    {
+        InitializeAreasForScene(evt.TargetScene, evt.WorldPosition);
+    }
 
     private void Start()
     {
@@ -169,6 +177,17 @@ public class CameraController : Singleton<CameraController>
     {
         EnsureComponents();
         areaResolver.ForceSetArea(newArea);
+        SnapToTarget();
+    }
+
+    /// <summary>
+    /// Initializes all overlapping <see cref="CameraLockArea"/> zones in <paramref name="scene"/>
+    /// at <paramref name="position"/> in priority order and snaps the camera to target.
+    /// </summary>
+    public void InitializeAreasForScene(Scene scene, Vector2 position)
+    {
+        EnsureComponents();
+        areaResolver.InitializeAreasForPosition(scene, position);
         SnapToTarget();
     }
 
@@ -317,13 +336,18 @@ public class CameraController : Singleton<CameraController>
         if (hasLock && areaResolver.CurrentArea != null)
         {
             CameraLockArea activeArea = areaResolver.CurrentArea;
+            destination.x = Mathf.Clamp(destination.x, lockXMin, lockXMax);
             if (lookOffset > 0f && activeArea.PreventLookUp && destination.y > lockYMax)
             {
                 destination.y = currentPos.y > lockYMax ? destination.y - lookOffset : lockYMax;
             }
-            if (lookOffset < 0f && activeArea.PreventLookDown && destination.y < lockYMin)
+            else if (lookOffset < 0f && activeArea.PreventLookDown && destination.y < lockYMin)
             {
                 destination.y = currentPos.y < lockYMin ? destination.y - lookOffset : lockYMin;
+            }
+            else if (Mathf.Approximately(lookOffset, 0f))
+            {
+                destination.y = Mathf.Clamp(destination.y, lockYMin, lockYMax);
             }
         }
 

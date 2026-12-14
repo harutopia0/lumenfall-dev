@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Manages Hollow Knight-style <see cref="CameraLockArea"/> priority stack resolution
@@ -51,6 +52,58 @@ public class CameraAreaResolver : MonoBehaviour
             {
                 LockToArea(area);
             }
+        }
+    }
+
+    /// <summary>
+    /// Clears tracked zones and registers all active <see cref="CameraLockArea"/> triggers in
+    /// <paramref name="scene"/> containing <paramref name="position"/>, registering base zones first
+    /// and <see cref="CameraLockArea.MaxPriority"/> zones second. Falls back to the first active zone
+    /// in <paramref name="scene"/> if none contain <paramref name="position"/>.
+    /// </summary>
+    public void InitializeAreasForPosition(Scene scene, Vector2 position)
+    {
+        ClearAllAreas();
+        if (!scene.IsValid() || !scene.isLoaded) return;
+
+        CameraLockArea fallbackArea = null;
+        List<CameraLockArea> priorityAreas = null;
+
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
+            foreach (CameraLockArea area in areas)
+            {
+                if (area == null || !area.gameObject.activeInHierarchy || !area.enabled) continue;
+                if (fallbackArea == null) fallbackArea = area;
+
+                if (position.x >= area.MinX && position.x <= area.MaxX &&
+                    position.y >= area.MinY && position.y <= area.MaxY)
+                {
+                    if (area.MaxPriority)
+                    {
+                        priorityAreas ??= new List<CameraLockArea>();
+                        priorityAreas.Add(area);
+                    }
+                    else
+                    {
+                        LockToArea(area);
+                    }
+                }
+            }
+        }
+
+        if (priorityAreas != null)
+        {
+            foreach (CameraLockArea area in priorityAreas)
+            {
+                LockToArea(area);
+            }
+        }
+
+        if (currentArea == null && fallbackArea != null)
+        {
+            LockToArea(fallbackArea);
         }
     }
 

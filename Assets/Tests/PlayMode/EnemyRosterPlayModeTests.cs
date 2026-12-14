@@ -1285,6 +1285,79 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BossCorridorLock_PriorityStackAndLookAheadClamp_PreventPeekingPastGate()
+        {
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Main Camera.prefab");
+            Assert.IsNotNull(camPrefab);
+
+            CameraController camCtrl = CameraController.HasInstance
+                ? CameraController.Instance
+                : Object.Instantiate(camPrefab, testRoot.transform).GetComponent<CameraController>();
+            Assert.IsNotNull(camCtrl);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, playerObj.transform);
+            typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, null);
+            typeof(CameraController).GetField("player", flags).SetValue(camCtrl, null);
+            camCtrl.ClearAreasOnUnload();
+
+            var roomZoneGo = new GameObject("Zone_Room");
+            roomZoneGo.transform.SetParent(testRoot.transform);
+            roomZoneGo.transform.position = TestOrigin + new Vector3(39f, 9f, 0f);
+            BoxCollider2D roomBox = roomZoneGo.AddComponent<BoxCollider2D>();
+            roomBox.isTrigger = true;
+            roomBox.size = new Vector2(78f, 18f);
+            CameraLockArea zoneRoom = roomZoneGo.AddComponent<CameraLockArea>();
+
+            var corridorZoneGo = new GameObject("Zone_Corridor_L");
+            corridorZoneGo.transform.SetParent(testRoot.transform);
+            corridorZoneGo.transform.position = TestOrigin + new Vector3(15.5f, 9f, 0f);
+            BoxCollider2D corridorBox = corridorZoneGo.AddComponent<BoxCollider2D>();
+            corridorBox.isTrigger = true;
+            corridorBox.size = new Vector2(31f, 18f);
+            CameraLockArea zoneCorridorL = corridorZoneGo.AddComponent<CameraLockArea>();
+            zoneCorridorL.SetMaxPriority(true);
+            zoneCorridorL.SetLockYToCenter(true);
+            typeof(CameraLockArea).GetField("preventLookUp", flags).SetValue(zoneCorridorL, true);
+            typeof(CameraLockArea).GetField("preventLookDown", flags).SetValue(zoneCorridorL, true);
+
+            Vector2 corridorStartPos = (Vector2)TestOrigin + new Vector2(4f, 3f);
+            playerObj.transform.position = corridorStartPos;
+            Physics2D.SyncTransforms();
+
+            UnityEngine.SceneManagement.Scene activeScene = testRoot.scene;
+            CameraLockArea resolved = PlayerSpawnResolver.FindTargetAreaInScene(activeScene, corridorStartPos);
+            Assert.AreSame(zoneCorridorL, resolved, "FindTargetAreaInScene must prefer overlapping MaxPriority corridor zone");
+
+            EventBus.Publish(new CameraInitializeSceneAreasEvent(activeScene, corridorStartPos));
+            yield return null;
+
+            Assert.AreSame(zoneCorridorL, camCtrl.AreaResolver.CurrentArea, "Zone_Corridor_L must be active on room entry");
+
+            playerObj.transform.position = (Vector2)TestOrigin + new Vector2(28f, 3f);
+            Physics2D.SyncTransforms();
+
+            float timer = 0f;
+            while (timer < 0.5f)
+            {
+                timer += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.IsTrue(camCtrl.AreaResolver.TryGetLockBounds(zoneCorridorL, camCtrl.Cam, playerObj.transform, camCtrl.CameraDistanceZ, out _, out float corridorXMax, out _, out _));
+            Assert.LessOrEqual(camCtrl.LogicalPosition.x, corridorXMax + 0.05f, "Look-ahead must not peek past Zone_Corridor_L right bound");
+
+            camCtrl.UnregisterArea(zoneCorridorL);
+            yield return null;
+
+            Assert.AreSame(zoneRoom, camCtrl.AreaResolver.CurrentArea, "Zone_Room must be preserved on stack and restored when exiting Zone_Corridor_L");
+
+            camCtrl.ClearAreasOnUnload();
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+        }
+
+        [UnityTest]
         public IEnumerator AreaRevealMask_RevealsSmoothlyOnPlayerEnter_AndHidesImmediatelyWhenCleared()
         {
             GameObject maskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/AreaRevealMask.prefab");
@@ -1339,6 +1412,130 @@ namespace Lumenfall.Tests.PlayMode
             yield return null;
             Assert.IsTrue(clearedMask.IsRevealed, "Mask linked to already-cleared encounter must hide immediately");
             Assert.AreEqual(0f, clearedMask.CurrentAlpha, 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator NailSlashController_AlternatesSlashAndSlashAlt_ResetsAfterHalfSecond_AndPreservesAltOnUpDown()
+        {
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            Assert.IsNotNull(playerPrefab);
+
+            GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            Player player = pGo.GetComponent<Player>();
+            Player_NailSlashController controller = pGo.GetComponent<Player_NailSlashController>();
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(controller);
+            Assert.IsNotNull(controller.Config, "Player.prefab should reference PlayerNailSlashConfig.asset");
+
+            yield return null;
+
+            // Swing #1 -> Slash (non-alt)
+            NailSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.Slash, s1);
+            Assert.IsTrue(controller.NextSlashIsAlt, "Next horizontal slash within 0.5s should be SlashAlt");
+
+            // UpSlash refreshes timer without toggling NextSlashIsAlt
+            NailSlashType up = controller.ResolveSlashType(Vector2.up, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.UpSlash, up);
+            controller.StartSlash(up);
+            Assert.IsTrue(controller.NextSlashIsAlt, "UpSlash must preserve pending SlashAlt flag");
+
+            yield return new WaitForSeconds(0.2f);
+
+            // Swing #2 within 0.5s -> SlashAlt
+            NailSlashType s2 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.SlashAlt, s2);
+            Assert.IsFalse(controller.NextSlashIsAlt, "Swing #2 must flip NextSlashIsAlt back to false");
+
+            yield return new WaitForSeconds(0.2f);
+
+            // Swing #3 within 0.5s -> Slash again
+            NailSlashType s3 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.Slash, s3);
+            Assert.IsTrue(controller.NextSlashIsAlt);
+
+            // Wait > 0.5s (ALT_ATTACK_RESET) -> resets to Slash
+            yield return new WaitForSeconds(0.55f);
+            NailSlashType sReset = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.Slash, sReset, "Exceeding 0.5s must reset horizontal combo back to Slash");
+        }
+
+        [UnityTest]
+        public IEnumerator Player_WallSlash_HitsEnemyAwayFromWall_MirrorsVisuals_AndRestoresFlipX()
+        {
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
+            Assert.IsNotNull(playerPrefab);
+            Assert.IsNotNull(turfPrefab);
+
+            // Place a wall at TestOrigin + (2, 2, 0) on Ground layer
+            var wallGo = new GameObject("TestWall") { layer = LayerMask.NameToLayer("Ground") };
+            wallGo.transform.SetParent(testRoot.transform);
+            wallGo.transform.position = TestOrigin + new Vector3(2f, 2f, 0f);
+            BoxCollider2D wallCol = wallGo.AddComponent<BoxCollider2D>();
+            wallCol.size = new Vector2(1f, 8f);
+
+            // Player clinging to wall facing Right (+1 into wall)
+            GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(1.1f, 2f, 0f), Quaternion.identity, testRoot.transform);
+            Player player = pGo.GetComponent<Player>();
+            Entity_Combat combat = pGo.GetComponent<Entity_Combat>();
+            Transform slashVfxTransform = pGo.GetComponentInChildren<SlashVfxAnimationEvents>(true)?.transform;
+            Assert.IsNotNull(slashVfxTransform, "Slash_VFX child must exist on Player.prefab");
+
+            // Enemy positioned BEHIND player (away from wall at x = -0.9, i.e., -facingDir)
+            GameObject enemyGo = Object.Instantiate(turfPrefab, TestOrigin + new Vector3(-0.9f, 2f, 0f), Quaternion.identity, testRoot.transform);
+            Enemy_Health enemyHealth = enemyGo.GetComponent<Enemy_Health>();
+            enemyGo.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+
+            yield return null;
+            player.SetFacing(FacingDirection.Right);
+            Physics2D.SyncTransforms();
+
+            float hpBefore = enemyHealth.CurrentHp;
+
+            // Enter wallSlashState directly and verify outward flipX + mirrored Slash_VFX
+            var smFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", smFlags).GetValue(player);
+            SpriteRenderer bodySr = player.anim.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(bodySr);
+            sm.ChangeState(player.wallSlashState);
+            yield return null;
+
+            Assert.IsTrue(bodySr.flipX, "WallSlash must flip body sr.flipX outward away from wall");
+            Assert.Less(slashVfxTransform.localScale.x, 0f, "Slash_VFX localScale.x must mirror outward during WallSlash");
+            Assert.Greater(slashVfxTransform.localPosition.x, 0f, "Slash_VFX localPosition.x must mirror behind player away from wall");
+
+            // Trigger hitbox window and tick physics
+            combat.BeginSlashWindow();
+            yield return new WaitForFixedUpdate();
+            combat.EndSlashWindow();
+
+            Assert.Less(enemyHealth.CurrentHp, hpBefore, "WallSlash hitbox must damage enemy behind player away from the wall");
+
+            // Exiting wallSlashState must restore sr.flipX = false
+            sm.ChangeState(player.wallSlideState);
+            yield return null;
+            Assert.IsFalse(bodySr.flipX, "Exiting WallSlash must restore sr.flipX = false");
+        }
+
+        [UnityTest]
+        public IEnumerator Player_SlashState_EnforcesPointOneSecondRecoveryBeforeCancel()
+        {
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            Assert.IsNotNull(playerPrefab);
+
+            GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            Player player = pGo.GetComponent<Player>();
+            yield return null;
+
+            var smFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", smFlags).GetValue(player);
+            sm.ChangeState(player.slashState);
+            yield return null;
+            Assert.IsFalse(player.slashState.CanDashDuringState, "Dash cancel must be blocked during initial 0.1s recovery window");
+
+            yield return new WaitForSeconds(0.12f);
+            Assert.IsTrue(player.slashState.CanDashDuringState, "Dash cancel must be allowed once 0.1s ATTACK_RECOVERY_TIME elapses");
         }
     }
 }

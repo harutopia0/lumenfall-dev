@@ -236,6 +236,22 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
+    /// Event published on scene entry or respawn to initialize the full overlapping
+    /// <see cref="CameraLockArea"/> priority stack at the player's world position.
+    /// </summary>
+    public readonly struct CameraInitializeSceneAreasEvent
+    {
+        public readonly Scene TargetScene;
+        public readonly Vector2 WorldPosition;
+
+        public CameraInitializeSceneAreasEvent(Scene targetScene, Vector2 worldPosition)
+        {
+            TargetScene = targetScene;
+            WorldPosition = worldPosition;
+        }
+    }
+
+    /// <summary>
     /// Published after scene transition loads the target room and places the player.
     /// </summary>
     public readonly struct SceneTransitionCompletedEvent
