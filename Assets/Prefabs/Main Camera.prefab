@@ -31,7 +31,7 @@ Transform:
   m_GameObject: {fileID: 1141098313539254066}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalPosition: {x: 0, y: 0, z: -11.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -154,24 +154,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
   target: {fileID: 0}
   targetOffset: {x: 0, y: 3}
-  dampingX: 1
-  dampingY: 1
-  enableVerticalAsymmetry: 1
-  jumpDampingY: 1.4
-  fallDampingY: 0.45
-  fastFallDampingY: 0.05
-  maxFallLagDistance: 2.5
-  fallLeadDistance: 2.5
-  fallLeadReturnSpeed: 6
-  fallVelocityThreshold: -4
+  dampTime: 0.15
+  maxVelocity: 30
+  cameraTarget:
+    dampTimeNormal: 0.075
+    dampTimeSlow: 0.5
+    slowTime: 0.5
+    snapDistance: 0.15
+    xLookAhead: 1
+    xOffsetSpeed: 6
+    dashLookAhead: 1.5
+    superDashLookAhead: 6
+    fallCatcherAccel: 80
+    fallCatcherMaxSpeed: 25
+    fallStickOffsetY: 0.1
   scouting:
     enableScouting: 1
-    lookUpDistance: 3.5
-    lookDownDistance: 3.5
+    lookUpDistance: 6
+    lookDownDistance: 6
     scoutHoldTime: 0.5
-    scoutSmoothSpeed: 4
+    scoutSmoothSpeed: 8
   autoEnableRigidbodyInterpolation: 1
-  cameraDistanceZ: -10
+  cameraDistanceZ: -11.8
 --- !u!114 &8300000000000000001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -184,31 +188,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b2e47a19d5c04f189a32c8b60e592001, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraAreaResolver
-  transitionDuration: 1
-  transitionCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
 --- !u!114 &8300000000000000002
 MonoBehaviour:
   m_ObjectHideFlags: 0

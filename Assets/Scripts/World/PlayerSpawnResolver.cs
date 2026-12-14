@@ -137,22 +137,25 @@ public static class PlayerSpawnResolver
         if (!scene.IsValid() || !scene.isLoaded) return null;
 
         CameraLockArea fallbackArea = null;
+        CameraLockArea priorityMatch = null;
         foreach (GameObject root in scene.GetRootGameObjects())
         {
             CameraLockArea[] areas = root.GetComponentsInChildren<CameraLockArea>(true);
             foreach (CameraLockArea area in areas)
             {
+                if (area == null || !area.gameObject.activeInHierarchy || !area.enabled) continue;
                 if (fallbackArea == null) fallbackArea = area;
 
                 if (position.x >= area.MinX && position.x <= area.MaxX &&
                     position.y >= area.MinY && position.y <= area.MaxY)
                 {
-                    return area;
+                    if (!area.MaxPriority) return area;
+                    if (priorityMatch == null) priorityMatch = area;
                 }
             }
         }
 
-        return fallbackArea;
+        return priorityMatch != null ? priorityMatch : fallbackArea;
     }
 
     private static void SetPlayerInputEnabled(Player player, bool enabled)
