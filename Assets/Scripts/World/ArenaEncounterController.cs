@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
@@ -35,8 +36,10 @@ public class ArenaWave
 
 /// <summary>
 /// Shared encounter coordinator for single-boss arenas, door-guarding mini-bosses, and
-/// multi-wave ambushes (e.g. Ribhaven_08). Locks <see cref="ArenaGate"/>s, persists clear state
-/// via <see cref="PersistentBoolItem"/>, and publishes <see cref="BossEncounterStartedEvent"/> / <see cref="BossDefeatedEvent"/>.
+/// multi-wave ambushes (e.g. Ribhaven_08). Locks <see cref="ArenaGate"/>s, manages <c>RoarLock</c>,
+/// <c>End Wait</c> victory pacing, boss BGM crossfades, optional battle <see cref="CameraLockArea"/>,
+/// persists clear state via <see cref="PersistentBoolItem"/>, and publishes
+/// <see cref="BossEncounterStartedEvent"/> / <see cref="BossRoarEvent"/> / <see cref="BossDefeatedEvent"/>.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class ArenaEncounterController : MonoBehaviour
@@ -61,6 +64,18 @@ public class ArenaEncounterController : MonoBehaviour
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private int maxConcurrentAlive = 6;
 
+    [Header("Presentation, Roar & Audio (export_alt Parity)")]
+    [Tooltip("Seconds to hold gates closed after defeat while boss death VFX finishes (< 0 uses ArenaPresentationConfig default).")]
+    [SerializeField] private float endWaitDuration = -1f;
+    [SerializeField] private bool enableIntroRoarLock = true;
+    [SerializeField] private float roarLockDuration = -1f;
+    [SerializeField] private GameObject roarWaveVfxPrefab;
+    [SerializeField] private AudioClip bossMusicClip;
+    [SerializeField] private float musicFadeInSeconds = 0.6f;
+    [SerializeField] private float musicFadeOutSeconds = 1.2f;
+    [SerializeField] private SoundCue victoryStingCue;
+    [SerializeField] private CameraLockArea battleCameraLock;
+
     private readonly List<Enemy> activeEnemies = new List<Enemy>();
     private readonly Queue<ArenaWaveEntry> pendingSpawns = new Queue<ArenaWaveEntry>();
 
@@ -70,8 +85,13 @@ public class ArenaEncounterController : MonoBehaviour
 
     private bool encounterActive;
     private bool encounterCompleted;
+    private bool roarRumbleActive;
+    private bool pushedBossMusic;
     private int currentWaveIndex = -1;
     private float waveDelayTimer;
+
+    private Coroutine roarRoutine;
+    private Coroutine endWaitRoutine;
 
     /// <summary>Gets whether the encounter has been permanently cleared.</summary>
     public bool IsCompleted => encounterCompleted;
@@ -92,10 +112,23 @@ public class ArenaEncounterController : MonoBehaviour
 
         compositeBoss = compositeBossBehaviour as IArenaBossEncounter;
 
+        if (battleCameraLock != null)
+        {
+            battleCameraLock.gameObject.SetActive(false);
+        }
+
         if (TryGetComponent(out persistentItem))
         {
             persistentItem.OnGetSaveState += (ref bool val) => val = encounterCompleted;
             persistentItem.OnSetSaveState += ApplySavedClearedState;
+        }
+    }
+
+    private void Start()
+    {
+        if (battleCameraLock != null && !encounterActive)
+        {
+            battleCameraLock.gameObject.SetActive(false);
         }
     }
 
@@ -115,6 +148,7 @@ public class ArenaEncounterController : MonoBehaviour
         {
             compositeBoss.OnEncounterDefeated -= HandleCompositeBossDefeated;
         }
+        StopPresentationCoroutines();
         UnsubscribeAllActiveEnemies();
     }
 
@@ -126,7 +160,7 @@ public class ArenaEncounterController : MonoBehaviour
         StartEncounter();
     }
 
-    /// <summary>Begins the encounter, locking all gates and activating enemies or wave 0.</summary>
+    /// <summary>Begins the encounter, locking all gates, engaging camera/BGM/roar lock, and activating enemies or wave 0.</summary>
     public void StartEncounter()
     {
         if (encounterActive || encounterCompleted) return;
@@ -134,24 +168,47 @@ public class ArenaEncounterController : MonoBehaviour
         encounterActive = true;
         SetGatesLocked(true);
         Physics2D.SyncTransforms();
+
+        if (battleCameraLock != null)
+        {
+            battleCameraLock.SetMaxPriority(true);
+            battleCameraLock.gameObject.SetActive(true);
+            EventBus.Publish(new CameraAreaChangedEvent(battleCameraLock, true));
+        }
+
+        if (bossMusicClip != null && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PushBossMusic(bossMusicClip, musicFadeInSeconds);
+            pushedBossMusic = true;
+        }
+
         EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss));
 
         if (compositeBoss != null)
         {
             compositeBoss.BeginEncounter();
+            TriggerIntroRoarIfBoss(compositeBoss.EncounterOrigin != null ? compositeBoss.EncounterOrigin.position : transform.position);
             return;
         }
 
         if (sceneEnemies != null && sceneEnemies.Length > 0)
         {
+            Vector3 roarOrigin = transform.position;
+            bool foundOrigin = false;
             foreach (Enemy e in sceneEnemies)
             {
                 if (e == null) continue;
+                if (!foundOrigin)
+                {
+                    roarOrigin = e.transform.position;
+                    foundOrigin = true;
+                }
                 e.gameObject.SetActive(true);
                 if (e is Boss_RingfallElder elder) elder.RefreshArenaBounds();
                 else if (e is Enemy_MarrowDuelist duelist) duelist.RefreshArenaBounds();
                 RegisterActiveEnemy(e);
             }
+            TriggerIntroRoarIfBoss(roarOrigin);
             return;
         }
 
@@ -160,6 +217,45 @@ public class ArenaEncounterController : MonoBehaviour
             currentWaveIndex = -1;
             AdvanceToNextWave();
         }
+    }
+
+    private void TriggerIntroRoarIfBoss(Vector3 roarOrigin)
+    {
+        if (!isBoss || !enableIntroRoarLock) return;
+
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+        float dur = roarLockDuration > 0f ? roarLockDuration : (cfg != null ? cfg.defaultRoarLockDuration : 1.0f);
+        float rumble = cfg != null ? cfg.defaultRoarRumbleIntensity : 0.35f;
+        GameObject wavePrefab = roarWaveVfxPrefab != null ? roarWaveVfxPrefab : (cfg != null ? cfg.defaultRoarWaveVfxPrefab : null);
+
+        if (wavePrefab != null)
+        {
+            GameObject vfx = PoolManager.HasInstance
+                ? PoolManager.Instance.Spawn(wavePrefab, roarOrigin, Quaternion.identity)
+                : Instantiate(wavePrefab, roarOrigin, Quaternion.identity);
+            if (vfx != null && vfx.TryGetComponent(out RoarWaveEmitterVFX emitter))
+            {
+                emitter.Play(dur);
+            }
+        }
+
+        EventBus.Publish(new BossRoarEvent(roarOrigin, dur, lockPlayer: true));
+
+        if (roarRoutine != null) StopCoroutine(roarRoutine);
+        if (gameObject.activeInHierarchy)
+        {
+            roarRoutine = StartCoroutine(RoarRumbleRoutine(dur, rumble));
+        }
+    }
+
+    private IEnumerator RoarRumbleRoutine(float duration, float intensity)
+    {
+        roarRumbleActive = true;
+        EventBus.Publish(new CameraRumbleEvent(true, intensity));
+        yield return new WaitForSeconds(duration);
+        roarRumbleActive = false;
+        EventBus.Publish(new CameraRumbleEvent(false, 0f));
+        roarRoutine = null;
     }
 
     private void Update()
@@ -283,10 +379,66 @@ public class ArenaEncounterController : MonoBehaviour
         encounterCompleted = true;
         pendingSpawns.Clear();
         UnsubscribeAllActiveEnemies();
-
-        SetGatesLocked(false);
-        ApplyVictoryObjects();
         persistentItem?.SaveState();
+
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+        if (isBoss)
+        {
+            float hitStop = cfg != null ? cfg.defaultVictoryHitStopDuration : 0.12f;
+            if (hitStop > 0f)
+            {
+                EventBus.Publish(new HitStopRequestedEvent(hitStop, 0.05f));
+            }
+        }
+
+        float victoryShake = cfg != null ? cfg.defaultVictoryShake : 0.55f;
+        if (victoryShake > 0f)
+        {
+            EventBus.Publish(new CameraShakeEvent(victoryShake));
+        }
+
+        if (pushedBossMusic && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PopBossMusic(musicFadeOutSeconds);
+            pushedBossMusic = false;
+        }
+
+        float wait = endWaitDuration >= 0f
+            ? endWaitDuration
+            : (isBoss ? (cfg != null ? cfg.defaultBossEndWaitDuration : 2.3f) : (cfg != null ? cfg.defaultMiniBossEndWaitDuration : 1.3f));
+
+        if (wait > 0f && gameObject.activeInHierarchy)
+        {
+            if (endWaitRoutine != null) StopCoroutine(endWaitRoutine);
+            endWaitRoutine = StartCoroutine(EndWaitAndUnlockRoutine(wait, defeatPos));
+        }
+        else
+        {
+            FinishEncounterUnlock(defeatPos);
+        }
+    }
+
+    private IEnumerator EndWaitAndUnlockRoutine(float waitSeconds, Vector3 defeatPos)
+    {
+        yield return new WaitForSeconds(waitSeconds);
+        endWaitRoutine = null;
+        FinishEncounterUnlock(defeatPos);
+    }
+
+    private void FinishEncounterUnlock(Vector3 defeatPos)
+    {
+        SetGatesLocked(false);
+        if (battleCameraLock != null)
+        {
+            battleCameraLock.gameObject.SetActive(false);
+        }
+        ApplyVictoryObjects();
+
+        if (victoryStingCue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.Play2D(victoryStingCue);
+        }
+
         EventBus.Publish(new BossDefeatedEvent(encounterId, displayName, defeatPos));
     }
 
@@ -297,6 +449,19 @@ public class ArenaEncounterController : MonoBehaviour
         encounterActive = false;
         currentWaveIndex = -1;
         pendingSpawns.Clear();
+        StopPresentationCoroutines();
+
+        if (pushedBossMusic && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PopBossMusic(musicFadeOutSeconds);
+            pushedBossMusic = false;
+        }
+
+        if (battleCameraLock != null)
+        {
+            battleCameraLock.gameObject.SetActive(false);
+        }
+
         SetGatesLocked(false);
 
         if (waves != null && waves.Length > 0)
@@ -325,7 +490,20 @@ public class ArenaEncounterController : MonoBehaviour
         if (!cleared) return;
         encounterCompleted = true;
         encounterActive = false;
-        SetGatesLocked(false);
+        StopPresentationCoroutines();
+
+        if (battleCameraLock != null)
+        {
+            battleCameraLock.gameObject.SetActive(false);
+        }
+
+        if (gates != null)
+        {
+            foreach (ArenaGate gate in gates)
+            {
+                if (gate != null) gate.SetLockedImmediate(false);
+            }
+        }
         ApplyVictoryObjects();
 
         if (sceneEnemies != null)
@@ -338,6 +516,25 @@ public class ArenaEncounterController : MonoBehaviour
         if (compositeBossBehaviour != null)
         {
             compositeBossBehaviour.gameObject.SetActive(false);
+        }
+    }
+
+    private void StopPresentationCoroutines()
+    {
+        if (roarRoutine != null)
+        {
+            StopCoroutine(roarRoutine);
+            roarRoutine = null;
+        }
+        if (roarRumbleActive)
+        {
+            roarRumbleActive = false;
+            EventBus.Publish(new CameraRumbleEvent(false, 0f));
+        }
+        if (endWaitRoutine != null)
+        {
+            StopCoroutine(endWaitRoutine);
+            endWaitRoutine = null;
         }
     }
 

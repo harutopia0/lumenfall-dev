@@ -24,6 +24,7 @@ public class Player_Health : Entity_Health, IHealable
 
     private bool isInvincible;
     private bool isSpellInvincible;
+    private bool externalInvincible;
     private SpriteRenderer sr;
 
     /// <summary>
@@ -84,7 +85,15 @@ public class Player_Health : Entity_Health, IHealable
     /// <summary>
     /// Gets whether combat or spell invincibility currently blocks incoming hit damage.
     /// </summary>
-    public bool IsInvincible => isInvincible || isSpellInvincible || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+    public bool IsInvincible => isInvincible || isSpellInvincible || externalInvincible || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+
+    /// <summary>
+    /// Enables or disables external cutscene/roar-lock invincibility independently of spell i-frames.
+    /// </summary>
+    public void SetExternalInvincible(bool value)
+    {
+        externalInvincible = value;
+    }
 
     /// <summary>
     /// Enables or disables spell-granted invincibility (for example during Desolate Dive).

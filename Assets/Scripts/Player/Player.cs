@@ -127,9 +127,17 @@ public class Player : Entity
     /// <summary>Bench sitting, resting, and wake-up state.</summary>
     public Player_RestBenchState restBenchState { get; private set; }
 
+    /// <summary>Temporary input lock during main boss encounter roars.</summary>
+    public Player_RoarLockState roarLockState { get; private set; }
+
     public bool IsInSceneTransition => stateMachine != null && stateMachine.currentState == sceneTransitionState;
     public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
     public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
+    public bool IsDead => stateMachine != null && stateMachine.currentState == deadState;
+    public bool IsDashing => stateMachine != null && stateMachine.currentState == dashState;
+    public bool IsSuperDashing => stateMachine != null && stateMachine.currentState == superDashState;
+    public bool IsDiveFalling => stateMachine != null && stateMachine.currentState == diveFallState;
+    public bool IsWallSliding => stateMachine != null && stateMachine.currentState == wallSlideState;
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
     public bool ExitedSuperDashing { get; set; }
@@ -389,6 +397,7 @@ public class Player : Entity
         wakeUpGroundState = new Player_WakeUpGroundState(this, stateMachine, "wakeUpGround");
         sceneTransitionState = new Player_SceneTransitionState(this, stateMachine, string.Empty);
         restBenchState = new Player_RestBenchState(this, stateMachine, string.Empty);
+        roarLockState = new Player_RoarLockState(this, stateMachine, "idle");
     }
 
     /// <summary>
@@ -797,6 +806,15 @@ public class Player : Entity
         coyoteTimer = 0f;
     }
 
+    /// <summary>Refreshes cached movement input from the active InputAction.</summary>
+    public void RefreshMoveInput()
+    {
+        if (input != null && input.Player.enabled)
+        {
+            moveInput = input.Player.Movement.ReadValue<Vector2>();
+        }
+    }
+
     /// <summary>
     /// Transitions the player into <see cref="wakeUpGroundState"/> lying motionless at frame 0.
     /// </summary>
@@ -916,10 +934,12 @@ public class Player : Entity
         {
             health.OnDamaged += HandleDamaged;
         }
+        EventBus.Subscribe<BossRoarEvent>(HandleBossRoar);
     }
 
     private void OnDisable()
     {
+        EventBus.Unsubscribe<BossRoarEvent>(HandleBossRoar);
         if (health != null)
         {
             health.OnDamaged -= HandleDamaged;
@@ -942,6 +962,24 @@ public class Player : Entity
         input.Player.Movement.performed -= OnMovementPerformed;
         input.Player.Movement.canceled -= OnMovementCanceled;
         input.Disable();
+    }
+
+    private void HandleBossRoar(BossRoarEvent evt)
+    {
+        if (!evt.LockPlayer || stateMachine == null || roarLockState == null) return;
+        if (health != null && health.IsDead) return;
+        if (stateMachine.currentState == deadState ||
+            stateMachine.currentState == spikeHitState ||
+            stateMachine.currentState == hazardRespawnState ||
+            stateMachine.currentState == sceneTransitionState ||
+            stateMachine.currentState == restBenchState ||
+            stateMachine.currentState == wakeUpGroundState)
+        {
+            return;
+        }
+
+        roarLockState.Configure(evt.SourcePosition, evt.Duration);
+        stateMachine.ChangeState(roarLockState);
     }
 
     private void HandleDamaged()

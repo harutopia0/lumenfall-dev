@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -5,7 +6,8 @@ using UnityEngine.Audio;
 namespace Lumenfall.Core
 {
     /// <summary>
-    /// Persistent audio service dispatching pooled 2D/3D SFX one-shots and controlling mixer bus volumes.
+    /// Persistent audio service dispatching pooled 2D/3D SFX one-shots, controlling mixer bus volumes,
+    /// and managing dual-source BGM crossfades (including boss music push/pop).
     /// </summary>
     public class AudioManager : PersistentSingleton<AudioManager>
     {
@@ -16,6 +18,7 @@ namespace Lumenfall.Core
         [Header("Mixer Routing")]
         [SerializeField] private AudioMixer mainMixer;
         [SerializeField] private AudioMixerGroup sfxMixerGroup;
+        [SerializeField] private AudioMixerGroup musicMixerGroup;
 
         [Header("3D Spatial Settings")]
         [SerializeField] [Range(0f, 1f)] private float spatialBlend3D = 1f;
@@ -24,11 +27,40 @@ namespace Lumenfall.Core
 
         private readonly Dictionary<AudioClip, float> lastPlayedTimeByClip = new Dictionary<AudioClip, float>();
 
+        private AudioSource musicSourceA;
+        private AudioSource musicSourceB;
+        private bool activeSourceIsA = true;
+        private Coroutine musicFadeCoroutine;
+
+        private AudioClip pushedPreviousClip;
+        private float pushedPreviousTime;
+        private float pushedPreviousVolume = 1f;
+        private bool hasPushedBossMusic;
+
+        /// <summary>Gets the currently active background music clip, or <c>null</c> if silent.</summary>
+        public AudioClip ActiveMusicClip => GetActiveMusicSource()?.clip;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            EnsureMusicSources();
+        }
+
         private void Start()
         {
             if (PoolManager.HasInstance && pooledAudioSourcePrefab != null && prewarmCount > 0)
             {
                 PoolManager.Instance.Prewarm(pooledAudioSourcePrefab, prewarmCount);
+            }
+        }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+            if (musicFadeCoroutine != null)
+            {
+                StopCoroutine(musicFadeCoroutine);
+                musicFadeCoroutine = null;
             }
         }
 
@@ -45,6 +77,159 @@ namespace Lumenfall.Core
         public void SetMasterVolume(float normalized01) => SetMixerVolume("MasterVolume", normalized01);
         public void SetSfxVolume(float normalized01) => SetMixerVolume("SFXVolume", normalized01);
         public void SetMusicVolume(float normalized01) => SetMixerVolume("MusicVolume", normalized01);
+
+        /// <summary>Crossfades area background music to <paramref name="clip"/>.</summary>
+        public void PlayMusic(AudioClip clip, float fadeDuration = 1.0f, float volume = 1f)
+        {
+            hasPushedBossMusic = false;
+            CrossfadeTo(clip, fadeDuration, Mathf.Clamp01(volume), startTime: 0f);
+        }
+
+        /// <summary>Fades out all active background music.</summary>
+        public void StopMusic(float fadeDuration = 1.0f)
+        {
+            hasPushedBossMusic = false;
+            CrossfadeTo(null, fadeDuration, 0f, startTime: 0f);
+        }
+
+        /// <summary>
+        /// Remembers current area BGM and crossfades to <paramref name="bossClip"/> for a boss encounter.
+        /// </summary>
+        public void PushBossMusic(AudioClip bossClip, float fadeInDuration = 0.6f, float volume = 1f)
+        {
+            if (bossClip == null) return;
+            EnsureMusicSources();
+
+            AudioSource current = GetActiveMusicSource();
+            if (!hasPushedBossMusic)
+            {
+                pushedPreviousClip = current != null && current.isPlaying ? current.clip : null;
+                pushedPreviousTime = current != null && current.isPlaying ? current.time : 0f;
+                pushedPreviousVolume = current != null ? current.volume : 1f;
+                hasPushedBossMusic = true;
+            }
+
+            CrossfadeTo(bossClip, fadeInDuration, Mathf.Clamp01(volume), startTime: 0f);
+        }
+
+        /// <summary>
+        /// Restores the area BGM remembered by <see cref="PushBossMusic"/>, or fades to silence if none was active.
+        /// </summary>
+        public void PopBossMusic(float fadeOutDuration = 1.2f)
+        {
+            if (!hasPushedBossMusic)
+            {
+                CrossfadeTo(null, fadeOutDuration, 0f, startTime: 0f);
+                return;
+            }
+
+            AudioClip prevClip = pushedPreviousClip;
+            float prevTime = pushedPreviousTime;
+            float prevVol = pushedPreviousVolume;
+            pushedPreviousClip = null;
+            hasPushedBossMusic = false;
+
+            CrossfadeTo(prevClip, fadeOutDuration, prevVol, prevTime);
+        }
+
+        private void CrossfadeTo(AudioClip nextClip, float duration, float targetVolume, float startTime)
+        {
+            EnsureMusicSources();
+            if (musicFadeCoroutine != null)
+            {
+                StopCoroutine(musicFadeCoroutine);
+                musicFadeCoroutine = null;
+            }
+
+            AudioSource outgoing = GetActiveMusicSource();
+            AudioSource incoming = activeSourceIsA ? musicSourceB : musicSourceA;
+            activeSourceIsA = !activeSourceIsA;
+
+            if (incoming == outgoing) return;
+
+            if (nextClip != null)
+            {
+                incoming.clip = nextClip;
+                incoming.time = Mathf.Clamp(startTime, 0f, Mathf.Max(0f, nextClip.length - 0.05f));
+                incoming.volume = duration <= 0.01f ? targetVolume : 0f;
+                incoming.Play();
+            }
+            else
+            {
+                incoming.Stop();
+                incoming.clip = null;
+                incoming.volume = 0f;
+            }
+
+            if (duration <= 0.01f || !gameObject.activeInHierarchy)
+            {
+                if (outgoing != null)
+                {
+                    outgoing.Stop();
+                    outgoing.clip = null;
+                    outgoing.volume = 0f;
+                }
+                return;
+            }
+
+            musicFadeCoroutine = StartCoroutine(CrossfadeRoutine(outgoing, incoming, targetVolume, duration));
+        }
+
+        private IEnumerator CrossfadeRoutine(AudioSource outgoing, AudioSource incoming, float targetVolume, float duration)
+        {
+            float outStartVol = outgoing != null ? outgoing.volume : 0f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                if (outgoing != null && outgoing.isPlaying)
+                {
+                    outgoing.volume = Mathf.Lerp(outStartVol, 0f, t);
+                }
+                if (incoming != null && incoming.clip != null)
+                {
+                    incoming.volume = Mathf.Lerp(0f, targetVolume, t);
+                }
+                yield return null;
+            }
+
+            if (outgoing != null)
+            {
+                outgoing.Stop();
+                outgoing.clip = null;
+                outgoing.volume = 0f;
+            }
+            if (incoming != null && incoming.clip != null)
+            {
+                incoming.volume = targetVolume;
+            }
+            musicFadeCoroutine = null;
+        }
+
+        private void EnsureMusicSources()
+        {
+            if (musicSourceA == null) musicSourceA = CreateMusicSource("MusicSource_A");
+            if (musicSourceB == null) musicSourceB = CreateMusicSource("MusicSource_B");
+        }
+
+        private AudioSource CreateMusicSource(string childName)
+        {
+            Transform existing = transform.Find(childName);
+            GameObject go = existing != null ? existing.gameObject : new GameObject(childName);
+            if (existing == null) go.transform.SetParent(transform, false);
+
+            AudioSource src = go.GetComponent<AudioSource>();
+            if (src == null) src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = true;
+            src.spatialBlend = 0f;
+            src.outputAudioMixerGroup = musicMixerGroup;
+            src.volume = 0f;
+            return src;
+        }
+
+        private AudioSource GetActiveMusicSource() => activeSourceIsA ? musicSourceA : musicSourceB;
 
         private void SetMixerVolume(string exposedParam, float normalized01)
         {

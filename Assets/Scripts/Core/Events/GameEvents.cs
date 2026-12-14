@@ -526,4 +526,22 @@ namespace Lumenfall.Core
             DefeatPosition = defeatPosition;
         }
     }
+
+    /// <summary>
+    /// Published when a main boss begins an encounter roar so the player can enter roar lock
+    /// and camera rumble / roar wave VFX can synchronize cleanly.
+    /// </summary>
+    public readonly struct BossRoarEvent
+    {
+        public readonly Vector3 SourcePosition;
+        public readonly float Duration;
+        public readonly bool LockPlayer;
+
+        public BossRoarEvent(Vector3 sourcePosition, float duration, bool lockPlayer = true)
+        {
+            SourcePosition = sourcePosition;
+            Duration = duration;
+            LockPlayer = lockPlayer;
+        }
+    }
 }
