@@ -2,19 +2,19 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Roll-charge and wall-bounce ballistic slam state for <see cref="BriarBeast"/>
+/// Roll-charge and wall-bounce ballistic slam state for <see cref="Boss_BriarBeast"/>
 /// (export_alt <c>RC Antic 0.85s (Invincible + RollUp + 15 recoil) -> RC Charge 25 -> RC Launch (jumpX*1.25, vy=48) -> RC Land</c>).
 /// </summary>
 public class Beast_RollChargeState : EnemyState
 {
-    private readonly BriarBeast beast;
+    private readonly Boss_BriarBeast beast;
     private int phase; // 0 = antic recoil, 1 = roll charge, 2 = wall bounce air, 3 = land
     private float timer;
     private float airTime;
     private float recoilVx;
     private int chargeDir;
 
-    public Beast_RollChargeState(BriarBeast beast, StateMachine stateMachine, string animBoolName)
+    public Beast_RollChargeState(Boss_BriarBeast beast, StateMachine stateMachine, string animBoolName)
         : base(beast, stateMachine, animBoolName)
     {
         this.beast = beast;

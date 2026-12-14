@@ -639,7 +639,57 @@ MonoBehaviour:
     pitchMax: 0
     spatial3D: 0
     cooldown: 0
---- !u!114 &5874356548553412846
+--- !u!1 &9098105017289139842
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7129894438977534729}
+  - component: {fileID: 58697297451089295}
+  - component: {fileID: 9081151919539992031}
+  - component: {fileID: 7092876934470228533}
+  - component: {fileID: 5276471800628816016}
+  - component: {fileID: 1877013205863196054}
+  - component: {fileID: 6473640335397372436}
+  - component: {fileID: 7645244207603484697}
+  m_Layer: 8
+  m_Name: Boss_BriarBeast
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7129894438977534729
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9098105017289139842}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 400700}
+  - {fileID: 9200000000007301}
+  - {fileID: 9100000000006901}
+  - {fileID: 3300373057619501560}
+  - {fileID: 5293543590864874404}
+  - {fileID: 2650516571262045642}
+  - {fileID: 4173660197254724968}
+  - {fileID: 2136364518512667732}
+  - {fileID: 7066378937503976301}
+  - {fileID: 1003046035604422627}
+  - {fileID: 358820593735602399}
+  - {fileID: 400750}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &58697297451089295
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -648,9 +698,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 9098105017289139842}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8492c69501bb05243a77fae9bfbbc877, type: 3}
+  m_Script: {fileID: 11500000, guid: 4acc15709ff05cf4ebd4c3619b64ff7a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Lumenfall::BriarBeast
+  m_EditorClassIdentifier: Lumenfall::Boss_BriarBeast
   defaultFacing: 1
   whatIsGround:
     serializedVersion: 2
@@ -741,70 +791,6 @@ MonoBehaviour:
   - {fileID: 1005793438099763232, guid: c5c8e7201fe9ebec60661057271bcd98, type: 3}
   - {fileID: 1075322985919205068, guid: c5c8e7201fe9ebec60661057271bcd98, type: 3}
   - {fileID: 466365088934028154, guid: c5c8e7201fe9ebec60661057271bcd98, type: 3}
---- !u!1 &9098105017289139842
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7129894438977534729}
-  - component: {fileID: 58697297451089295}
-  - component: {fileID: 9081151919539992031}
-  - component: {fileID: 7092876934470228533}
-  - component: {fileID: 5276471800628816016}
-  - component: {fileID: 1877013205863196054}
-  - component: {fileID: 6473640335397372436}
-  - component: {fileID: 7645244207603484697}
-  - component: {fileID: 5874356548553412846}
-  m_Layer: 8
-  m_Name: Boss_BriarBeast
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7129894438977534729
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9098105017289139842}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 400700}
-  - {fileID: 9200000000007301}
-  - {fileID: 9100000000006901}
-  - {fileID: 3300373057619501560}
-  - {fileID: 5293543590864874404}
-  - {fileID: 2650516571262045642}
-  - {fileID: 4173660197254724968}
-  - {fileID: 2136364518512667732}
-  - {fileID: 7066378937503976301}
-  - {fileID: 1003046035604422627}
-  - {fileID: 358820593735602399}
-  - {fileID: 400750}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &58697297451089295
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9098105017289139842}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4acc15709ff05cf4ebd4c3619b64ff7a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Lumenfall::Boss_BriarBeast
-  beast: {fileID: 5874356548553412846}
   introRoarDuration: 0.8
   roarCue:
     clips:

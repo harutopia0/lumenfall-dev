@@ -1,17 +1,17 @@
 using UnityEngine;
 
 /// <summary>
-/// Glob-spitting spread attack state for <see cref="BriarBeast"/>
+/// Glob-spitting spread attack state for <see cref="Boss_BriarBeast"/>
 /// (export_alt <c>Spit Retreat? -> Spit Antic -> Spit -> Spit Recover</c>, with <c>HitSpitAntic</c>/<c>HitSpit</c> hitboxes).
 /// </summary>
 public class Beast_SpitState : EnemyState
 {
-    private readonly BriarBeast beast;
+    private readonly Boss_BriarBeast beast;
     private int phase; // 0 = retreat (optional), 1 = antic, 2 = spit, 3 = recover
     private float timer;
     private int retreatDir;
 
-    public Beast_SpitState(BriarBeast beast, StateMachine stateMachine, string animBoolName)
+    public Beast_SpitState(Boss_BriarBeast beast, StateMachine stateMachine, string animBoolName)
         : base(beast, stateMachine, animBoolName)
     {
         this.beast = beast;

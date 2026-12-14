@@ -2,15 +2,15 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Encounter intro roar state for <see cref="BriarBeast"/> (export_alt roar-antic -> roar -> roar-end).
+/// Encounter intro roar state for <see cref="Boss_BriarBeast"/> (export_alt roar-antic -> roar -> roar-end).
 /// </summary>
 public class Beast_IntroRoarState : EnemyState
 {
-    private readonly BriarBeast beast;
+    private readonly Boss_BriarBeast beast;
     private int phase; // 0 = roarAntic, 1 = roar, 2 = roarEnd
     private float timer;
 
-    public Beast_IntroRoarState(BriarBeast beast, StateMachine stateMachine, string animBoolName)
+    public Beast_IntroRoarState(Boss_BriarBeast beast, StateMachine stateMachine, string animBoolName)
         : base(beast, stateMachine, animBoolName)
     {
         this.beast = beast;

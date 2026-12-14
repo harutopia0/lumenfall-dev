@@ -2,7 +2,7 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Pooled Orange Glob projectile for <see cref="BriarBeast"/> (export_alt <c>Orange Glob</c>):
+/// Pooled Orange Glob projectile for <see cref="Boss_BriarBeast"/> (export_alt <c>Orange Glob</c>):
 /// Fall (7f @ 20fps, g=0.9) -> Land on floor (8f @ 18fps) -> Wobble (7f @ 14fps) -> Break (4f @ 20fps) -> ReturnToPool.
 /// </summary>
 [RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(BoxCollider2D))]

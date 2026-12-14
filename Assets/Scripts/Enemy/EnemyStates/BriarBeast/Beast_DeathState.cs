@@ -12,7 +12,7 @@ public class Beast_DeathState : Enemy_DeadState
     private const float SteamDuration = 1.8f;
     private const float ReadySteamDecayDuration = 2.5f;
 
-    private readonly BriarBeast beast;
+    private readonly Boss_BriarBeast beast;
     private int phase; // 0 = Steam, 1 = Ready decay, 2 = Done
     private float timer;
     private float readyTimer;
@@ -22,7 +22,7 @@ public class Beast_DeathState : Enemy_DeadState
 
     protected override bool DeferDeathVfxOnEnter => true;
 
-    public Beast_DeathState(BriarBeast beast, StateMachine stateMachine, string animBoolName)
+    public Beast_DeathState(Boss_BriarBeast beast, StateMachine stateMachine, string animBoolName)
         : base(beast, stateMachine, animBoolName)
     {
         this.beast = beast;

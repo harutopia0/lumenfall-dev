@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Scuttle patrol/positioning state for <see cref="BriarBeast"/>
+/// Scuttle patrol/positioning state for <see cref="Boss_BriarBeast"/>
 /// (export_alt <c>Lobster :: Control</c>: Idle 0.5..1.0s -> Move Choice -> Forward/Back Scuttle 0.5..1.0s -> Scuttle End -> Attack Choice).
 /// </summary>
 public class Beast_ScuttleState : EnemyState
@@ -13,13 +13,13 @@ public class Beast_ScuttleState : EnemyState
         ScuttleEnd
     }
 
-    private readonly BriarBeast beast;
+    private readonly Boss_BriarBeast beast;
     private SubPhase subPhase;
     private float timer;
     private int moveDir;
     private bool isReversing;
 
-    public Beast_ScuttleState(BriarBeast beast, StateMachine stateMachine, string animBoolName)
+    public Beast_ScuttleState(Boss_BriarBeast beast, StateMachine stateMachine, string animBoolName)
         : base(beast, stateMachine, animBoolName)
     {
         this.beast = beast;
