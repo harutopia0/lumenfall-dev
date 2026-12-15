@@ -180,7 +180,7 @@ public class Entity_Combat : MonoBehaviour
     private void EvaluateMeleeStrike()
     {
         hasEvaluatedThisSwing = true;
-        Vector2 attackOrigin = hasCustomStrikeSpec ? activeStrikeSpec.WorldCenter : (Vector2)GetCurrentCheckTransform().position;
+        Vector2 attackOrigin = ResolveActiveAttackOrigin();
         Vector2 boxSize = hasCustomStrikeSpec ? activeStrikeSpec.BoxSize : GetCurrentBoxSize();
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(attackOrigin, boxSize, 0f, whatIsTarget);
@@ -215,6 +215,26 @@ public class Entity_Combat : MonoBehaviour
                 ApplyPogo();
             }
         }
+    }
+
+    private Vector2 ResolveActiveAttackOrigin()
+    {
+        if (!hasCustomStrikeSpec)
+        {
+            Transform defaultAnchor = GetCurrentCheckTransform();
+            return defaultAnchor != null ? (Vector2)defaultAnchor.position : (Vector2)transform.position;
+        }
+
+        Transform anchor = GetCurrentCheckTransform(activeStrikeSpec.AttackDirection);
+        if (anchor == null) return transform.position;
+
+        if (activeStrikeSpec.MirrorHorizontal && anchor.parent != null)
+        {
+            Vector3 lp = anchor.localPosition;
+            return anchor.parent.TransformPoint(new Vector3(-lp.x, lp.y, lp.z));
+        }
+
+        return anchor.position;
     }
 
     private bool DamageLivingTargets(Collider2D[] targets, Vector2 attackOrigin)

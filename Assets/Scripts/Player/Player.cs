@@ -422,6 +422,11 @@ public class Player : Entity
         else
             jumpBufferTimer -= Time.deltaTime;
 
+        if (!IsInputIgnored && input.Player.Attack.WasPressedThisFrame() && CanBufferAttackInCurrentState())
+            nailSlash?.QueueAttackBuffer();
+        else
+            nailSlash?.TickAttackBuffer(Time.deltaTime);
+
         UpdateFallTimer();
         UpdateFallEffects();
 
@@ -467,8 +472,32 @@ public class Player : Entity
             && current != restBenchState;
     }
 
+    private bool CanBufferAttackInCurrentState()
+    {
+        EntityState current = stateMachine.currentState;
+        return current != deadState
+            && current != sceneTransitionState
+            && current != restBenchState
+            && current != wakeUpGroundState
+            && current != spikeHitState
+            && current != hazardRespawnState
+            && current != hardLandState
+            && current != roarLockState;
+    }
+
     /// <summary>Returns <c>true</c> when the nail attack cooldown has elapsed.</summary>
     public bool CanSlash() => nailSlash != null ? nailSlash.CanSlash() : Time.time >= lastAttackTime + attackCooldown;
+
+    /// <summary>Consumes a queued attack buffer (or immediate press fallback) when nail cooldown has elapsed.</summary>
+    public bool TryConsumeBufferedSlash()
+    {
+        if (nailSlash != null)
+        {
+            return nailSlash.TryConsumeBufferedAttack();
+        }
+
+        return input != null && input.Player.Attack.WasPressedThisFrame() && CanSlash();
+    }
 
     /// <summary>Resets accumulated falling duration used to detect hard landings.</summary>
     public void ResetFallTimer() => fallTimer = 0f;

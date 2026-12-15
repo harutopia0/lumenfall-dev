@@ -20,6 +20,9 @@ public class NailSlashConfig : ScriptableObject
     [Tooltip("Window in seconds before horizontal SlashAlt alternates back to Slash (ALT_ATTACK_RESET).")]
     public float altAttackResetTime = 0.50f;
 
+    [Tooltip("Input buffer window in seconds to queue the next nail slash before cooldown ends (ATTACK_QUEUE_STEPS = 5 FixedUpdate steps = 0.10s).")]
+    public float attackBufferTime = 0.10f;
+
     [Header("Slash Profiles")]
     [SerializeField] private NailSlashProfile[] profiles =
     {
@@ -65,7 +68,6 @@ public class NailSlashConfig : ScriptableObject
                     vfxStateName = "slashEffectAlt",
                     vfxScaleMultiplier = 1f,
                     mirrorHorizontal = false,
-                    flipsBodySpriteX = false,
                     recoilMode = SlashRecoilMode.Horizontal,
                     togglesAltCombo = true,
                     isAltAnim = true,
@@ -79,7 +81,6 @@ public class NailSlashConfig : ScriptableObject
                     vfxStateName = "upSlashEffect",
                     vfxScaleMultiplier = 1f,
                     mirrorHorizontal = false,
-                    flipsBodySpriteX = false,
                     recoilMode = SlashRecoilMode.RecoilDown,
                     togglesAltCombo = false,
                     isAltAnim = false,
@@ -93,7 +94,6 @@ public class NailSlashConfig : ScriptableObject
                     vfxStateName = "downSlashEffect",
                     vfxScaleMultiplier = 1f,
                     mirrorHorizontal = false,
-                    flipsBodySpriteX = false,
                     recoilMode = SlashRecoilMode.Pogo,
                     togglesAltCombo = false,
                     isAltAnim = false,
@@ -107,7 +107,6 @@ public class NailSlashConfig : ScriptableObject
                     vfxStateName = "slashEffect",
                     vfxScaleMultiplier = 1f,
                     mirrorHorizontal = true,
-                    flipsBodySpriteX = true,
                     recoilMode = SlashRecoilMode.None,
                     togglesAltCombo = false,
                     isAltAnim = false,
@@ -122,7 +121,6 @@ public class NailSlashConfig : ScriptableObject
                     vfxStateName = "slashEffect",
                     vfxScaleMultiplier = 1f,
                     mirrorHorizontal = false,
-                    flipsBodySpriteX = false,
                     recoilMode = SlashRecoilMode.Horizontal,
                     togglesAltCombo = true,
                     isAltAnim = false,

@@ -14,16 +14,19 @@ public class Player_NailSlashController : MonoBehaviour
     private Player_VFX playerVfx;
     private Player_Audio playerAudio;
     private float lastSlashTime = -10f;
+    private float attackBufferTimer;
 
     public NailSlashConfig Config => config;
     public float AttackCooldown => config != null ? config.attackCooldown : 0.41f;
     public float AttackDuration => config != null ? config.attackDuration : 0.35f;
     public float AttackRecoveryTime => config != null ? config.attackRecoveryTime : 0.10f;
     public float AltAttackResetTime => config != null ? config.altAttackResetTime : 0.50f;
+    public float AttackBufferTime => config != null ? config.attackBufferTime : 0.10f;
 
     public bool NextSlashIsAlt { get; private set; }
     public float LastAltAttackTime { get; private set; } = -10f;
     public NailSlashProfile ActiveProfile { get; private set; }
+    public bool HasBufferedAttack => attackBufferTimer > 0f;
 
     private void Awake()
     {
@@ -36,6 +39,39 @@ public class Player_NailSlashController : MonoBehaviour
         EnsureReferences();
         float referenceTime = player != null ? Mathf.Max(player.lastAttackTime, lastSlashTime) : lastSlashTime;
         return Time.time >= referenceTime + AttackCooldown;
+    }
+
+    /// <summary>Queues an attack input buffer for <see cref="AttackBufferTime"/> seconds (export_alt attackQueuing parity).</summary>
+    public void QueueAttackBuffer()
+    {
+        attackBufferTimer = AttackBufferTime;
+    }
+
+    /// <summary>Advances the active attack input buffer timer by <paramref name="deltaTime"/>.</summary>
+    public void TickAttackBuffer(float deltaTime)
+    {
+        if (attackBufferTimer > 0f)
+        {
+            attackBufferTimer = Mathf.Max(0f, attackBufferTimer - deltaTime);
+        }
+    }
+
+    /// <summary>Clears any queued attack input buffer.</summary>
+    public void ClearAttackBuffer()
+    {
+        attackBufferTimer = 0f;
+    }
+
+    /// <summary>Consumes a buffered attack input and returns <c>true</c> if buffered and cooldown has elapsed.</summary>
+    public bool TryConsumeBufferedAttack()
+    {
+        if (attackBufferTimer > 0f && CanSlash())
+        {
+            attackBufferTimer = 0f;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Returns <c>true</c> once the initial lock window (<c>ATTACK_RECOVERY_TIME = 0.1s</c>) has passed.</summary>
@@ -111,19 +147,7 @@ public class Player_NailSlashController : MonoBehaviour
     {
         EnsureReferences();
 
-        Transform anchor = combat != null ? combat.GetCurrentCheckTransform(profile.attackDirection) : transform;
         Vector2 boxSize = combat != null ? combat.GetBoxSizeForDirection(profile.attackDirection) : new Vector2(3f, 2f);
-
-        Vector2 worldCenter;
-        if (profile.mirrorHorizontal && anchor != null && anchor.parent != null)
-        {
-            Vector3 lp = anchor.localPosition;
-            worldCenter = anchor.parent.TransformPoint(new Vector3(-lp.x, lp.y, lp.z));
-        }
-        else
-        {
-            worldCenter = anchor != null ? (Vector2)anchor.position : (Vector2)transform.position;
-        }
 
         int facing = player != null ? player.facingDir : 1;
         Vector2 direction;
@@ -142,11 +166,11 @@ public class Player_NailSlashController : MonoBehaviour
         }
 
         return new SlashStrikeSpec(
-            worldCenter,
             boxSize,
             direction,
             profile.attackDirection,
             profile.recoilMode,
+            mirrorHorizontal: profile.mirrorHorizontal,
             suppressTerrainRecoil: profile.mirrorHorizontal);
     }
 
@@ -159,6 +183,7 @@ public class Player_NailSlashController : MonoBehaviour
 
         NailSlashProfile profile = GetProfile(type);
         ActiveProfile = profile;
+        ClearAttackBuffer();
 
         lastSlashTime = Time.time;
         if (player != null)

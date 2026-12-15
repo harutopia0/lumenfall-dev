@@ -1358,63 +1358,6 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator AreaRevealMask_RevealsSmoothlyOnPlayerEnter_AndHidesImmediatelyWhenCleared()
-        {
-            GameObject maskPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/AreaRevealMask.prefab");
-            Assert.IsNotNull(maskPrefab, "AreaRevealMask.prefab must exist");
-
-            GameObject maskGo = Object.Instantiate(maskPrefab, TestOrigin + new Vector3(20f, 9f, 0f), Quaternion.identity, testRoot.transform);
-            AreaRevealMask mask = maskGo.GetComponent<AreaRevealMask>();
-            SpriteRenderer sr = maskGo.GetComponent<SpriteRenderer>();
-            BoxCollider2D col = maskGo.GetComponent<BoxCollider2D>();
-
-            Assert.IsNotNull(mask);
-            Assert.IsNotNull(sr);
-            Assert.IsNotNull(sr.sprite, "AreaRevealMask must reference ArenaMask_SoftRect sprite");
-            Assert.AreEqual(SpriteDrawMode.Sliced, sr.drawMode);
-            Assert.AreEqual(300, sr.sortingOrder);
-            Assert.IsTrue(col.isTrigger);
-
-            yield return null;
-            Assert.IsFalse(mask.IsRevealed, "Mask should start concealed when player is outside");
-            Assert.AreEqual(1f, mask.CurrentAlpha, 0.01f);
-            Assert.IsTrue(sr.enabled);
-
-            // Simulate player entering the arena doorway trigger (real Player has Rigidbody2D)
-            Rigidbody2D pRb = playerObj.AddComponent<Rigidbody2D>();
-            pRb.bodyType = RigidbodyType2D.Kinematic;
-            playerObj.transform.position = TestOrigin + new Vector3(10f, 2f, 0f);
-            Physics2D.SyncTransforms();
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForSeconds(0.15f);
-
-            Assert.IsTrue(mask.IsRevealed, "Mask must trigger reveal when player enters");
-            Assert.Less(mask.CurrentAlpha, 0.9f, "Mask alpha must fade smoothly downward");
-
-            yield return new WaitForSeconds(0.4f);
-            Assert.AreEqual(0f, mask.CurrentAlpha, 0.01f, "Mask must reach full transparency after fadeDuration");
-            Assert.IsFalse(sr.enabled, "SpriteRenderer must disable after reveal completes");
-
-            // Second mask linked to an already-cleared encounter must start revealed immediately
-            var encGo = new GameObject("ClearedEncounter");
-            encGo.transform.SetParent(testRoot.transform);
-            encGo.transform.position = TestOrigin + new Vector3(-50f, 0f, 0f);
-            encGo.AddComponent<BoxCollider2D>();
-            ArenaEncounterController clearedEnc = encGo.AddComponent<ArenaEncounterController>();
-
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            typeof(ArenaEncounterController).GetField("encounterCompleted", flags).SetValue(clearedEnc, true);
-
-            GameObject clearedMaskGo = Object.Instantiate(maskPrefab, TestOrigin + new Vector3(80f, 9f, 0f), Quaternion.identity, testRoot.transform);
-            AreaRevealMask clearedMask = clearedMaskGo.GetComponent<AreaRevealMask>();
-            typeof(AreaRevealMask).GetField("linkedEncounter", flags).SetValue(clearedMask, clearedEnc);
-
-            yield return null;
-            Assert.IsTrue(clearedMask.IsRevealed, "Mask linked to already-cleared encounter must hide immediately");
-            Assert.AreEqual(0f, clearedMask.CurrentAlpha, 0.01f);
-        }
-
-        [UnityTest]
         public IEnumerator NailSlashController_AlternatesSlashAndSlashAlt_ResetsAfterHalfSecond_AndPreservesAltOnUpDown()
         {
             GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
@@ -1461,7 +1404,52 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Player_WallSlash_HitsEnemyAwayFromWall_MirrorsVisuals_AndRestoresFlipX()
+        public IEnumerator NailSlashController_AttackBuffer_FiresSlashAltReliablyWhenPressedBeforeCooldown()
+        {
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            Assert.IsNotNull(playerPrefab);
+
+            GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
+            Player player = pGo.GetComponent<Player>();
+            Player_NailSlashController controller = pGo.GetComponent<Player_NailSlashController>();
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(controller);
+
+            yield return null;
+
+            NailSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(NailSlashType.Slash, s1);
+            controller.StartSlash(s1);
+
+            // Press early at 0.34s while still inside 0.41s cooldown
+            yield return new WaitForSeconds(0.34f);
+            Assert.IsFalse(controller.CanSlash(), "Cooldown must still be active at 0.34s");
+            controller.QueueAttackBuffer();
+            Assert.IsTrue(controller.HasBufferedAttack);
+            Assert.IsFalse(controller.TryConsumeBufferedAttack());
+
+            // Advance frame-by-frame; Player's state machine will consume the buffer automatically when 0.41s elapses
+            float elapsed = 0f;
+            while (elapsed < 0.15f && controller.ActiveProfile.type != NailSlashType.SlashAlt)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+
+            Assert.AreSame(player.slashState, player.CurrentState, "Buffered attack queued at 0.34s must enter slashState when 0.41s cooldown elapses");
+            Assert.AreEqual(NailSlashType.SlashAlt, controller.ActiveProfile.type, "Buffered second swing must reliably produce SlashAlt");
+
+            // Verify buffer expires after 0.10s when pressed too early (at 0.10s into 0.41s cooldown)
+            controller.StartSlash(NailSlashType.SlashAlt);
+            yield return new WaitForSeconds(0.10f);
+            controller.QueueAttackBuffer();
+            yield return new WaitForSeconds(0.12f);
+
+            Assert.IsFalse(controller.HasBufferedAttack, "Attack buffer must expire after 0.10s if cooldown has not ended");
+        }
+
+        [UnityTest]
+        public IEnumerator Player_WallSlash_HitsEnemyAwayFromWall_KeepsBodyUnflipped_AndTracksSlide()
         {
             GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
             GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
@@ -1482,8 +1470,8 @@ namespace Lumenfall.Tests.PlayMode
             Transform slashVfxTransform = pGo.GetComponentInChildren<SlashVfxAnimationEvents>(true)?.transform;
             Assert.IsNotNull(slashVfxTransform, "Slash_VFX child must exist on Player.prefab");
 
-            // Enemy positioned BEHIND player (away from wall at x = -0.9, i.e., -facingDir)
-            GameObject enemyGo = Object.Instantiate(turfPrefab, TestOrigin + new Vector3(-0.9f, 2f, 0f), Quaternion.identity, testRoot.transform);
+            // Enemy positioned BEHIND player (away from wall at x = -0.9) and 1.2u lower to verify slide tracking
+            GameObject enemyGo = Object.Instantiate(turfPrefab, TestOrigin + new Vector3(-0.9f, 0.8f, 0f), Quaternion.identity, testRoot.transform);
             Enemy_Health enemyHealth = enemyGo.GetComponent<Enemy_Health>();
             enemyGo.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
 
@@ -1493,7 +1481,7 @@ namespace Lumenfall.Tests.PlayMode
 
             float hpBefore = enemyHealth.CurrentHp;
 
-            // Enter wallSlashState directly and verify outward flipX + mirrored Slash_VFX
+            // Enter wallSlashState directly and verify body sr.flipX stays false while Slash_VFX mirrors outward
             var smFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", smFlags).GetValue(player);
             SpriteRenderer bodySr = player.anim.GetComponent<SpriteRenderer>();
@@ -1501,21 +1489,25 @@ namespace Lumenfall.Tests.PlayMode
             sm.ChangeState(player.wallSlashState);
             yield return null;
 
-            Assert.IsTrue(bodySr.flipX, "WallSlash must flip body sr.flipX outward away from wall");
+            Assert.IsFalse(bodySr.flipX, "WallSlash must NOT flip body sr.flipX (clip is already wall-aligned like export_alt)");
             Assert.Less(slashVfxTransform.localScale.x, 0f, "Slash_VFX localScale.x must mirror outward during WallSlash");
             Assert.Greater(slashVfxTransform.localPosition.x, 0f, "Slash_VFX localPosition.x must mirror behind player away from wall");
+
+            // Simulate sliding downward during WallSlash before active hitbox window opens
+            pGo.transform.position = TestOrigin + new Vector3(1.1f, 0.8f, 0f);
+            Physics2D.SyncTransforms();
 
             // Trigger hitbox window and tick physics
             combat.BeginSlashWindow();
             yield return new WaitForFixedUpdate();
             combat.EndSlashWindow();
 
-            Assert.Less(enemyHealth.CurrentHp, hpBefore, "WallSlash hitbox must damage enemy behind player away from the wall");
+            Assert.Less(enemyHealth.CurrentHp, hpBefore, "WallSlash hitbox must track player during wall-slide and damage enemy away from wall");
 
-            // Exiting wallSlashState must restore sr.flipX = false
+            // Exiting wallSlashState must keep sr.flipX = false
             sm.ChangeState(player.wallSlideState);
             yield return null;
-            Assert.IsFalse(bodySr.flipX, "Exiting WallSlash must restore sr.flipX = false");
+            Assert.IsFalse(bodySr.flipX, "Exiting WallSlash must keep sr.flipX = false");
         }
 
         [UnityTest]

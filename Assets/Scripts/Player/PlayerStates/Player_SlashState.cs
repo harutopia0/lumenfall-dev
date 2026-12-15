@@ -141,7 +141,8 @@ public class Player_SlashState : PlayerState
             }
         }
 
-        if (triggerCalled)
+        float attackDuration = player.nailSlash != null ? player.nailSlash.AttackDuration : 0.35f;
+        if (triggerCalled || slashElapsed >= attackDuration)
         {
             if (player.groundDetected)
             {

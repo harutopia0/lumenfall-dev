@@ -80,7 +80,7 @@ public class Player_WallJumpState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
-        if (input.Player.Attack.WasPressedThisFrame() && player.CanSlash())
+        if (player.TryConsumeBufferedSlash())
         {
             stateMachine.ChangeState(player.slashState);
             return;

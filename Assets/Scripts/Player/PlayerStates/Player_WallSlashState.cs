@@ -7,9 +7,7 @@ using UnityEngine;
 public class Player_WallSlashState : PlayerState
 {
     private readonly Entity_Combat combat;
-    private SpriteRenderer bodySr;
     private float slashElapsed;
-    private bool appliedFlipX;
 
     public override bool CanDashDuringState => player.nailSlash != null
         ? player.nailSlash.CanCancelRecovery(slashElapsed)
@@ -26,15 +24,9 @@ public class Player_WallSlashState : PlayerState
         base.Enter();
         slashElapsed = 0f;
 
-        NailSlashProfile profile = player.nailSlash != null
-            ? player.nailSlash.StartSlash(NailSlashType.WallSlash)
-            : NailSlashConfig.CreateDefaultProfile(NailSlashType.WallSlash);
-
-        appliedFlipX = profile.flipsBodySpriteX;
-        bodySr = player.anim != null ? player.anim.GetComponent<SpriteRenderer>() : player.GetComponentInChildren<SpriteRenderer>();
-        if (appliedFlipX && bodySr != null)
+        if (player.nailSlash != null)
         {
-            bodySr.flipX = true;
+            player.nailSlash.StartSlash(NailSlashType.WallSlash);
         }
 
         player.playerAudio?.SetWallSlideLoop(true);
@@ -42,12 +34,6 @@ public class Player_WallSlashState : PlayerState
 
     public override void Exit()
     {
-        if (appliedFlipX && bodySr != null)
-        {
-            bodySr.flipX = false;
-            appliedFlipX = false;
-        }
-
         if (player.nailSlash != null)
         {
             player.nailSlash.StopSlash();
@@ -110,7 +96,8 @@ public class Player_WallSlashState : PlayerState
             }
         }
 
-        if (triggerCalled)
+        float attackDuration = player.nailSlash != null ? player.nailSlash.AttackDuration : 0.35f;
+        if (triggerCalled || slashElapsed >= attackDuration)
         {
             stateMachine.ChangeState(player.wallSlideState);
         }

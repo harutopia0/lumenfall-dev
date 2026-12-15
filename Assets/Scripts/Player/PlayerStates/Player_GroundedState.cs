@@ -84,9 +84,10 @@ public class Player_GroundedState : PlayerState
             return;
         }
 
-        if (input.Player.Attack.WasPerformedThisFrame() && player.CanSlash())
+        if (player.TryConsumeBufferedSlash())
         {
             stateMachine.ChangeState(player.slashState);
+            return;
         }
 
         if (input.Player.SuperDash.WasPressedThisFrame())

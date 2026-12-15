@@ -35,7 +35,6 @@ public struct NailSlashProfile
     public string vfxStateName;
     public float vfxScaleMultiplier;
     public bool mirrorHorizontal;
-    public bool flipsBodySpriteX;
     public SlashRecoilMode recoilMode;
     public bool togglesAltCombo;
     public bool isAltAnim;
@@ -48,26 +47,26 @@ public struct NailSlashProfile
 /// </summary>
 public readonly struct SlashStrikeSpec
 {
-    public readonly Vector2 WorldCenter;
     public readonly Vector2 BoxSize;
     public readonly Vector2 Direction;
     public readonly Entity_Combat.AttackDirection AttackDirection;
     public readonly SlashRecoilMode RecoilMode;
+    public readonly bool MirrorHorizontal;
     public readonly bool SuppressTerrainRecoil;
 
     public SlashStrikeSpec(
-        Vector2 worldCenter,
         Vector2 boxSize,
         Vector2 direction,
         Entity_Combat.AttackDirection attackDirection,
         SlashRecoilMode recoilMode,
+        bool mirrorHorizontal,
         bool suppressTerrainRecoil)
     {
-        WorldCenter = worldCenter;
         BoxSize = boxSize;
         Direction = direction;
         AttackDirection = attackDirection;
         RecoilMode = recoilMode;
+        MirrorHorizontal = mirrorHorizontal;
         SuppressTerrainRecoil = suppressTerrainRecoil;
     }
 }
