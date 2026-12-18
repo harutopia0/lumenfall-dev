@@ -9,7 +9,7 @@ public class Player_HurtState : PlayerState
     /// <summary>
     /// Gets whether dashing is permitted during knockback hurt stagger; always <c>false</c>.
     /// </summary>
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     /// <summary>
     /// Initializes a new hurt-recoil state instance.

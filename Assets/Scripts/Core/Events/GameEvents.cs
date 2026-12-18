@@ -33,57 +33,57 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Published whenever the player's SOUL reserve changes or needs a HUD refresh.
+    /// Published whenever the player's Lumen reserve changes or needs a HUD refresh.
     /// </summary>
-    public readonly struct PlayerSoulChangedEvent
+    public readonly struct PlayerLumenChangedEvent
     {
-        /// <summary>Current SOUL points held by the player.</summary>
-        public readonly int CurrentSoul;
+        /// <summary>Current Lumen points held by the player.</summary>
+        public readonly int CurrentLumen;
 
-        /// <summary>Maximum SOUL vessel capacity.</summary>
-        public readonly int MaxSoul;
+        /// <summary>Maximum Lumen vessel capacity.</summary>
+        public readonly int MaxLumen;
 
-        /// <summary><c>true</c> if SOUL increased or refreshed; <c>false</c> if consumed.</summary>
+        /// <summary><c>true</c> if Lumen increased or refreshed; <c>false</c> if consumed.</summary>
         public readonly bool IsIncrease;
 
-        /// <summary>Configured SOUL threshold required to highlight a spell or Focus charge.</summary>
-        public readonly int SoulCost;
+        /// <summary>Configured Lumen threshold required to highlight a spell or Mend charge.</summary>
+        public readonly int LumenCost;
 
-        /// <summary><c>true</c> for continuous per-frame Focus drain ticks; <c>false</c> for burst gains or casts.</summary>
+        /// <summary><c>true</c> for continuous per-frame Mend drain ticks; <c>false</c> for burst gains or casts.</summary>
         public readonly bool IsGradual;
 
-        /// <summary>Gets normalized SOUL fill in [0, 1].</summary>
-        public float NormalizedCurrent => MaxSoul > 0 ? Mathf.Clamp01((float)CurrentSoul / MaxSoul) : 0f;
+        /// <summary>Gets normalized Lumen fill in [0, 1].</summary>
+        public float NormalizedCurrent => MaxLumen > 0 ? Mathf.Clamp01((float)CurrentLumen / MaxLumen) : 0f;
 
         /// <summary>Gets normalized maximum vessel fill (1.0).</summary>
         public float NormalizedMax => 1f;
 
-        /// <summary>Gets the normalized single-charge threshold ratio relative to <see cref="MaxSoul"/>.</summary>
-        public float SoulModifier => MaxSoul > 0 ? (float)SoulCost / MaxSoul : 0.3333f;
+        /// <summary>Gets the normalized single-charge threshold ratio relative to <see cref="MaxLumen"/>.</summary>
+        public float LumenModifier => MaxLumen > 0 ? (float)LumenCost / MaxLumen : 0.3333f;
 
-        /// <summary>Gets whether current SOUL meets or exceeds <see cref="SoulCost"/>.</summary>
-        public bool HasCharge => CurrentSoul >= SoulCost;
+        /// <summary>Gets whether current Lumen meets or exceeds <see cref="LumenCost"/>.</summary>
+        public bool HasCharge => CurrentLumen >= LumenCost;
 
-        /// <summary>Gets whether the primary SOUL vessel is at maximum capacity.</summary>
-        public bool IsFullSoul => MaxSoul > 0 && CurrentSoul >= MaxSoul;
+        /// <summary>Gets whether the primary Lumen vessel is at maximum capacity.</summary>
+        public bool IsFullLumen => MaxLumen > 0 && CurrentLumen >= MaxLumen;
 
         /// <summary>Gets the wave agitation multiplier sent to the HUD vessel shader.</summary>
         public float WaveAffector => IsIncrease ? 1.2f : 0.4f;
 
         /// <summary>
-        /// Initializes a <see cref="PlayerSoulChangedEvent"/> payload.
+        /// Initializes a <see cref="PlayerLumenChangedEvent"/> payload.
         /// </summary>
-        /// <param name="currentSoul">Updated current SOUL amount.</param>
-        /// <param name="maxSoul">Maximum SOUL capacity.</param>
+        /// <param name="currentLumen">Updated current Lumen amount.</param>
+        /// <param name="maxLumen">Maximum Lumen capacity.</param>
         /// <param name="isIncrease"><c>true</c> on gain/refresh; <c>false</c> on spend.</param>
-        /// <param name="soulCost">Configured single-charge SOUL threshold.</param>
-        /// <param name="isGradual"><c>true</c> for smooth Focus drain ticks.</param>
-        public PlayerSoulChangedEvent(int currentSoul, int maxSoul, bool isIncrease, int soulCost = 33, bool isGradual = false)
+        /// <param name="lumenCost">Configured single-charge Lumen threshold.</param>
+        /// <param name="isGradual"><c>true</c> for smooth Mend drain ticks.</param>
+        public PlayerLumenChangedEvent(int currentLumen, int maxLumen, bool isIncrease, int lumenCost = 33, bool isGradual = false)
         {
-            CurrentSoul = currentSoul;
-            MaxSoul = maxSoul;
+            CurrentLumen = currentLumen;
+            MaxLumen = maxLumen;
             IsIncrease = isIncrease;
-            SoulCost = soulCost;
+            LumenCost = lumenCost;
             IsGradual = isGradual;
         }
     }

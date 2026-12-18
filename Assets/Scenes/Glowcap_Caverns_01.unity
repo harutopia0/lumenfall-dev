@@ -7781,7 +7781,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 32ac4852c6af4c80b0c9df2aa583fd5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Lumenfall::HazardRespawnMarker
-  respawnFacingRight: 1
   showGizmos: 1
   gizmoColor: {r: 0.2, g: 0.95, b: 0.75, a: 0.35}
   playerSprite: {fileID: 21300000, guid: db972a9764414674e9a1fd1e5b4ec5e1, type: 3}
@@ -8499,6 +8498,7 @@ MonoBehaviour:
   actorSnapshot: {fileID: 0}
   musicSnapshot: {fileID: 0}
   customFade: 0
+  showGizmos: 1
 --- !u!1001 &1122869205
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -29604,6 +29604,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2e462dcda391a2540ae70dc0fa6bf39a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraLockArea
+  maxPriority: 0
+  preventLookUp: 0
+  preventLookDown: 0
+  lockYToCenter: 0
   showGizmos: 1
   drawMode: 0
   gizmoColor: {r: 0, g: 1, b: 0.5, a: 0.2}

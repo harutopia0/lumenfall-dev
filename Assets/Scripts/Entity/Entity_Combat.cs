@@ -67,7 +67,7 @@ public class Entity_Combat : MonoBehaviour
     private bool hasAppliedHitFeedbackThisSwing;
     private bool hasHandledTinkThisSwing;
     private bool hasCustomStrikeSpec;
-    private SlashStrikeSpec activeStrikeSpec;
+    private BladeSlashStrikeSpec activeStrikeSpec;
 
     private void Awake()
     {
@@ -96,9 +96,9 @@ public class Entity_Combat : MonoBehaviour
     }
 
     /// <summary>
-    /// Arms a new melee slash swing using a custom <see cref="SlashStrikeSpec"/> payload.
+    /// Arms a new melee slash swing using a custom <see cref="BladeSlashStrikeSpec"/> payload.
     /// </summary>
-    public void ArmSlashWindow(in SlashStrikeSpec spec)
+    public void ArmSlashWindow(in BladeSlashStrikeSpec spec)
     {
         activeStrikeSpec = spec;
         hasCustomStrikeSpec = true;
@@ -261,9 +261,9 @@ public class Entity_Combat : MonoBehaviour
             Vector2 hitPoint = Vector2.Lerp(closestPoint, target.bounds.center, hitPointCenterBlend);
             EventBus.Publish(new CombatHitEvent(attacker, target, hitPoint, hitDirection, damage));
 
-            if (entity is Player player && player.soul != null)
+            if (entity is Player player && player.lumen != null)
             {
-                player.soul.GainSoul(player.soul.SoulPerHit);
+                player.lumen.GainLumen(player.lumen.LumenPerHit);
             }
         }
 
@@ -296,16 +296,16 @@ public class Entity_Combat : MonoBehaviour
         {
             switch (activeStrikeSpec.RecoilMode)
             {
-                case SlashRecoilMode.Horizontal:
+                case BladeSlashRecoilMode.Horizontal:
                     ApplyRecoil();
                     break;
-                case SlashRecoilMode.Pogo:
+                case BladeSlashRecoilMode.Pogo:
                     ApplyPogo();
                     break;
-                case SlashRecoilMode.RecoilDown:
+                case BladeSlashRecoilMode.RecoilDown:
                     ApplyRecoilDown();
                     break;
-                case SlashRecoilMode.None:
+                case BladeSlashRecoilMode.None:
                 default:
                     break;
             }
@@ -378,8 +378,8 @@ public class Entity_Combat : MonoBehaviour
 
         if (entity is Player player)
         {
-            player.canAirDash = true;
-            player.canDoubleJump = true;
+            player.canAirGaleStep = true;
+            player.canSeraphJump = true;
         }
     }
 

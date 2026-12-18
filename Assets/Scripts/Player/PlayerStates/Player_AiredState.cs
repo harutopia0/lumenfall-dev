@@ -49,7 +49,7 @@ public class Player_AiredState : PlayerState
 
         if (player.TryConsumeBufferedSlash())
         {
-            stateMachine.ChangeState(player.slashState);
+            stateMachine.ChangeState(player.bladeSlashState);
             return;
         }
     }

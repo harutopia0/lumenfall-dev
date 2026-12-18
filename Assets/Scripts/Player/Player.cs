@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using Lumenfall.Core;
 
 /// <summary>
@@ -13,8 +14,11 @@ public class Player : Entity
     /// <summary>Gets the player health component.</summary>
     public Player_Health health { get; private set; }
 
-    /// <summary>Gets the player SOUL management component.</summary>
-    public Player_Soul soul { get; private set; }
+    /// <summary>Gets the player Lumen management component.</summary>
+    public Player_Lumen lumen { get; private set; }
+
+    /// <summary>Gets the player ability unlock and spell tier component.</summary>
+    public Player_Abilities abilities { get; private set; }
 
     /// <summary>Gets the player VFX coordinator component.</summary>
     public Player_VFX playerVfx { get; private set; }
@@ -37,26 +41,26 @@ public class Player : Entity
     /// <summary>Mid-air falling state.</summary>
     public Player_FallState fallState { get; private set; }
 
-    /// <summary>Wall cling and slide state.</summary>
-    public Player_WallSlideState wallSlideState { get; private set; }
+    /// <summary>Briar Grip wall cling and slide state.</summary>
+    public Player_BriarClingState briarClingState { get; private set; }
 
-    /// <summary>Wall kick-off jump state.</summary>
-    public Player_WallJumpState wallJumpState { get; private set; }
+    /// <summary>Briar Grip wall kick-off leap state.</summary>
+    public Player_BriarLeapState briarLeapState { get; private set; }
 
-    /// <summary>Horizontal dash state.</summary>
-    public Player_DashState dashState { get; private set; }
+    /// <summary>Gale Step / Umbral Veil horizontal dash state.</summary>
+    public Player_GaleStepState galeStepState { get; private set; }
 
-    /// <summary>Directional nail slash state.</summary>
-    public Player_SlashState slashState { get; private set; }
+    /// <summary>Directional Glimmer Blade slash state.</summary>
+    public Player_BladeSlashState bladeSlashState { get; private set; }
 
-    /// <summary>Wall-slide outward nail slash state.</summary>
-    public Player_WallSlashState wallSlashState { get; private set; }
+    /// <summary>Briar Grip wall-cling outward Glimmer Blade slash state.</summary>
+    public Player_BriarWallSlashState briarWallSlashState { get; private set; }
 
     /// <summary>Terminal player death state.</summary>
     public Player_DeadState deadState { get; private set; }
 
-    /// <summary>Dash recovery transition state returning to idle.</summary>
-    public Player_DashToIdleState dashToIdleState { get; private set; }
+    /// <summary>Gale Step recovery transition state returning to idle.</summary>
+    public Player_GaleStepToIdleState galeStepToIdleState { get; private set; }
 
     /// <summary>Brief ground landing transition state.</summary>
     public Player_LandState landState { get; private set; }
@@ -64,53 +68,50 @@ public class Player : Entity
     /// <summary>Heavy fall landing recovery state.</summary>
     public Player_HardLandState hardLandState { get; private set; }
 
-    /// <summary>Super Dash charge-up state.</summary>
-    public Player_SuperDashChargeState superDashChargeState { get; private set; }
+    /// <summary>Astral Surge charge-up state.</summary>
+    public Player_AstralSurgeChargeState astralSurgeChargeState { get; private set; }
 
-    /// <summary>Super Dash early release cancel state.</summary>
-    public Player_SuperDashChargeCancelState superDashChargeCancelState { get; private set; }
+    /// <summary>Astral Surge early release cancel state.</summary>
+    public Player_AstralSurgeChargeCancelState astralSurgeChargeCancelState { get; private set; }
 
-    /// <summary>High-speed Super Dash flight state.</summary>
-    public Player_SuperDashState superDashState { get; private set; }
+    /// <summary>High-speed Astral Surge flight state.</summary>
+    public Player_AstralSurgeState astralSurgeState { get; private set; }
 
-    /// <summary>Super Dash mid-air manual brake state.</summary>
-    public Player_SuperDashAirBrakeState superDashAirBrakeState { get; private set; }
+    /// <summary>Astral Surge mid-air manual brake state.</summary>
+    public Player_AstralSurgeBrakeState astralSurgeBrakeState { get; private set; }
 
-    /// <summary>Super Dash wall collision impact state.</summary>
-    public Player_SuperDashHitWallState superDashHitWallState { get; private set; }
+    /// <summary>Astral Surge wall collision impact state.</summary>
+    public Player_AstralSurgeImpactState astralSurgeImpactState { get; private set; }
 
-    /// <summary>Monarch Wings mid-air double jump state.</summary>
-    public Player_DoubleJumpState doubleJumpState { get; private set; }
+    /// <summary>Seraph Wings mid-air double jump state.</summary>
+    public Player_SeraphJumpState seraphJumpState { get; private set; }
 
-    /// <summary>Initial Focus mask healing channel state.</summary>
-    public Player_FocusChargeState focusChargeState { get; private set; }
+    /// <summary>Initial Lumen Mend mask healing channel state.</summary>
+    public Player_LumenMendChargeState lumenMendChargeState { get; private set; }
 
-    /// <summary>Continuous subsequent Focus healing state.</summary>
-    public Player_FocusGetState focusGetState { get; private set; }
+    /// <summary>Continuous subsequent Lumen Mend healing state.</summary>
+    public Player_LumenMendGetState lumenMendGetState { get; private set; }
 
-    /// <summary>Post-first-heal recovery beat before looping Focus.</summary>
-    public Player_FocusGetOnceState focusGetOnceState { get; private set; }
+    /// <summary>Post-first-heal recovery beat before looping Lumen Mend.</summary>
+    public Player_LumenMendGetOnceState lumenMendGetOnceState { get; private set; }
 
-    /// <summary>Focus stand-down exit transition state.</summary>
-    public Player_FocusEndState focusEndState { get; private set; }
+    /// <summary>Lumen Mend stand-down exit transition state.</summary>
+    public Player_LumenMendEndState lumenMendEndState { get; private set; }
 
-    /// <summary>Vengeful Spirit horizontal fireball cast state.</summary>
-    public Player_FireballState fireballState { get; private set; }
+    /// <summary>Lumen Bolt / Eclipse Lance horizontal spell cast state.</summary>
+    public Player_LumenBoltState lumenBoltState { get; private set; }
 
-    /// <summary>Howling Wraiths upward scream cast state.</summary>
-    public Player_ScreamState screamState { get; private set; }
+    /// <summary>Astral Wail / Void Tempest upward spell cast state.</summary>
+    public Player_AstralWailState astralWailState { get; private set; }
 
-    /// <summary>Desolate Dive airborne hover anticipation state.</summary>
-    public Player_DiveAnticState diveAnticState { get; private set; }
+    /// <summary>Starfall Slam / Abyssal Cataclysm airborne hover anticipation state.</summary>
+    public Player_StarfallAnticState starfallAnticState { get; private set; }
 
-    /// <summary>Desolate Dive downward plummet state.</summary>
-    public Player_DiveFallState diveFallState { get; private set; }
+    /// <summary>Starfall Slam / Abyssal Cataclysm downward plunge state.</summary>
+    public Player_StarfallPlungeState starfallPlungeState { get; private set; }
 
-    /// <summary>Desolate Dive ground impact and shockwave state.</summary>
-    public Player_DiveLandState diveLandState { get; private set; }
-
-    /// <summary>Desolate Dive recovery transition returning to idle.</summary>
-    public Player_DiveToIdleState diveToIdleState { get; private set; }
+    /// <summary>Starfall Slam / Abyssal Cataclysm ground impact and shockwave state.</summary>
+    public Player_StarfallLandState starfallLandState { get; private set; }
 
     /// <summary>Environmental spike hit, screen fade, and respawn teleport state.</summary>
     public Player_SpikeHitState spikeHitState { get; private set; }
@@ -137,17 +138,19 @@ public class Player : Entity
     public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
     public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
     public bool IsDead => stateMachine != null && stateMachine.currentState == deadState;
-    public bool IsDashing => stateMachine != null && stateMachine.currentState == dashState;
-    public bool IsSuperDashing => stateMachine != null && stateMachine.currentState == superDashState;
-    public bool IsDiveFalling => stateMachine != null && stateMachine.currentState == diveFallState;
-    public bool IsWallSliding => stateMachine != null && stateMachine.currentState == wallSlideState;
-    public bool IsWallSlashing => stateMachine != null && stateMachine.currentState == wallSlashState;
-    public Player_NailSlashController nailSlash { get; private set; }
+    public bool IsGaleStepping => stateMachine != null && stateMachine.currentState == galeStepState;
+    public bool IsUmbralVeilDashing => IsGaleStepping && galeStepState.IsUmbralVeilDash;
+    public bool IsUmbralVeilReady => (abilities != null && abilities.HasUmbralVeil) && umbralVeilTimer <= 0f;
+    public bool IsAstralSurging => stateMachine != null && stateMachine.currentState == astralSurgeState;
+    public bool IsStarfallPlunging => stateMachine != null && stateMachine.currentState == starfallPlungeState;
+    public bool IsBriarClinging => stateMachine != null && stateMachine.currentState == briarClingState;
+    public bool IsBriarWallSlashing => stateMachine != null && stateMachine.currentState == briarWallSlashState;
+    public Player_BladeSlashController bladeSlash { get; private set; }
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
-    public bool ExitedSuperDashing { get; set; }
-    public float ExitedSuperDashRelativeY { get; set; }
-    public bool ExitedDive { get; set; }
+    public bool ExitedAstralSurging { get; set; }
+    public float ExitedAstralSurgeRelativeY { get; set; }
+    public bool ExitedStarfall { get; set; }
     public bool ForceHardLandOnEntry { get; set; }
     public bool NearBench { get; private set; }
     public RestBench CurrentBench { get; private set; }
@@ -218,86 +221,112 @@ public class Player : Entity
     /// <summary>Gets or sets timestamp of the most recent nail slash.</summary>
     public float lastAttackTime { get; set; } = -10f;
 
-    /// <summary>Active horizontal dash duration in seconds.</summary>
-    public float dashDuration = 0.25f;
+    [Header("Gale Step & Umbral Veil")]
+    /// <summary>Active horizontal Gale Step duration in seconds.</summary>
+    [FormerlySerializedAs("dashDuration")]
+    public float galeStepDuration = 0.25f;
 
-    /// <summary>Horizontal velocity during dash.</summary>
-    public float dashSpeed = 25f;
+    /// <summary>Horizontal velocity during Gale Step / Umbral Veil (20 u/s export_alt DASH_SPEED).</summary>
+    [FormerlySerializedAs("dashSpeed")]
+    public float galeStepSpeed = 20f;
 
-    /// <summary>Minimum cooldown between dashes in seconds.</summary>
-    public float dashCooldown = 0.6f;
+    /// <summary>Minimum cooldown between Gale Steps in seconds.</summary>
+    [FormerlySerializedAs("dashCooldown")]
+    public float galeStepCooldown = 0.6f;
 
-    /// <summary>Gets or sets timestamp of the last dash start.</summary>
-    public float lastDashTime { get; set; }
+    /// <summary>Independent recharge cooldown in seconds for Umbral Veil (1.5s export_alt parity).</summary>
+    public float umbralVeilCooldown = 1.5f;
 
-    /// <summary>Gets or sets whether air dash is currently available.</summary>
-    public bool canAirDash { get; set; } = true;
+    /// <summary>Gets or sets timestamp of the last Gale Step start.</summary>
+    public float lastGaleStepTime { get; set; } = -10f;
+
+    /// <summary>Gets or sets remaining Umbral Veil cooldown timer in seconds.</summary>
+    public float umbralVeilTimer { get; set; }
+
+    /// <summary>Gets or sets whether air Gale Step is currently available.</summary>
+    public bool canAirGaleStep { get; set; } = true;
 
     /// <summary>Gets the latest 2D directional movement input vector.</summary>
     public Vector2 moveInput { get; private set; }
 
     /// <summary>
-    /// Launch velocity applied when wall-jumping away from a wall.
+    /// Launch velocity applied when Briar-leaping away from a wall.
     /// </summary>
-    [Header("Wall Jump Details")]
-    public Vector2 wallJumpForce = new Vector2(10f, 14f);
+    [Header("Briar Grip Details")]
+    [FormerlySerializedAs("wallJumpForce")]
+    public Vector2 briarLeapForce = new Vector2(10f, 14f);
 
-    /// <summary>Horizontal steering lockout duration right after a wall jump.</summary>
-    public float wallJumpPushOffDuration = 0.16f;
+    /// <summary>Horizontal steering lockout duration right after a Briar Leap.</summary>
+    [FormerlySerializedAs("wallJumpPushOffDuration")]
+    public float briarLeapPushOffDuration = 0.16f;
 
-    /// <summary>Maximum downward speed during normal wall slide.</summary>
-    public float wallSlideSpeed = 4.5f;
+    /// <summary>Maximum downward speed during normal Briar Cling.</summary>
+    [FormerlySerializedAs("wallSlideSpeed")]
+    public float briarClingSpeed = 4.5f;
 
-    /// <summary>Maximum downward speed when holding down during wall slide.</summary>
-    public float wallSlideFastSpeed = 12f;
+    /// <summary>Maximum downward speed when holding down during Briar Cling.</summary>
+    [FormerlySerializedAs("wallSlideFastSpeed")]
+    public float briarClingFastSpeed = 12f;
 
     /// <summary>
-    /// Initial vertical upward velocity for Monarch Wings double jump.
+    /// Initial vertical upward velocity for Seraph Wings double jump.
     /// </summary>
-    [Header("Double Jump Details")]
-    public float doubleJumpForce = 21f;
+    [Header("Seraph Wings Details")]
+    [FormerlySerializedAs("doubleJumpForce")]
+    public float seraphJumpForce = 21f;
 
-    /// <summary>Gets or sets whether mid-air double jump is currently available.</summary>
-    public bool canDoubleJump { get; set; } = true;
+    /// <summary>Gets or sets whether mid-air Seraph Wings double jump is currently available.</summary>
+    public bool canSeraphJump { get; set; } = true;
 
     /// <summary>
-    /// Horizontal speed during launched Super Dash.
+    /// Horizontal speed during launched Astral Surge.
     /// </summary>
-    [Header("Super Dash details")]
-    public float superDashSpeed = 24f;
+    [Header("Astral Surge Details")]
+    [FormerlySerializedAs("superDashSpeed")]
+    public float astralSurgeSpeed = 24f;
 
-    /// <summary>Required hold duration in seconds to complete Super Dash charge.</summary>
-    public float superDashChargeTime = 0.8f;
+    /// <summary>Required hold duration in seconds to complete Astral Surge charge.</summary>
+    [FormerlySerializedAs("superDashChargeTime")]
+    public float astralSurgeChargeTime = 0.8f;
 
-    /// <summary>Contact damage dealt to enemies struck during Super Dash burst and flight.</summary>
-    public float superDashDamage = 10f;
+    /// <summary>Contact damage dealt to enemies struck during Astral Surge burst and flight.</summary>
+    [FormerlySerializedAs("superDashDamage")]
+    public float astralSurgeDamage = 10f;
 
-    /// <summary>Overlap hitbox size for Super Dash contact damage.</summary>
-    public Vector2 superDashHitboxSize = new Vector2(1.5f, 1.17f);
+    /// <summary>Overlap hitbox size for Astral Surge contact damage.</summary>
+    [FormerlySerializedAs("superDashHitboxSize")]
+    public Vector2 astralSurgeHitboxSize = new Vector2(1.5f, 1.17f);
 
     /// <summary>Overlap hitbox offset relative to player center (X flipped by launch direction).</summary>
-    public Vector2 superDashHitboxOffset = new Vector2(0f, -0.35f);
+    [FormerlySerializedAs("superDashHitboxOffset")]
+    public Vector2 astralSurgeHitboxOffset = new Vector2(0f, -0.35f);
 
-    /// <summary>Enemy layer mask damaged during Super Dash flight.</summary>
-    public LayerMask superDashWhatIsEnemy;
+    /// <summary>Enemy layer mask damaged during Astral Surge flight.</summary>
+    [FormerlySerializedAs("superDashWhatIsEnemy")]
+    public LayerMask astralSurgeWhatIsEnemy;
 
-    /// <summary>Initial lock duration in seconds before Super Dash can be air-braked.</summary>
-    public float superDashCancelableDelay = 0.2f;
+    /// <summary>Initial lock duration in seconds before Astral Surge can be air-braked.</summary>
+    [FormerlySerializedAs("superDashCancelableDelay")]
+    public float astralSurgeCancelableDelay = 0.2f;
 
-    /// <summary>Per-50Hz-step exponential horizontal velocity multiplier during Super Dash air brake.</summary>
-    public float superDashAirBrakeDeceleration = 0.9f;
+    /// <summary>Per-50Hz-step exponential horizontal velocity multiplier during Astral Surge air brake.</summary>
+    [FormerlySerializedAs("superDashAirBrakeDeceleration")]
+    public float astralSurgeBrakeDeceleration = 0.9f;
 
-    /// <summary>Maximum fallback duration in seconds for Super Dash air brake recovery.</summary>
-    public float superDashAirBrakeMaxDuration = 0.54f;
+    /// <summary>Maximum fallback duration in seconds for Astral Surge air brake recovery.</summary>
+    [FormerlySerializedAs("superDashAirBrakeMaxDuration")]
+    public float astralSurgeBrakeMaxDuration = 0.54f;
 
-    /// <summary>Camera trauma published when air-braking out of Super Dash.</summary>
-    public float superDashAirBrakeCameraTrauma = 0.25f;
+    /// <summary>Camera trauma published when air-braking out of Astral Surge.</summary>
+    [FormerlySerializedAs("superDashAirBrakeCameraTrauma")]
+    public float astralSurgeBrakeCameraTrauma = 0.25f;
 
     /// <summary>
-    /// Base Focus channel duration in seconds (7 frames @ 8 FPS = 0.875s).
+    /// Base Lumen Mend channel duration in seconds (7 frames @ 8 FPS = 0.875s).
     /// </summary>
-    [Header("Focus Details")]
-    public float focusChargeTime = 7f / 8f;
+    [Header("Lumen Mend Details")]
+    [FormerlySerializedAs("focusChargeTime")]
+    public float lumenMendChargeTime = 7f / 8f;
 
     [Header("Hurt & Hazard Respawn Config")]
     [Header("Ability & Hazard Timing")]
@@ -356,11 +385,12 @@ public class Player : Entity
 
         input = new PlayerInputSet();
         health = GetComponent<Player_Health>();
-        soul = GetComponent<Player_Soul>();
+        lumen = GetComponent<Player_Lumen>();
+        abilities = GetComponent<Player_Abilities>();
         playerVfx = GetComponent<Player_VFX>();
         playerAudio = GetComponent<Player_Audio>();
         spells = GetComponent<Player_Spells>();
-        nailSlash = GetComponent<Player_NailSlashController>();
+        bladeSlash = GetComponent<Player_BladeSlashController>();
         mainCollider = GetComponent<Collider2D>();
         defaultGravityScale = rb.gravityScale;
 
@@ -373,31 +403,30 @@ public class Player : Entity
         runState = new Player_RunState(this, stateMachine, "run");
         jumpState = new Player_JumpState(this, stateMachine, "isMidAir");
         fallState = new Player_FallState(this, stateMachine, "isMidAir");
-        wallSlideState = new Player_WallSlideState(this, stateMachine, "wallSlide");
-        wallJumpState = new Player_WallJumpState(this, stateMachine, "wallJump");
-        dashState = new Player_DashState(this, stateMachine, "dash");
-        slashState = new Player_SlashState(this, stateMachine, "slash");
-        wallSlashState = new Player_WallSlashState(this, stateMachine, "wallSlash");
+        briarClingState = new Player_BriarClingState(this, stateMachine, "briarCling");
+        briarLeapState = new Player_BriarLeapState(this, stateMachine, "briarLeap");
+        galeStepState = new Player_GaleStepState(this, stateMachine, "galeStep");
+        bladeSlashState = new Player_BladeSlashState(this, stateMachine, "bladeSlash");
+        briarWallSlashState = new Player_BriarWallSlashState(this, stateMachine, "briarWallSlash");
         deadState = new Player_DeadState(this, stateMachine, "dead");
-        dashToIdleState = new Player_DashToIdleState(this, stateMachine, "dashToIdle");
+        galeStepToIdleState = new Player_GaleStepToIdleState(this, stateMachine, "galeStepToIdle");
         landState = new Player_LandState(this, stateMachine, "land");
         hardLandState = new Player_HardLandState(this, stateMachine, "hardLand");
-        superDashChargeState = new Player_SuperDashChargeState(this, stateMachine, "superDashCharge");
-        superDashChargeCancelState = new Player_SuperDashChargeCancelState(this, stateMachine, "superDashChargeCancel");
-        superDashState = new Player_SuperDashState(this, stateMachine, "superDash");
-        superDashAirBrakeState = new Player_SuperDashAirBrakeState(this, stateMachine, "superDashAirBrake");
-        superDashHitWallState = new Player_SuperDashHitWallState(this, stateMachine, "superDashHitWall");
-        doubleJumpState = new Player_DoubleJumpState(this, stateMachine, "doubleJump");
-        focusChargeState = new Player_FocusChargeState(this, stateMachine, "focus");
-        focusGetState = new Player_FocusGetState(this, stateMachine, "focusGet");
-        focusGetOnceState = new Player_FocusGetOnceState(this, stateMachine, "focusGetOnce");
-        focusEndState = new Player_FocusEndState(this, stateMachine, "focusEnd");
-        fireballState = new Player_FireballState(this, stateMachine, "fireball");
-        screamState = new Player_ScreamState(this, stateMachine, "scream");
-        diveAnticState = new Player_DiveAnticState(this, stateMachine, "diveAntic");
-        diveFallState = new Player_DiveFallState(this, stateMachine, "diveFall");
-        diveLandState = new Player_DiveLandState(this, stateMachine, "diveLand");
-        diveToIdleState = new Player_DiveToIdleState(this, stateMachine, "diveToIdle");
+        astralSurgeChargeState = new Player_AstralSurgeChargeState(this, stateMachine, "astralSurgeCharge");
+        astralSurgeChargeCancelState = new Player_AstralSurgeChargeCancelState(this, stateMachine, "astralSurgeChargeCancel");
+        astralSurgeState = new Player_AstralSurgeState(this, stateMachine, "astralSurge");
+        astralSurgeBrakeState = new Player_AstralSurgeBrakeState(this, stateMachine, "astralSurgeBrake");
+        astralSurgeImpactState = new Player_AstralSurgeImpactState(this, stateMachine, "astralSurgeImpact");
+        seraphJumpState = new Player_SeraphJumpState(this, stateMachine, "seraphJump");
+        lumenMendChargeState = new Player_LumenMendChargeState(this, stateMachine, "lumenMend");
+        lumenMendGetState = new Player_LumenMendGetState(this, stateMachine, "lumenMendGet");
+        lumenMendGetOnceState = new Player_LumenMendGetOnceState(this, stateMachine, "lumenMendGetOnce");
+        lumenMendEndState = new Player_LumenMendEndState(this, stateMachine, "lumenMendEnd");
+        lumenBoltState = new Player_LumenBoltState(this, stateMachine, "lumenBolt");
+        astralWailState = new Player_AstralWailState(this, stateMachine, "astralWail");
+        starfallAnticState = new Player_StarfallAnticState(this, stateMachine, "starfallAntic");
+        starfallPlungeState = new Player_StarfallPlungeState(this, stateMachine, "starfallPlunge");
+        starfallLandState = new Player_StarfallLandState(this, stateMachine, "starfallLand");
         spikeHitState = new Player_SpikeHitState(this, stateMachine, "spikeDeath");
         hurtState = new Player_HurtState(this, stateMachine, "hurt");
         hazardRespawnState = new Player_HazardRespawnState(this, stateMachine, "hazardRespawn");
@@ -408,10 +437,15 @@ public class Player : Entity
     }
 
     /// <summary>
-    /// Updates coyote time and jump buffer timers before running the active state's frame update.
+    /// Updates coyote time, jump buffer, Umbral Veil cooldown, and attack buffer timers before running active state update.
     /// </summary>
     protected override void Update()
     {
+        if (umbralVeilTimer > 0f)
+        {
+            umbralVeilTimer = Mathf.Max(0f, umbralVeilTimer - Time.deltaTime);
+        }
+
         if (groundDetected)
             coyoteTimer = coyoteTime;
         else
@@ -423,9 +457,9 @@ public class Player : Entity
             jumpBufferTimer -= Time.deltaTime;
 
         if (!IsInputIgnored && input.Player.Attack.WasPressedThisFrame() && CanBufferAttackInCurrentState())
-            nailSlash?.QueueAttackBuffer();
+            bladeSlash?.QueueAttackBuffer();
         else
-            nailSlash?.TickAttackBuffer(Time.deltaTime);
+            bladeSlash?.TickAttackBuffer(Time.deltaTime);
 
         UpdateFallTimer();
         UpdateFallEffects();
@@ -435,7 +469,7 @@ public class Player : Entity
 
     private void UpdateFallTimer()
     {
-        if (stateMachine.currentState == wallSlideState)
+        if (stateMachine.currentState == briarClingState)
         {
             fallTimer = 0f;
         }
@@ -462,9 +496,9 @@ public class Player : Entity
     private bool IsAirborneLongFallState()
     {
         EntityState current = stateMachine.currentState;
-        return current != wallSlideState
-            && current != dashState
-            && current != diveFallState
+        return current != briarClingState
+            && current != galeStepState
+            && current != starfallPlungeState
             && current != spikeHitState
             && current != deadState
             && current != wakeUpGroundState
@@ -485,15 +519,15 @@ public class Player : Entity
             && current != roarLockState;
     }
 
-    /// <summary>Returns <c>true</c> when the nail attack cooldown has elapsed.</summary>
-    public bool CanSlash() => nailSlash != null ? nailSlash.CanSlash() : Time.time >= lastAttackTime + attackCooldown;
+    /// <summary>Returns <c>true</c> when the blade attack cooldown has elapsed.</summary>
+    public bool CanSlash() => bladeSlash != null ? bladeSlash.CanSlash() : Time.time >= lastAttackTime + attackCooldown;
 
-    /// <summary>Consumes a queued attack buffer (or immediate press fallback) when nail cooldown has elapsed.</summary>
+    /// <summary>Consumes a queued attack buffer (or immediate press fallback) when blade cooldown has elapsed.</summary>
     public bool TryConsumeBufferedSlash()
     {
-        if (nailSlash != null)
+        if (bladeSlash != null)
         {
-            return nailSlash.TryConsumeBufferedAttack();
+            return bladeSlash.TryConsumeBufferedAttack();
         }
 
         return input != null && input.Player.Attack.WasPressedThisFrame() && CanSlash();
@@ -660,9 +694,9 @@ public class Player : Entity
         if (stateMachine == null || sceneTransitionState == null) return;
 
         EntityState previousState = stateMachine.currentState;
-        ExitedSuperDashing = previousState == superDashState;
-        ExitedDive = previousState == diveFallState;
-        ExitedSuperDashRelativeY = (ExitedSuperDashing && TransitionPoint.LastEntered != null)
+        ExitedAstralSurging = previousState == astralSurgeState;
+        ExitedStarfall = previousState == starfallPlungeState;
+        ExitedAstralSurgeRelativeY = (ExitedAstralSurging && TransitionPoint.LastEntered != null)
             ? transform.position.y - TransitionPoint.LastEntered.transform.position.y
             : 0f;
 
@@ -678,29 +712,32 @@ public class Player : Entity
     }
 
     /// <summary>
-    /// Enters <see cref="superDashState"/> seamlessly from a scene transition without flipping or re-playing burst VFX.
+    /// Enters <see cref="astralSurgeState"/> seamlessly from a scene transition without flipping or re-playing burst VFX.
     /// </summary>
-    public void EnterCarryoverSuperDash()
+    public void EnterCarryoverAstralSurge()
     {
-        if (stateMachine == null || superDashState == null) return;
+        if (stateMachine == null || astralSurgeState == null) return;
 
-        superDashState.ResumeFromSceneTransition = true;
+        astralSurgeState.ResumeFromSceneTransition = true;
         stateMachine.canChangeState = true;
-        stateMachine.ChangeState(superDashState);
-        anim?.Play("playerSuperDash", 0, 0f);
+        stateMachine.ChangeState(astralSurgeState);
+        anim?.Play("playerAstralSurge", 0, 0f);
     }
 
     /// <summary>
-    /// Enters <see cref="diveFallState"/> seamlessly from a scene transition without re-playing cast SFX.
+    /// Enters <see cref="starfallPlungeState"/> seamlessly from a scene transition without re-playing cast SFX.
     /// </summary>
-    public void EnterCarryoverDiveFall()
+    public void EnterCarryoverStarfall()
     {
-        if (stateMachine == null || diveFallState == null) return;
+        if (stateMachine == null || starfallPlungeState == null) return;
 
-        diveFallState.ResumeFromSceneTransition = true;
+        starfallPlungeState.ResumeFromSceneTransition = true;
         stateMachine.canChangeState = true;
-        stateMachine.ChangeState(diveFallState);
-        anim?.Play("playerDiveFall", 0, 0f);
+        stateMachine.ChangeState(starfallPlungeState);
+        string clipName = (spells != null && spells.ActiveSpellTier == Player_Abilities.SpellTier.Upgraded)
+            ? "playerCataclysmPlunge"
+            : "playerStarfallPlunge";
+        anim?.Play(clipName, 0, 0f);
     }
 
     /// <summary>
@@ -732,8 +769,8 @@ public class Player : Entity
             moveInput = input.Player.Movement.ReadValue<Vector2>();
         }
 
-        canAirDash = true;
-        canDoubleJump = true;
+        canAirGaleStep = true;
+        canSeraphJump = true;
         ResetFallTimer();
 
         if (setHazardRespawn)
@@ -807,14 +844,18 @@ public class Player : Entity
     {
         IsEnteringFromTransition = false;
         SetInputIgnored(false);
-        ExitedSuperDashing = false;
-        ExitedSuperDashRelativeY = 0f;
-        ExitedDive = false;
+        ExitedAstralSurging = false;
+        ExitedAstralSurgeRelativeY = 0f;
+        ExitedStarfall = false;
         ForceHardLandOnEntry = false;
         NearBench = false;
         CurrentBench = null;
         CurrentDoor = null;
 
+        umbralVeilTimer = 0f;
+        galeStepState?.RestoreCollisionSafety();
+        playerVfx?.StopUmbralVeilRechargeVfx();
+        playerVfx?.SetUmbralVeilParticles(false);
         playerAudio?.StopAllLoops();
         ClearFallRumble();
         ResetKnockback();
@@ -822,7 +863,7 @@ public class Player : Entity
         ClearBufferedInputs();
 
         health?.ResetToFullForNewSession();
-        soul?.ClearSoul();
+        lumen?.ClearLumen();
 
         if (rb != null)
         {
@@ -935,7 +976,11 @@ public class Player : Entity
         if (health == null || !health.IsDead) return;
 
         health.Revive();
-        soul?.ClearSoul();
+        lumen?.ClearLumen();
+        umbralVeilTimer = 0f;
+        galeStepState?.RestoreCollisionSafety();
+        playerVfx?.StopUmbralVeilRechargeVfx();
+        playerVfx?.SetUmbralVeilParticles(false);
         ResetKnockback();
         playerAudio?.StopAllLoops();
 
@@ -946,8 +991,8 @@ public class Player : Entity
             rb.linearVelocity = Vector2.zero;
         }
 
-        canAirDash = true;
-        canDoubleJump = true;
+        canAirGaleStep = true;
+        canSeraphJump = true;
         coyoteTimer = 0f;
         jumpBufferTimer = 0f;
         moveInput = Vector2.zero;
@@ -987,6 +1032,8 @@ public class Player : Entity
         }
 
         wakeUpGroundState?.CleanupOnDisable();
+        galeStepState?.RestoreCollisionSafety();
+        playerVfx?.StopUmbralVeilRechargeVfx();
         playerAudio?.SetFallingLoop(false);
 
         if (isFallRumbleActive)

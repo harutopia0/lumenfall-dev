@@ -28,8 +28,8 @@ public class Entity_VFX : MonoBehaviour
     private bool isSuperDashFlashing;
     private float currentFlashAmount;
 
-    /// <summary>Gets whether the continuous Super Dash ready white pulse is currently active.</summary>
-    public bool IsSuperDashFlashing => isSuperDashFlashing;
+    /// <summary>Gets whether the continuous Astral Surge ready white pulse is currently active.</summary>
+    public bool IsAstralSurgeFlashing => isSuperDashFlashing;
 
     /// <summary>Gets the current normalized white flash intensity [0, 1].</summary>
     public float CurrentFlashAmount => currentFlashAmount;
@@ -57,7 +57,7 @@ public class Entity_VFX : MonoBehaviour
 
     private void OnDisable()
     {
-        StopSuperDashFlash();
+        StopAstralSurgeFlash();
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public class Entity_VFX : MonoBehaviour
     {
         if (sr == null || runtimeDamageMaterial == null) return;
 
-        StopSuperDashFlash();
+        StopAstralSurgeFlash();
         if (onDamageVfxCoroutine != null)
         {
             StopCoroutine(onDamageVfxCoroutine);
@@ -77,17 +77,34 @@ public class Entity_VFX : MonoBehaviour
     }
 
     /// <summary>
-    /// Toggles the continuous Super Dash charged flash
+    /// Plays a brief white flash pulse when Umbral Veil cooldown finishes recharging.
+    /// </summary>
+    public void PlayUmbralVeilRechargeFlash()
+    {
+        if (sr == null || isSuperDashFlashing) return;
+        if (onDamageVfxCoroutine != null)
+        {
+            StopCoroutine(onDamageVfxCoroutine);
+        }
+
+        if (runtimeDamageMaterial != null)
+        {
+            onDamageVfxCoroutine = StartCoroutine(OnDamageVfxCo());
+        }
+    }
+
+    /// <summary>
+    /// Toggles the continuous Astral Surge charged flash
     /// (amount 0.7, 0.1s up, 0.01s stay, 0.1s down repeating).
     /// </summary>
     /// <param name="active"><c>true</c> while fully charged and awaiting launch; <c>false</c> to stop immediately.</param>
-    public void SetSuperDashFlashing(bool active)
+    public void SetAstralSurgeFlashing(bool active)
     {
         if (active == isSuperDashFlashing) return;
 
         if (!active)
         {
-            StopSuperDashFlash();
+            StopAstralSurgeFlash();
             return;
         }
 
@@ -101,7 +118,7 @@ public class Entity_VFX : MonoBehaviour
         superDashFlashCoroutine = StartCoroutine(SuperDashFlashCo());
     }
 
-    private void StopSuperDashFlash()
+    private void StopAstralSurgeFlash()
     {
         isSuperDashFlashing = false;
         if (superDashFlashCoroutine != null)

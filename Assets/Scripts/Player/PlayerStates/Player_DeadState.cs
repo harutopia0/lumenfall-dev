@@ -7,7 +7,7 @@ public class Player_DeadState : PlayerState
     private float deathTimer;
     private bool respawnRequested;
 
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     public Player_DeadState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {

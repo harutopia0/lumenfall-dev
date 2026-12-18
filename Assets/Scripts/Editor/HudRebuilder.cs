@@ -34,6 +34,7 @@ public static class HudRebuilder
         // Create materials (strict separation of SpriteRenderers vs MeshRenderers vs Particles for URP 2D SRP Batcher safety)
         Material matSprite = CreateOrUpdateMat(MaterialsDir + "/HudSpriteDefault.mat", "Lumenfall/HUD/SpriteUnlit", null);
         Material matAdditive = CreateOrUpdateMat(MaterialsDir + "/HudOrbGlowAdditive.mat", "Lumenfall/HUD/SpriteAdditive", null);
+        Material matScreen = CreateOrUpdateMat(MaterialsDir + "/HudSpriteScreen.mat", "Lumenfall/HUD/SpriteScreen", null);
 
         Texture2D hudClnTex = AssetDatabase.LoadAssetAtPath<Texture2D>(HudAnimDir + "/0.Atlases/HUD Cln.png");
         Texture2D liquidTex = AssetDatabase.LoadAssetAtPath<Texture2D>(ExtrasDir + "/Liquid.png");
@@ -68,7 +69,7 @@ public static class HudRebuilder
         UpdatePlayerPrefab(matLeakParticle);
 
         // Build Core_Persistent HUD System
-        BuildCoreSceneHud(maskPrefab, matSprite, matAdditive, matEyesAtlas, matLiquid, matWhiteOrbParticle, matShadeParticle, hudClnTex, liquidTex);
+        BuildCoreSceneHud(maskPrefab, matSprite, matAdditive, matScreen, matEyesAtlas, matLiquid, matWhiteOrbParticle, matShadeParticle, hudClnTex, liquidTex);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -434,6 +435,7 @@ public static class HudRebuilder
         GameObject maskPrefab,
         Material matSprite,
         Material matAdditive,
+        Material matScreen,
         Material matEyesAtlas,
         Material matLiquid,
         Material matWhiteOrbParticle,
@@ -519,7 +521,7 @@ public static class HudRebuilder
         soulOrbGo.layer = UiLayer;
         soulOrbGo.transform.SetParent(hudCanvas.transform, false);
         soulOrbGo.transform.localPosition = new Vector3(-2.99f, -0.9f, 0f);
-        SoulOrbController soulCtrl = soulOrbGo.AddComponent<SoulOrbController>();
+        LumenOrbController soulCtrl = soulOrbGo.AddComponent<LumenOrbController>();
 
         // 3a. Can Heal Particles
         GameObject canHealGo = new GameObject("Can Heal Particles");
@@ -536,7 +538,7 @@ public static class HudRebuilder
         whiteFlashGo.transform.localScale = new Vector3(0.83f, 0.83f, 10f);
         SpriteRenderer whiteFlashSr = whiteFlashGo.AddComponent<SpriteRenderer>();
         whiteFlashSr.sprite = whiteLightSprite;
-        whiteFlashSr.sharedMaterial = matSprite;
+        whiteFlashSr.sharedMaterial = matScreen;
         whiteFlashSr.sortingLayerName = "UI";
         whiteFlashSr.sortingOrder = 12;
         whiteFlashSr.enabled = false;
@@ -549,7 +551,7 @@ public static class HudRebuilder
         orbFullGo.transform.localScale = new Vector3(1.02060f, 1.00472f, 1f);
         SpriteRenderer orbFullSr = orbFullGo.AddComponent<SpriteRenderer>();
         orbFullSr.sprite = orbFullSprites.Length > 0 ? orbFullSprites[0] : null;
-        orbFullSr.sharedMaterial = matSprite;
+        orbFullSr.sharedMaterial = matScreen;
         orbFullSr.sortingLayerName = "UI";
         orbFullSr.sortingOrder = 5;
 
@@ -620,7 +622,7 @@ public static class HudRebuilder
         burstGo.transform.localPosition = new Vector3(-0.71500754f, 0.8068241f, -5f);
         burstGo.transform.localScale = new Vector3(2f, 2f, 2f);
         SpriteRenderer burstSr = burstGo.AddComponent<SpriteRenderer>();
-        burstSr.sharedMaterial = matSprite;
+        burstSr.sharedMaterial = matScreen;
         burstSr.sortingLayerName = "UI";
         burstSr.sortingOrder = 6;
         HudSpriteFrameAnimator burstAnim = burstGo.AddComponent<HudSpriteFrameAnimator>();
@@ -722,7 +724,7 @@ public static class HudRebuilder
         // 5. Wire UIManager
         SetSerializedField(uiManager, "hudCamera", hudCam);
         SetSerializedField(uiManager, "hudCanvasController", canvasCtrl);
-        SetSerializedField(uiManager, "soulOrbController", soulCtrl);
+        SetSerializedField(uiManager, "lumenOrbController", soulCtrl);
         SetSerializedField(uiManager, "healthHudController", healthCtrl);
 
         // 6. Wire Main Camera URP Stack in Core_Persistent

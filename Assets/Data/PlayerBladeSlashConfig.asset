@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a2b3c4e5f64789a0123456789abc02, type: 3}
+  m_Name: PlayerBladeSlashConfig
+  m_EditorClassIdentifier: Assembly-CSharp::NailSlashConfig
+  attackCooldown: 0.41
+  attackDuration: 0.35
+  attackRecoveryTime: 0.1
+  altAttackResetTime: 0.5
+  attackBufferTime: 0.1
+  profiles:
+  - type: 0
+    attackDirection: 0
+    vfxStateName: slashEffect
+    vfxScaleMultiplier: 1
+    mirrorHorizontal: 0
+    recoilMode: 1
+    togglesAltCombo: 1
+    isAltAnim: 0
+    slashDirY: 0
+  - type: 1
+    attackDirection: 0
+    vfxStateName: slashEffectAlt
+    vfxScaleMultiplier: 1
+    mirrorHorizontal: 0
+    recoilMode: 1
+    togglesAltCombo: 1
+    isAltAnim: 1
+    slashDirY: 0
+  - type: 2
+    attackDirection: 1
+    vfxStateName: upSlashEffect
+    vfxScaleMultiplier: 1
+    mirrorHorizontal: 0
+    recoilMode: 3
+    togglesAltCombo: 0
+    isAltAnim: 0
+    slashDirY: 1
+  - type: 3
+    attackDirection: 2
+    vfxStateName: downSlashEffect
+    vfxScaleMultiplier: 1
+    mirrorHorizontal: 0
+    recoilMode: 2
+    togglesAltCombo: 0
+    isAltAnim: 0
+    slashDirY: -1
+  - type: 4
+    attackDirection: 0
+    vfxStateName: slashEffect
+    vfxScaleMultiplier: 1
+    mirrorHorizontal: 1
+    recoilMode: 0
+    togglesAltCombo: 0
+    isAltAnim: 0
+    slashDirY: 0

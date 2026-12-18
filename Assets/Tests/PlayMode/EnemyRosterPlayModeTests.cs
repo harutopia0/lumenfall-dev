@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -1365,42 +1365,42 @@ namespace Lumenfall.Tests.PlayMode
 
             GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
             Player player = pGo.GetComponent<Player>();
-            Player_NailSlashController controller = pGo.GetComponent<Player_NailSlashController>();
+            Player_BladeSlashController controller = pGo.GetComponent<Player_BladeSlashController>();
             Assert.IsNotNull(player);
             Assert.IsNotNull(controller);
-            Assert.IsNotNull(controller.Config, "Player.prefab should reference PlayerNailSlashConfig.asset");
+            Assert.IsNotNull(controller.Config, "Player.prefab should reference PlayerBladeSlashConfig.asset");
 
             yield return null;
 
             // Swing #1 -> Slash (non-alt)
-            NailSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.Slash, s1);
+            BladeSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.Slash, s1);
             Assert.IsTrue(controller.NextSlashIsAlt, "Next horizontal slash within 0.5s should be SlashAlt");
 
             // UpSlash refreshes timer without toggling NextSlashIsAlt
-            NailSlashType up = controller.ResolveSlashType(Vector2.up, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.UpSlash, up);
+            BladeSlashType up = controller.ResolveSlashType(Vector2.up, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.UpSlash, up);
             controller.StartSlash(up);
             Assert.IsTrue(controller.NextSlashIsAlt, "UpSlash must preserve pending SlashAlt flag");
 
             yield return new WaitForSeconds(0.2f);
 
             // Swing #2 within 0.5s -> SlashAlt
-            NailSlashType s2 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.SlashAlt, s2);
+            BladeSlashType s2 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.SlashAlt, s2);
             Assert.IsFalse(controller.NextSlashIsAlt, "Swing #2 must flip NextSlashIsAlt back to false");
 
             yield return new WaitForSeconds(0.2f);
 
             // Swing #3 within 0.5s -> Slash again
-            NailSlashType s3 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.Slash, s3);
+            BladeSlashType s3 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.Slash, s3);
             Assert.IsTrue(controller.NextSlashIsAlt);
 
             // Wait > 0.5s (ALT_ATTACK_RESET) -> resets to Slash
             yield return new WaitForSeconds(0.55f);
-            NailSlashType sReset = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.Slash, sReset, "Exceeding 0.5s must reset horizontal combo back to Slash");
+            BladeSlashType sReset = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.Slash, sReset, "Exceeding 0.5s must reset horizontal combo back to Slash");
         }
 
         [UnityTest]
@@ -1411,14 +1411,14 @@ namespace Lumenfall.Tests.PlayMode
 
             GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(0f, 1f, 0f), Quaternion.identity, testRoot.transform);
             Player player = pGo.GetComponent<Player>();
-            Player_NailSlashController controller = pGo.GetComponent<Player_NailSlashController>();
+            Player_BladeSlashController controller = pGo.GetComponent<Player_BladeSlashController>();
             Assert.IsNotNull(player);
             Assert.IsNotNull(controller);
 
             yield return null;
 
-            NailSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
-            Assert.AreEqual(NailSlashType.Slash, s1);
+            BladeSlashType s1 = controller.ResolveSlashType(Vector2.zero, isGrounded: true, isWallSliding: false);
+            Assert.AreEqual(BladeSlashType.Slash, s1);
             controller.StartSlash(s1);
 
             // Press early at 0.34s while still inside 0.41s cooldown
@@ -1430,17 +1430,17 @@ namespace Lumenfall.Tests.PlayMode
 
             // Advance frame-by-frame; Player's state machine will consume the buffer automatically when 0.41s elapses
             float elapsed = 0f;
-            while (elapsed < 0.15f && controller.ActiveProfile.type != NailSlashType.SlashAlt)
+            while (elapsed < 0.15f && controller.ActiveProfile.type != BladeSlashType.SlashAlt)
             {
                 yield return null;
                 elapsed += Time.deltaTime;
             }
 
-            Assert.AreSame(player.slashState, player.CurrentState, "Buffered attack queued at 0.34s must enter slashState when 0.41s cooldown elapses");
-            Assert.AreEqual(NailSlashType.SlashAlt, controller.ActiveProfile.type, "Buffered second swing must reliably produce SlashAlt");
+            Assert.AreSame(player.bladeSlashState, player.CurrentState, "Buffered attack queued at 0.34s must enter slashState when 0.41s cooldown elapses");
+            Assert.AreEqual(BladeSlashType.SlashAlt, controller.ActiveProfile.type, "Buffered second swing must reliably produce SlashAlt");
 
             // Verify buffer expires after 0.10s when pressed too early (at 0.10s into 0.41s cooldown)
-            controller.StartSlash(NailSlashType.SlashAlt);
+            controller.StartSlash(BladeSlashType.SlashAlt);
             yield return new WaitForSeconds(0.10f);
             controller.QueueAttackBuffer();
             yield return new WaitForSeconds(0.12f);
@@ -1467,7 +1467,7 @@ namespace Lumenfall.Tests.PlayMode
             GameObject pGo = Object.Instantiate(playerPrefab, TestOrigin + new Vector3(1.1f, 2f, 0f), Quaternion.identity, testRoot.transform);
             Player player = pGo.GetComponent<Player>();
             Entity_Combat combat = pGo.GetComponent<Entity_Combat>();
-            Transform slashVfxTransform = pGo.GetComponentInChildren<SlashVfxAnimationEvents>(true)?.transform;
+            Transform slashVfxTransform = pGo.GetComponentInChildren<BladeSlashVfxAnimationEvents>(true)?.transform;
             Assert.IsNotNull(slashVfxTransform, "Slash_VFX child must exist on Player.prefab");
 
             // Enemy positioned BEHIND player (away from wall at x = -0.9) and 1.2u lower to verify slide tracking
@@ -1486,7 +1486,7 @@ namespace Lumenfall.Tests.PlayMode
             StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", smFlags).GetValue(player);
             SpriteRenderer bodySr = player.anim.GetComponent<SpriteRenderer>();
             Assert.IsNotNull(bodySr);
-            sm.ChangeState(player.wallSlashState);
+            sm.ChangeState(player.briarWallSlashState);
             yield return null;
 
             Assert.IsFalse(bodySr.flipX, "WallSlash must NOT flip body sr.flipX (clip is already wall-aligned like export_alt)");
@@ -1505,7 +1505,7 @@ namespace Lumenfall.Tests.PlayMode
             Assert.Less(enemyHealth.CurrentHp, hpBefore, "WallSlash hitbox must track player during wall-slide and damage enemy away from wall");
 
             // Exiting wallSlashState must keep sr.flipX = false
-            sm.ChangeState(player.wallSlideState);
+            sm.ChangeState(player.briarClingState);
             yield return null;
             Assert.IsFalse(bodySr.flipX, "Exiting WallSlash must keep sr.flipX = false");
         }
@@ -1522,12 +1522,12 @@ namespace Lumenfall.Tests.PlayMode
 
             var smFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", smFlags).GetValue(player);
-            sm.ChangeState(player.slashState);
+            sm.ChangeState(player.bladeSlashState);
             yield return null;
-            Assert.IsFalse(player.slashState.CanDashDuringState, "Dash cancel must be blocked during initial 0.1s recovery window");
+            Assert.IsFalse(player.bladeSlashState.CanGaleStepDuringState, "Dash cancel must be blocked during initial 0.1s recovery window");
 
             yield return new WaitForSeconds(0.12f);
-            Assert.IsTrue(player.slashState.CanDashDuringState, "Dash cancel must be allowed once 0.1s ATTACK_RECOVERY_TIME elapses");
+            Assert.IsTrue(player.bladeSlashState.CanGaleStepDuringState, "Dash cancel must be allowed once 0.1s ATTACK_RECOVERY_TIME elapses");
         }
     }
 }

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using Lumenfall.Core;
 
 namespace Lumenfall.UI.HUD
@@ -25,7 +26,8 @@ namespace Lumenfall.UI.HUD
         [Header("Core References")]
         [SerializeField] private Camera hudCamera;
         [SerializeField] private HudCanvasController hudCanvasController;
-        [SerializeField] private SoulOrbController soulOrbController;
+        [FormerlySerializedAs("soulOrbController")]
+        [SerializeField] private LumenOrbController lumenOrbController;
         [SerializeField] private HealthHudController healthHudController;
 
         private HudAspectAnchor hudAspectAnchor;
@@ -161,14 +163,14 @@ namespace Lumenfall.UI.HUD
 
             // Activate HUD canvas first so child Awake/OnEnable complete before hiding visuals for intro refresh.
             hudCanvasController?.ComeIn(instant: true);
-            soulOrbController?.PrepareForIntro();
+            lumenOrbController?.PrepareForIntro();
             healthHudController?.PrepareForIntro();
 
             EventBus.Publish(new HudRefreshRequestedEvent());
 
-            if (soulOrbController != null)
+            if (lumenOrbController != null)
             {
-                soulOrbController.PlayIntroFrame(introHudAppearDelay, OnIntroFrameCompleted);
+                lumenOrbController.PlayIntroFrame(introHudAppearDelay, OnIntroFrameCompleted);
             }
             else
             {
@@ -195,7 +197,7 @@ namespace Lumenfall.UI.HUD
             if (!wasVisible)
             {
                 hudCanvasController?.ComeIn(instant);
-                soulOrbController?.PrepareForSteadyResync();
+                lumenOrbController?.PrepareForSteadyResync();
                 healthHudController?.PrepareForSteadyResync();
                 EventBus.Publish(new HudRefreshRequestedEvent());
             }
@@ -214,7 +216,7 @@ namespace Lumenfall.UI.HUD
             if (resetIntroState)
             {
                 hasCompletedIntro = false;
-                soulOrbController?.ResetInitialization();
+                lumenOrbController?.ResetInitialization();
                 healthHudController?.ResetInitialization();
             }
 

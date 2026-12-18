@@ -173,6 +173,110 @@ namespace Lumenfall.Tests.EditMode
         }
 
         [Test]
+        public void AllGameplayScenes_SpikeLayerObjects_HaveSpikeHazardAndTriggerColliders()
+        {
+            string previousScenePath = SceneManager.GetActiveScene().path;
+            int spikesLayer = LayerMask.NameToLayer("Spikes");
+            Assert.GreaterOrEqual(spikesLayer, 0, "Layer 'Spikes' must exist in TagManager.");
+
+            string[] allSceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
+            var gameplayScenePaths = new List<string>();
+            foreach (string guid in allSceneGuids)
+            {
+                string scenePath = AssetDatabase.GUIDToAssetPath(guid);
+                string fileName = Path.GetFileNameWithoutExtension(scenePath);
+                if (fileName.StartsWith("Glowcap_Caverns_") ||
+                    fileName.StartsWith("Ribhaven_") ||
+                    fileName.StartsWith("Trefoil_Sanctum_"))
+                {
+                    gameplayScenePaths.Add(scenePath);
+                }
+            }
+            gameplayScenePaths.Sort();
+            Assert.Greater(gameplayScenePaths.Count, 0, "No gameplay scenes found in Assets/Scenes.");
+
+            var violations = new List<string>();
+            try
+            {
+                foreach (string scenePath in gameplayScenePaths)
+                {
+                    Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                    foreach (GameObject root in scene.GetRootGameObjects())
+                    {
+                        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                        {
+                            GameObject go = t.gameObject;
+                            Tilemap tilemap = go.GetComponent<Tilemap>();
+                            bool isSpikeCandidate = go.layer == spikesLayer || (go.name == "Spike" && tilemap != null);
+                            if (!isSpikeCandidate) continue;
+
+                            int tileCount = tilemap != null ? CountTilesOnTilemap(tilemap) : 0;
+
+                            if (go.layer != spikesLayer)
+                            {
+                                violations.Add($"{scene.name}/{go.name}: expected layer {spikesLayer} (Spikes), got {go.layer} (tiles={tileCount})");
+                            }
+
+                            if (go.GetComponent<SpikeHazard>() == null)
+                            {
+                                violations.Add($"{scene.name}/{go.name}: missing SpikeHazard component (tiles={tileCount})");
+                            }
+
+                            CompositeCollider2D composite = go.GetComponent<CompositeCollider2D>();
+                            if (composite != null)
+                            {
+                                if (!composite.isTrigger)
+                                {
+                                    violations.Add($"{scene.name}/{go.name}: CompositeCollider2D.isTrigger must be true (tiles={tileCount})");
+                                }
+                            }
+                            else
+                            {
+                                Collider2D[] cols = go.GetComponents<Collider2D>();
+                                bool hasTrigger = false;
+                                foreach (Collider2D col in cols)
+                                {
+                                    if (col.isTrigger)
+                                    {
+                                        hasTrigger = true;
+                                        break;
+                                    }
+                                }
+                                if (!hasTrigger)
+                                {
+                                    violations.Add($"{scene.name}/{go.name}: missing trigger Collider2D (tiles={tileCount})");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Assert.IsEmpty(violations, $"Found {violations.Count} Spike/Layer-9 hazard wiring violation(s):\n" + string.Join("\n", violations));
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(previousScenePath) && File.Exists(previousScenePath))
+                {
+                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+                }
+                else
+                {
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                }
+            }
+        }
+
+        private static int CountTilesOnTilemap(Tilemap tm)
+        {
+            int count = 0;
+            foreach (Vector3Int pos in tm.cellBounds.allPositionsWithin)
+            {
+                if (tm.HasTile(pos)) count++;
+            }
+            return count;
+        }
+
+        [Test]
         public void Scenes_TransitionPoints_HaveValidDirectionsBidirectionalTargetsAndRespawnMarkers()
         {
             string previousScenePath = SceneManager.GetActiveScene().path;
@@ -347,11 +451,11 @@ namespace Lumenfall.Tests.EditMode
                 foreach (var cond in entry.conditions)
                 {
                     if (cond.mode != UnityEditor.Animations.AnimatorConditionMode.If) continue;
-                    if (cond.parameter == "superDash" && entry.destinationState.name == "playerSuperDash")
+                    if (cond.parameter == "astralSurge" && entry.destinationState.name == "playerAstralSurge")
                     {
                         hasSuperDashEntry = true;
                     }
-                    if (cond.parameter == "diveFall" && entry.destinationState.name == "playerDiveFall")
+                    if (cond.parameter == "starfallPlunge" && entry.destinationState.name == "playerStarfallPlunge")
                     {
                         hasDiveFallEntry = true;
                     }
