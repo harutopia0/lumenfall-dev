@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Abstract base class for all <see cref="Player"/> FSM states providing shared dash checks,
+/// Abstract base class for all <see cref="Player"/> FSM states providing shared Gale Step / Umbral Veil checks,
 /// vertical velocity animator syncing, and spell cast dispatch.
 /// </summary>
 public abstract class PlayerState : EntityState
@@ -10,16 +10,13 @@ public abstract class PlayerState : EntityState
     protected PlayerInputSet input;
 
     /// <summary>
-    /// Gets whether the player can initiate a regular dash while in this state.
+    /// Gets whether the player can initiate Gale Step / Umbral Veil while in this state.
     /// </summary>
-    public virtual bool CanDashDuringState => true;
+    public virtual bool CanGaleStepDuringState => true;
 
     /// <summary>
     /// Initializes a new player state bound to <paramref name="player"/> and <paramref name="stateMachine"/>.
     /// </summary>
-    /// <param name="player">Owning <see cref="Player"/> controller.</param>
-    /// <param name="stateMachine">Parent FSM controller.</param>
-    /// <param name="animBoolName">Animator boolean parameter controlled by this state.</param>
     public PlayerState(Player player, StateMachine stateMachine, string animBoolName) : base(stateMachine, animBoolName)
     {
         this.player = player;
@@ -30,15 +27,15 @@ public abstract class PlayerState : EntityState
     }
 
     /// <summary>
-    /// Runs base entity state updates and transitions to <see cref="Player.dashState"/> if dash input is valid.
+    /// Runs base entity state updates and transitions to <see cref="Player.galeStepState"/> if dash input is valid.
     /// </summary>
     public override void Update()
     {
         base.Update();
 
-        if (!player.IsInputIgnored && input.Player.Dash.WasPressedThisFrame() && CanDash())
+        if (!player.IsInputIgnored && input.Player.Dash.WasPressedThisFrame() && CanGaleStep())
         {
-            stateMachine.ChangeState(player.dashState);
+            stateMachine.ChangeState(player.galeStepState);
         }
     }
 
@@ -53,51 +50,62 @@ public abstract class PlayerState : EntityState
     }
 
     /// <summary>
-    /// Attempts to consume spell SOUL cost via <see cref="Player_Spells.TryConsumeSpell"/> and transition to the resolved spell state.
+    /// Attempts to resolve and consume spell Lumen cost via <see cref="Player_Spells.TryConsumeSpell"/> and transition to the resolved spell state.
     /// </summary>
     /// <returns><c>true</c> if a spell was cast and state transitioned; otherwise <c>false</c>.</returns>
     protected bool TryTransitionToSpellState()
     {
-        if (!player.spells.TryConsumeSpell(player.moveInput, out Player_Spells.SpellCastType spellType))
+        if (!player.spells.TryConsumeSpell(player.moveInput, out Player_Spells.SpellCastType spellType, out Player_Abilities.SpellTier tier))
         {
             return false;
         }
 
+        player.health?.ClearPostSpellInvulnerability();
+        anim?.SetInteger("spellTier", (int)tier);
+
         switch (spellType)
         {
-            case Player_Spells.SpellCastType.Scream:
-                stateMachine.ChangeState(player.screamState);
+            case Player_Spells.SpellCastType.AstralWail:
+                stateMachine.ChangeState(player.astralWailState);
                 break;
-            case Player_Spells.SpellCastType.DesolateDive:
-                stateMachine.ChangeState(player.diveAnticState);
+            case Player_Spells.SpellCastType.StarfallSlam:
+                stateMachine.ChangeState(player.starfallAnticState);
                 break;
             default:
-                stateMachine.ChangeState(player.fireballState);
+                stateMachine.ChangeState(player.lumenBoltState);
                 break;
         }
 
         return true;
     }
 
-    private bool CanDash()
+    private bool CanGaleStep()
     {
-        if (stateMachine.currentState is PlayerState playerState && !playerState.CanDashDuringState)
+        if (player.abilities != null && !player.abilities.HasGaleStep)
         {
             return false;
         }
 
-        int intendedDashDir = player.moveInput.x != 0 ? (int)Mathf.Sign(player.moveInput.x) : player.facingDir;
-        if (player.wallDetected && intendedDashDir == player.facingDir)
+        if (stateMachine.currentState is PlayerState playerState && !playerState.CanGaleStepDuringState)
         {
             return false;
         }
 
-        if (Time.time < player.lastDashTime + player.dashCooldown)
+        if (stateMachine.currentState != player.briarClingState)
+        {
+            int intendedDir = player.moveInput.x != 0 ? (int)Mathf.Sign(player.moveInput.x) : player.facingDir;
+            if (player.wallDetected && intendedDir == player.facingDir)
+            {
+                return false;
+            }
+        }
+
+        if (Time.time < player.lastGaleStepTime + player.galeStepCooldown)
         {
             return false;
         }
 
-        if (!player.groundDetected && !player.canAirDash)
+        if (!player.groundDetected && !player.canAirGaleStep)
         {
             return false;
         }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using Lumenfall.Core;
 
 /// <summary>
@@ -9,11 +10,15 @@ public class Player_Audio : MonoBehaviour
 {
     [Header("Looping AudioSources (Assigned in Prefab)")]
     [SerializeField] private AudioSource footstepsLoopSource;
-    [SerializeField] private AudioSource wallSlideLoopSource;
+    [FormerlySerializedAs("wallSlideLoopSource")]
+    [SerializeField] private AudioSource briarClingLoopSource;
     [SerializeField] private AudioSource fallingLoopSource;
-    [SerializeField] private AudioSource focusChargeLoopSource;
-    [SerializeField] private AudioSource superDashChargeLoopSource;
-    [SerializeField] private AudioSource superDashFlightLoopSource;
+    [FormerlySerializedAs("focusChargeLoopSource")]
+    [SerializeField] private AudioSource lumenMendChargeLoopSource;
+    [FormerlySerializedAs("superDashChargeLoopSource")]
+    [SerializeField] private AudioSource astralSurgeChargeLoopSource;
+    [FormerlySerializedAs("superDashFlightLoopSource")]
+    [SerializeField] private AudioSource astralSurgeFlightLoopSource;
 
     [Header("Falling Wind Loop Fade")]
     [SerializeField] private float fallingTargetVolume = 0.7f;
@@ -21,11 +26,17 @@ public class Player_Audio : MonoBehaviour
 
     [Header("Movement & Damage Cues")]
     [SerializeField] private SoundCue jumpCue;
-    [SerializeField] private SoundCue doubleJumpCue;
+    [FormerlySerializedAs("doubleJumpCue")]
+    [SerializeField] private SoundCue seraphJumpCue;
     [SerializeField] private SoundCue softLandCue;
     [SerializeField] private SoundCue hardLandCue;
-    [SerializeField] private SoundCue dashCue;
-    [SerializeField] private SoundCue wallJumpCue;
+    [FormerlySerializedAs("dashCue")]
+    [SerializeField] private SoundCue galeStepCue;
+    [SerializeField] private SoundCue umbralVeilCue;
+    [SerializeField] private SoundCue umbralVeilRechargeStartCue;
+    [SerializeField] private SoundCue umbralVeilRechargeCompleteCue;
+    [FormerlySerializedAs("wallJumpCue")]
+    [SerializeField] private SoundCue briarLeapCue;
     [SerializeField] private SoundCue hurtCue;
     [SerializeField] private SoundCue deathCue;
     [SerializeField] private SoundCue deathTailCue;
@@ -35,23 +46,36 @@ public class Player_Audio : MonoBehaviour
     [SerializeField] private SoundCue terrainThunkCue;
     [SerializeField] private SoundCue spikeTinkCue;
 
-    [Header("Spell & Super Dash Cues")]
-    [SerializeField] private SoundCue focusHealCue;
-    [SerializeField] private SoundCue focusReadyCue;
-    [SerializeField] private SoundCue fireballCastCue;
-    [SerializeField] private SoundCue screamCastCue;
-    [SerializeField] private SoundCue diveAnticCue;
-    [SerializeField] private SoundCue diveFallCue;
-    [SerializeField] private SoundCue diveImpactCue;
-    [SerializeField] private SoundCue superDashReadyCue;
-    [SerializeField] private SoundCue superDashBurstCue;
-    [SerializeField] private SoundCue superDashAirBrakeCue;
-    [SerializeField] private SoundCue superDashHitWallCue;
+    [Header("Spell & Astral Surge Cues")]
+    [FormerlySerializedAs("focusHealCue")]
+    [SerializeField] private SoundCue lumenMendHealCue;
+    [FormerlySerializedAs("focusReadyCue")]
+    [SerializeField] private SoundCue lumenMendReadyCue;
+    [FormerlySerializedAs("fireballCastCue")]
+    [SerializeField] private SoundCue lumenBoltCastCue;
+    [FormerlySerializedAs("screamCastCue")]
+    [SerializeField] private SoundCue astralWailCastCue;
+    [SerializeField] private SoundCue voidTempestCastCue;
+    [FormerlySerializedAs("diveAnticCue")]
+    [SerializeField] private SoundCue starfallAnticCue;
+    [FormerlySerializedAs("diveFallCue")]
+    [SerializeField] private SoundCue starfallPlungeCue;
+    [FormerlySerializedAs("diveImpactCue")]
+    [SerializeField] private SoundCue starfallImpactCue;
+    [SerializeField] private SoundCue cataclysmImpactCue;
+    [FormerlySerializedAs("superDashReadyCue")]
+    [SerializeField] private SoundCue astralSurgeReadyCue;
+    [FormerlySerializedAs("superDashBurstCue")]
+    [SerializeField] private SoundCue astralSurgeBurstCue;
+    [FormerlySerializedAs("superDashAirBrakeCue")]
+    [SerializeField] private SoundCue astralSurgeBrakeCue;
+    [FormerlySerializedAs("superDashHitWallCue")]
+    [SerializeField] private SoundCue astralSurgeImpactCue;
 
     private Player_Health playerHealth;
     private bool fallingLoopActive;
     private float fallingFadeTimer;
-    private bool wasReadyForFocus;
+    private bool wasReadyForMend;
 
     private void Awake()
     {
@@ -62,7 +86,7 @@ public class Player_Audio : MonoBehaviour
     {
         EventBus.Subscribe<TerrainThunkEvent>(HandleTerrainThunk);
         EventBus.Subscribe<PlayerDeathEvent>(HandlePlayerDeath);
-        EventBus.Subscribe<PlayerSoulChangedEvent>(HandleSoulChanged);
+        EventBus.Subscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
         if (playerHealth != null)
         {
             playerHealth.OnDamaged += HandleDamaged;
@@ -74,7 +98,7 @@ public class Player_Audio : MonoBehaviour
         StopAllLoops();
         EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
         EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
-        EventBus.Unsubscribe<PlayerSoulChangedEvent>(HandleSoulChanged);
+        EventBus.Unsubscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
         if (playerHealth != null)
         {
             playerHealth.OnDamaged -= HandleDamaged;
@@ -94,10 +118,10 @@ public class Player_Audio : MonoBehaviour
     }
 
     public void SetFootstepsRunning(bool active) => SetLoop(footstepsLoopSource, active);
-    public void SetWallSlideLoop(bool active) => SetLoop(wallSlideLoopSource, active);
-    public void SetFocusChargingLoop(bool active) => SetLoop(focusChargeLoopSource, active);
-    public void SetSuperDashChargeLoop(bool active) => SetLoop(superDashChargeLoopSource, active);
-    public void SetSuperDashFlightLoop(bool active) => SetLoop(superDashFlightLoopSource, active);
+    public void SetBriarClingLoop(bool active) => SetLoop(briarClingLoopSource, active);
+    public void SetLumenMendChargingLoop(bool active) => SetLoop(lumenMendChargeLoopSource, active);
+    public void SetAstralSurgeChargeLoop(bool active) => SetLoop(astralSurgeChargeLoopSource, active);
+    public void SetAstralSurgeFlightLoop(bool active) => SetLoop(astralSurgeFlightLoopSource, active);
 
     public void SetFallingLoop(bool active)
     {
@@ -122,22 +146,27 @@ public class Player_Audio : MonoBehaviour
     }
 
     public void PlayJump() => Play2D(jumpCue);
-    public void PlayDoubleJump() => Play2D(doubleJumpCue);
+    public void PlaySeraphJump() => Play2D(seraphJumpCue);
     public void PlaySoftLand() => Play2D(softLandCue);
     public void PlayHardLand() => Play2D(hardLandCue);
-    public void PlayDash() => Play2D(dashCue);
-    public void PlayWallJump() => Play2D(wallJumpCue);
+    public void PlayGaleStep() => Play2D(galeStepCue);
+    public void PlayUmbralVeil() => Play2D(umbralVeilCue.IsValid ? umbralVeilCue : galeStepCue);
+    public void PlayUmbralVeilRechargeStart() => Play2D(umbralVeilRechargeStartCue);
+    public void PlayUmbralVeilRechargeComplete() => Play2D(umbralVeilRechargeCompleteCue);
+    public void PlayBriarLeap() => Play2D(briarLeapCue);
     public void PlaySlashSwing() => Play2D(slashSwingCue);
-    public void PlayFocusHeal() => Play2D(focusHealCue);
-    public void PlayFireballCast() => Play2D(fireballCastCue);
-    public void PlayScreamCast() => Play2D(screamCastCue);
-    public void PlayDiveAntic() => Play2D(diveAnticCue);
-    public void PlayDiveFall() => Play2D(diveFallCue);
-    public void PlayDiveImpact() => Play2D(diveImpactCue);
-    public void PlaySuperDashReady() => Play2D(superDashReadyCue);
-    public void PlaySuperDashBurst() => Play2D(superDashBurstCue);
-    public void PlaySuperDashAirBrake() => Play2D(superDashAirBrakeCue);
-    public void PlaySuperDashHitWall() => Play2D(superDashHitWallCue);
+    public void PlayLumenMendHeal() => Play2D(lumenMendHealCue);
+    public void PlayLumenBoltCast() => Play2D(lumenBoltCastCue);
+    public void PlayAstralWailCast() => Play2D(astralWailCastCue);
+    public void PlayVoidTempestCast() => Play2D(voidTempestCastCue.IsValid ? voidTempestCastCue : astralWailCastCue);
+    public void PlayStarfallAntic() => Play2D(starfallAnticCue);
+    public void PlayStarfallPlunge() => Play2D(starfallPlungeCue);
+    public void PlayStarfallImpact() => Play2D(starfallImpactCue);
+    public void PlayCataclysmImpact() => Play2D(cataclysmImpactCue.IsValid ? cataclysmImpactCue : starfallImpactCue);
+    public void PlayAstralSurgeReady() => Play2D(astralSurgeReadyCue);
+    public void PlayAstralSurgeBurst() => Play2D(astralSurgeBurstCue);
+    public void PlayAstralSurgeBrake() => Play2D(astralSurgeBrakeCue);
+    public void PlayAstralSurgeImpact() => Play2D(astralSurgeImpactCue);
 
     public void PlaySpikeHit()
     {
@@ -148,10 +177,10 @@ public class Player_Audio : MonoBehaviour
     public void StopAllLoops()
     {
         SetLoop(footstepsLoopSource, false);
-        SetLoop(wallSlideLoopSource, false);
-        SetLoop(focusChargeLoopSource, false);
-        SetLoop(superDashChargeLoopSource, false);
-        SetLoop(superDashFlightLoopSource, false);
+        SetLoop(briarClingLoopSource, false);
+        SetLoop(lumenMendChargeLoopSource, false);
+        SetLoop(astralSurgeChargeLoopSource, false);
+        SetLoop(astralSurgeFlightLoopSource, false);
         SetFallingLoop(false);
     }
 
@@ -173,14 +202,14 @@ public class Player_Audio : MonoBehaviour
         Play2D(deathTailCue);
     }
 
-    private void HandleSoulChanged(PlayerSoulChangedEvent evt)
+    private void HandleLumenChanged(PlayerLumenChangedEvent evt)
     {
         bool readyNow = evt.HasCharge;
-        if (evt.IsIncrease && readyNow && !wasReadyForFocus)
+        if (evt.IsIncrease && readyNow && !wasReadyForMend)
         {
-            Play2D(focusReadyCue);
+            Play2D(lumenMendReadyCue);
         }
-        wasReadyForFocus = readyNow;
+        wasReadyForMend = readyNow;
     }
 
     private static void Play2D(SoundCue cue)

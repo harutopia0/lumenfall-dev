@@ -12,7 +12,7 @@ public class Player_HazardRespawnState : PlayerState
     /// <summary>
     /// Gets whether dashing is permitted while rising from a hazard respawn; always <c>false</c>.
     /// </summary>
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     /// <summary>
     /// Initializes a new hazard respawn recovery state instance.

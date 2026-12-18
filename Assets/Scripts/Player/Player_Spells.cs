@@ -1,8 +1,9 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using Lumenfall.Core;
 
 /// <summary>
-/// Owns player spell configuration, SOUL consumption, and spell projectile/VFX triggers.
+/// Owns player spell configuration, Lumen consumption, tier resolution, and spell projectile/VFX triggers.
 /// </summary>
 public class Player_Spells : MonoBehaviour
 {
@@ -11,72 +12,130 @@ public class Player_Spells : MonoBehaviour
     /// </summary>
     public enum SpellCastType
     {
-        Fireball,
-        Scream,
-        DesolateDive
+        LumenBolt,
+        AstralWail,
+        StarfallSlam
+    }
+
+    [System.Serializable]
+    public struct LumenBoltSettings
+    {
+        public float anticDuration;
+        public float castDuration;
+        public float castRecoilSpeed;
+        public Vector3 lv1SpawnOffset;
+        public Vector3 lv2SpawnOffset;
+        public float castCameraTrauma;
+    }
+
+    [System.Serializable]
+    public struct StarfallSlamSettings
+    {
+        public float hopForce;
+        public float airLiftForce;
+        public float anticDeceleration;
+        public float anticDuration;
+        public float plungeSpeed;
+        public float plungeDamage;
+        public Vector2 plungeHitboxOffset;
+        public Vector2 plungeHitboxSize;
+        public float lv1LandDuration;
+        public float lv2LandDuration;
+        public float cataclysmMegaWaveDelay;
+        public float postLandInvulnDuration;
+        public float anticTrauma;
+        public float lv1LandTrauma;
+        public float lv2LandTrauma;
+        public Vector2 breakFloorBoxSize;
+        public Vector2 breakFloorOffset;
+    }
+
+    [System.Serializable]
+    public struct AstralWailSettings
+    {
+        public float anticDuration;
+        public float burstDuration;
+        public float endRoarDuration;
+        public float endDuration;
+        public float lv1CameraTrauma;
+        public float lv2CameraTrauma;
     }
 
     [Header("Spell Details")]
-    [Tooltip("SOUL required and consumed when casting a spell.")]
-    [SerializeField] private int spellSoulCost = 33;
+    [Tooltip("Lumen required and consumed when casting a spell.")]
+    [FormerlySerializedAs("spellSoulCost")]
+    [SerializeField] private int spellLumenCost = 33;
 
-    [SerializeField] private GameObject fireballPrefab;
-    [SerializeField] private Vector3 fireballOffset = Vector3.zero;
-
-    [Header("Desolate Dive Details")]
-    [SerializeField] private float diveHopForce = 11f;
-    [SerializeField] private float diveAirLiftForce = 8f;
-    [SerializeField] private float diveAnticDeceleration = 0.95f;
-    [SerializeField] private float diveAnticDuration = 0.25f;
-    [SerializeField] private float diveFallSpeed = -50f;
-    [SerializeField] private float diveFallDamage = 15f;
-    [SerializeField] private Vector2 diveFallHitboxOffset = new Vector2(0f, -0.46f);
-    [SerializeField] private Vector2 diveFallHitboxSize = new Vector2(1.0f, 2.17f);
-    [SerializeField] private float divePostLandInvulnDuration = 0.4f;
-    [SerializeField] private Vector2 diveBreakFloorBoxSize = new Vector2(1.5f, 0.8f);
-    [SerializeField] private Vector2 diveBreakFloorOffset = new Vector2(0f, -0.35f);
+    [FormerlySerializedAs("fireballPrefab")]
+    [SerializeField] private GameObject lumenBoltPrefab;
+    [SerializeField] private GameObject eclipseLancePrefab;
     [SerializeField] private LayerMask whatIsEnemy;
     [SerializeField] private LayerMask whatIsBreakable;
 
-    /// <summary>Gets the configured SOUL cost per spell cast.</summary>
-    public int SpellSoulCost => spellSoulCost;
+    [SerializeField] private LumenBoltSettings lumenBoltSettings = new LumenBoltSettings
+    {
+        anticDuration = 0.10f,
+        castDuration = 0.30f,
+        castRecoilSpeed = 2.0f,
+        lv1SpawnOffset = new Vector3(1.13f, -0.15f, -0.0005f),
+        lv2SpawnOffset = new Vector3(1.31f, -0.15f, -0.0005f),
+        castCameraTrauma = 0.25f
+    };
 
-    /// <summary>Gets initial upward hop velocity for grounded Desolate Dive starts.</summary>
-    public float DiveHopForce => diveHopForce;
+    [SerializeField] private StarfallSlamSettings starfallSlamSettings = new StarfallSlamSettings
+    {
+        hopForce = 11f,
+        airLiftForce = 0f,
+        anticDeceleration = 0.95f,
+        anticDuration = 0.25f,
+        plungeSpeed = -50f,
+        plungeDamage = 15f,
+        plungeHitboxOffset = new Vector2(0f, -0.46f),
+        plungeHitboxSize = new Vector2(1.0f, 2.17f),
+        lv1LandDuration = 0.75f,
+        lv2LandDuration = 0.70f,
+        cataclysmMegaWaveDelay = 0.35f,
+        postLandInvulnDuration = 0.40f,
+        anticTrauma = 0.18f,
+        lv1LandTrauma = 0.75f,
+        lv2LandTrauma = 0.85f,
+        breakFloorBoxSize = new Vector2(1.5f, 0.8f),
+        breakFloorOffset = new Vector2(0f, -0.35f)
+    };
 
-    /// <summary>Gets initial upward lift velocity for airborne Desolate Dive starts.</summary>
-    public float DiveAirLiftForce => diveAirLiftForce;
+    [SerializeField] private AstralWailSettings astralWailSettings = new AstralWailSettings
+    {
+        anticDuration = 0.10f,
+        burstDuration = 0.30f,
+        endRoarDuration = 0.15f,
+        endDuration = 0.05f,
+        lv1CameraTrauma = 0.45f,
+        lv2CameraTrauma = 0.65f
+    };
 
-    /// <summary>Gets per-50Hz-step exponential vertical deceleration during Dive anticipation.</summary>
-    public float DiveAnticDeceleration => diveAnticDeceleration;
-
-    /// <summary>Gets post-landing Dive i-frame duration in seconds.</summary>
-    public float DivePostLandInvulnDuration => divePostLandInvulnDuration;
-
-    /// <summary>Gets total Desolate Dive anticipation hover duration in seconds.</summary>
-    public float DiveAnticDuration => diveAnticDuration;
-
-    /// <summary>Gets downward plummet velocity during Desolate Dive.</summary>
-    public float DiveFallSpeed => diveFallSpeed;
-
-    /// <summary>Gets enemy contact damage dealt during Desolate Dive descent.</summary>
-    public float DiveFallDamage => diveFallDamage;
-
-    /// <summary>Gets overlap hitbox offset relative to player center while diving.</summary>
-    public Vector2 DiveFallHitboxOffset => diveFallHitboxOffset;
-
-    /// <summary>Gets overlap hitbox size while diving.</summary>
-    public Vector2 DiveFallHitboxSize => diveFallHitboxSize;
-
-    /// <summary>Gets layer mask matching enemy damageable targets during Dive.</summary>
+    public int SpellLumenCost => spellLumenCost;
+    public LumenBoltSettings LumenBolt => lumenBoltSettings;
+    public StarfallSlamSettings StarfallSlam => starfallSlamSettings;
+    public AstralWailSettings AstralWail => astralWailSettings;
+    public float StarfallHopForce => starfallSlamSettings.hopForce;
+    public float StarfallAirLiftForce => starfallSlamSettings.airLiftForce;
+    public float StarfallAnticDeceleration => starfallSlamSettings.anticDeceleration;
+    public float StarfallAnticDuration => starfallSlamSettings.anticDuration;
+    public float StarfallPlungeSpeed => starfallSlamSettings.plungeSpeed;
+    public float StarfallPlungeDamage => starfallSlamSettings.plungeDamage;
+    public Vector2 StarfallPlungeHitboxOffset => starfallSlamSettings.plungeHitboxOffset;
+    public Vector2 StarfallPlungeHitboxSize => starfallSlamSettings.plungeHitboxSize;
+    public float StarfallPostLandInvulnDuration => starfallSlamSettings.postLandInvulnDuration;
     public LayerMask WhatIsEnemy => whatIsEnemy;
-
-    /// <summary>Gets layer mask matching breakable floors shattered by Dive impact.</summary>
     public LayerMask WhatIsBreakable => whatIsBreakable;
+
+    /// <summary>Gets the tier (Base Lv1 or Upgraded Lv2) of the currently executing spell cast.</summary>
+    public Player_Abilities.SpellTier ActiveSpellTier { get; private set; } = Player_Abilities.SpellTier.Base;
 
     private Entity entity;
     private Player player;
-    private Player_Soul soul;
+    private Player_Lumen lumen;
+    private Player_Abilities abilities;
     private Player_VFX playerVfx;
     private Player_Audio playerAudio;
     private Rigidbody2D rb;
@@ -86,56 +145,86 @@ public class Player_Spells : MonoBehaviour
     {
         entity = GetComponent<Entity>();
         player = GetComponent<Player>();
-        soul = GetComponent<Player_Soul>();
+        lumen = GetComponent<Player_Lumen>();
+        abilities = GetComponent<Player_Abilities>();
         playerVfx = GetComponent<Player_VFX>();
         playerAudio = GetComponent<Player_Audio>();
         rb = GetComponent<Rigidbody2D>();
     }
 
     /// <summary>
-    /// Validates and deducts spell SOUL cost, returning the directional spell type to enter via FSM.
+    /// Resolves directional spell selection, applies <c>export_alt</c> locked-spell fallback to Lumen Bolt,
+    /// validates and deducts Lumen cost, and records <see cref="ActiveSpellTier"/>.
     /// </summary>
-    /// <param name="moveInput">Current directional input vector selecting Scream, Dive, or Fireball.</param>
-    /// <param name="spellType">Resolved <see cref="SpellCastType"/> when SOUL is sufficient.</param>
-    /// <returns><c>true</c> if SOUL was available and consumed; otherwise <c>false</c>.</returns>
-    public bool TryConsumeSpell(Vector2 moveInput, out SpellCastType spellType)
+    public bool TryConsumeSpell(Vector2 moveInput, out SpellCastType spellType, out Player_Abilities.SpellTier tier)
     {
-        spellType = SpellCastType.Fireball;
-        if (soul != null && !soul.HasEnoughSoul(spellSoulCost))
+        spellType = SpellCastType.LumenBolt;
+        tier = ResolveDesiredSpell(moveInput, out spellType);
+
+        if (tier == Player_Abilities.SpellTier.Locked)
         {
             return false;
         }
 
-        soul?.ConsumeSoul(spellSoulCost);
-
-        if (moveInput.y > 0.5f)
+        if (lumen != null && !lumen.HasEnoughLumen(spellLumenCost))
         {
-            spellType = SpellCastType.Scream;
-        }
-        else if (moveInput.y < -0.5f)
-        {
-            spellType = SpellCastType.DesolateDive;
+            return false;
         }
 
+        lumen?.ConsumeLumen(spellLumenCost);
+        ActiveSpellTier = tier;
         return true;
     }
 
-    /// <summary>
-    /// Spawns the upward Howling Wraiths Scream burst VFX.
-    /// </summary>
-    public void TriggerScreamCast()
+    private Player_Abilities.SpellTier ResolveDesiredSpell(Vector2 moveInput, out SpellCastType resolvedType)
     {
-        playerVfx.PlayScreamVfx();
+        Player_Abilities.SpellTier boltTier = abilities != null ? abilities.LumenBoltTier : Player_Abilities.SpellTier.Base;
+        Player_Abilities.SpellTier wailTier = abilities != null ? abilities.AstralWailTier : Player_Abilities.SpellTier.Base;
+        Player_Abilities.SpellTier starfallTier = abilities != null ? abilities.StarfallSlamTier : Player_Abilities.SpellTier.Base;
+
+        if (moveInput.y > 0.5f)
+        {
+            if (wailTier != Player_Abilities.SpellTier.Locked)
+            {
+                resolvedType = SpellCastType.AstralWail;
+                return wailTier;
+            }
+        }
+        else if (moveInput.y < -0.5f)
+        {
+            if (starfallTier != Player_Abilities.SpellTier.Locked)
+            {
+                resolvedType = SpellCastType.StarfallSlam;
+                return starfallTier;
+            }
+        }
+
+        resolvedType = SpellCastType.LumenBolt;
+        return boltTier;
     }
 
     /// <summary>
-    /// Spawns the Desolate Dive landing shockwave instance.
+    /// Spawns the upward Astral Wail (Lv1) or Void Tempest (Lv2) burst VFX.
     /// </summary>
-    /// <param name="groundSurfaceY">Optional exact ground surface Y to anchor the shockwave flush with the floor.</param>
-    /// <returns>The spawned shockwave GameObject, or <c>null</c> when the prefab is unassigned.</returns>
-    public GameObject TriggerDiveShockwave(float? groundSurfaceY = null)
+    public void TriggerAstralWailCast(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base)
     {
-        return playerVfx.PlayDiveShockwaveVfx(groundSurfaceY);
+        playerVfx.PlayAstralWailVfx(tier);
+    }
+
+    /// <summary>
+    /// Spawns the Starfall Slam (Lv1) or Abyssal Cataclysm Wave 1 (Lv2) shockwave instance.
+    /// </summary>
+    public GameObject TriggerStarfallShockwave(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base, float? groundSurfaceY = null)
+    {
+        return playerVfx.PlayStarfallShockwaveVfx(tier, groundSurfaceY);
+    }
+
+    /// <summary>
+    /// Spawns the Abyssal Cataclysm Wave 2 Mega Pillar shockwave instance.
+    /// </summary>
+    public GameObject TriggerCataclysmMegaWave(float? groundSurfaceY = null)
+    {
+        return playerVfx.PlayCataclysmMegaWaveVfx(groundSurfaceY);
     }
 
     /// <summary>
@@ -146,7 +235,7 @@ public class Player_Spells : MonoBehaviour
         if (whatIsBreakable == 0) return;
 
         Vector2 feetBase = player != null ? (Vector2)player.GetFeetPosition() : (Vector2)transform.position;
-        Vector2 checkCenter = feetBase + diveBreakFloorOffset;
+        Vector2 checkCenter = feetBase + starfallSlamSettings.breakFloorOffset;
         ContactFilter2D filter = new ContactFilter2D
         {
             useTriggers = Physics2D.queriesHitTriggers,
@@ -154,7 +243,7 @@ public class Player_Spells : MonoBehaviour
         };
         filter.SetLayerMask(whatIsBreakable);
 
-        int count = Physics2D.OverlapBox(checkCenter, diveBreakFloorBoxSize, 0f, filter, breakFloorBuffer);
+        int count = Physics2D.OverlapBox(checkCenter, starfallSlamSettings.breakFloorBoxSize, 0f, filter, breakFloorBuffer);
         for (int i = 0; i < count; i++)
         {
             Collider2D col = breakFloorBuffer[i];
@@ -166,34 +255,35 @@ public class Player_Spells : MonoBehaviour
     }
 
     /// <summary>
-    /// Spawns the Fireball muzzle flash VFX whose animation event fires the projectile.
+    /// Spawns the Lumen Bolt or Eclipse Lance muzzle VFX and projectile immediately, returning the horizontal cast recoil velocity.
     /// </summary>
-    public void TriggerFireballCast()
+    public float ExecuteLumenBoltCast(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base)
     {
-        playerVfx.PlayFireballMuzzleVfx();
-        playerAudio?.PlayFireballCast();
+        ActiveSpellTier = tier;
+        playerVfx.PlayLumenBoltMuzzleVfx(tier);
+        playerAudio?.PlayLumenBoltCast();
+        EventBus.Publish(new CameraShakeEvent(lumenBoltSettings.castCameraTrauma));
+        SpawnLumenBoltProjectile();
+        return entity != null ? -entity.facingDir * lumenBoltSettings.castRecoilSpeed : 0f;
     }
 
     /// <summary>
-    /// Spawns a pooled Fireball projectile and applies horizontal cast recoil to the player rigidbody.
+    /// Spawns a pooled Lumen Bolt (Lv1) or Eclipse Lance (Lv2) projectile at the configured tier offset.
     /// </summary>
-    public void SpawnFireballProjectile()
+    public void SpawnLumenBoltProjectile()
     {
-        if (fireballPrefab == null || entity == null) return;
+        bool upgraded = ActiveSpellTier == Player_Abilities.SpellTier.Upgraded && eclipseLancePrefab != null;
+        GameObject prefab = upgraded ? eclipseLancePrefab : lumenBoltPrefab;
+        if (prefab == null || entity == null) return;
 
-        Vector3 spawnPos = transform.position + new Vector3(fireballOffset.x * entity.facingDir, fireballOffset.y, fireballOffset.z);
-        GameObject fireball = PoolManager.HasInstance
-            ? PoolManager.Instance.Spawn(fireballPrefab, spawnPos, Quaternion.identity)
-            : Instantiate(fireballPrefab, spawnPos, Quaternion.identity);
+        Vector3 offset = upgraded ? lumenBoltSettings.lv2SpawnOffset : lumenBoltSettings.lv1SpawnOffset;
+        Vector3 spawnPos = transform.position + new Vector3(offset.x * entity.facingDir, offset.y, offset.z);
+        GameObject bolt = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(prefab, spawnPos, Quaternion.identity)
+            : Instantiate(prefab, spawnPos, Quaternion.identity);
 
-        Fireball_Projectile proj = fireball.GetComponent<Fireball_Projectile>();
+        LumenBolt_Projectile proj = bolt.GetComponent<LumenBolt_Projectile>();
         proj?.Initialize(entity.facingDir);
-
-        if (rb != null)
-        {
-            float recoilSpeed = entity.groundDetected ? 4f : 5.5f;
-            rb.linearVelocity = new Vector2(-entity.facingDir * recoilSpeed, 0f);
-        }
     }
 
     private void OnDrawGizmosSelected()
@@ -202,10 +292,10 @@ public class Player_Spells : MonoBehaviour
         int dir = targetEntity != null && targetEntity.facingDir != 0 ? targetEntity.facingDir : -1;
 
         Gizmos.color = Color.cyan;
-        Vector3 fbPos = transform.position + new Vector3(fireballOffset.x * dir, fireballOffset.y, fireballOffset.z);
-        Gizmos.DrawWireSphere(fbPos, 0.15f);
+        Vector3 boltPos = transform.position + new Vector3(lumenBoltSettings.lv1SpawnOffset.x * dir, lumenBoltSettings.lv1SpawnOffset.y, lumenBoltSettings.lv1SpawnOffset.z);
+        Gizmos.DrawWireSphere(boltPos, 0.15f);
 
         Gizmos.color = Color.magenta;
-        Gizmos.DrawWireCube((Vector2)transform.position + diveFallHitboxOffset, diveFallHitboxSize);
+        Gizmos.DrawWireCube((Vector2)transform.position + starfallSlamSettings.plungeHitboxOffset, starfallSlamSettings.plungeHitboxSize);
     }
 }

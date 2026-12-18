@@ -90,26 +90,38 @@ public class CameraTarget
             return;
         }
 
-        dampTimeX = dampTimeSlow;
-        dampTimeY = dampTimeSlow;
-        slowTimer = slowTime;
-        stickToHeroX = Mathf.Abs(Position.x - heroAimPos.x) <= snapDistance;
-        stickToHeroY = Mathf.Abs(Position.y - heroAimPos.y) <= snapDistance;
+        bool snapX = Mathf.Abs(Position.x - heroAimPos.x) <= snapDistance && heroAimPos.x >= xLockMin && heroAimPos.x <= xLockMax;
+        bool snapY = Mathf.Abs(Position.y - heroAimPos.y) <= snapDistance && heroAimPos.y >= yLockMin && heroAimPos.y <= yLockMax;
+        stickToHeroX = snapX;
+        stickToHeroY = snapY;
+        dampTimeX = snapX ? dampTimeNormal : dampTimeSlow;
+        dampTimeY = snapY ? dampTimeNormal : dampTimeSlow;
+        slowTimer = (dampTimeX > dampTimeNormal || dampTimeY > dampTimeNormal) ? slowTime : 0f;
     }
 
     /// <summary>
-    /// Exits lock-zone mode back to free-follow (or frozen <see cref="TargetMode.Free"/>) with smooth slow damping.
+    /// Exits lock-zone mode back to free-follow (or frozen <see cref="TargetMode.Free"/>) with smooth slow damping when off-target.
     /// </summary>
     public void ExitLockZone(Vector2 heroAimPos, bool freezeMode)
     {
         Mode = freezeMode ? TargetMode.Free : TargetMode.FollowHero;
-        dampTimeX = dampTimeSlow;
-        dampTimeY = dampTimeSlow;
-        slowTimer = slowTime;
         FallStick = false;
         FallCatcher = 0f;
-        stickToHeroX = Mathf.Abs(Position.x - heroAimPos.x) <= snapDistance;
-        stickToHeroY = Mathf.Abs(Position.y - heroAimPos.y) <= snapDistance;
+        bool snapX = Mathf.Abs(Position.x - heroAimPos.x) <= snapDistance;
+        bool snapY = Mathf.Abs(Position.y - heroAimPos.y) <= snapDistance;
+        stickToHeroX = snapX;
+        stickToHeroY = snapY;
+        dampTimeX = snapX ? dampTimeNormal : dampTimeSlow;
+        dampTimeY = snapY ? dampTimeNormal : dampTimeSlow;
+        slowTimer = (dampTimeX > dampTimeNormal || dampTimeY > dampTimeNormal) ? slowTime : 0f;
+    }
+
+    /// <summary>
+    /// Freezes target tracking in place during scene fade-out (<c>export_alt</c> <c>CameraTarget.FreezeInPlace</c> parity).
+    /// </summary>
+    public void FreezeInPlace()
+    {
+        Mode = TargetMode.Free;
     }
 
     /// <summary>
@@ -267,7 +279,7 @@ public class CameraTarget
 
         if (isQuaking)
         {
-            float quakeY = Mode == TargetMode.LockZone ? Mathf.Max(yLockMin, heroAimPos.y) : heroAimPos.y;
+            float quakeY = Mode == TargetMode.LockZone ? Mathf.Clamp(heroAimPos.y, yLockMin, yLockMax) : heroAimPos.y;
             Position = new Vector2(Position.x, quakeY);
         }
 

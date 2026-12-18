@@ -24,6 +24,8 @@ public class Player_Health : Entity_Health, IHealable
 
     private bool isInvincible;
     private bool isSpellInvincible;
+    private bool isUmbralVeilInvincible;
+    private float postSpellInvulnTimer;
     private bool externalInvincible;
     private SpriteRenderer sr;
 
@@ -66,6 +68,14 @@ public class Player_Health : Entity_Health, IHealable
         EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
     }
 
+    private void Update()
+    {
+        if (postSpellInvulnTimer > 0f)
+        {
+            postSpellInvulnTimer = Mathf.Max(0f, postSpellInvulnTimer - Time.deltaTime);
+        }
+    }
+
     /// <summary>
     /// Gets the current remaining health masks.
     /// </summary>
@@ -83,9 +93,18 @@ public class Player_Health : Entity_Health, IHealable
     public bool CanHeal() => currentMasks < maxMasks && !isDead;
 
     /// <summary>
-    /// Gets whether combat or spell invincibility currently blocks incoming hit damage.
+    /// Gets whether combat, spell, or Umbral Veil invincibility currently blocks incoming hit damage.
     /// </summary>
-    public bool IsInvincible => isInvincible || isSpellInvincible || externalInvincible || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+    public bool IsInvincible =>
+        isInvincible
+        || isSpellInvincible
+        || isUmbralVeilInvincible
+        || postSpellInvulnTimer > 0f
+        || externalInvincible
+        || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+
+    /// <summary>Gets whether Umbral Veil shadow-dash invincibility is currently active.</summary>
+    public bool IsUmbralVeilInvincible => isUmbralVeilInvincible;
 
     /// <summary>
     /// Enables or disables external cutscene/roar-lock invincibility independently of spell i-frames.
@@ -96,12 +115,37 @@ public class Player_Health : Entity_Health, IHealable
     }
 
     /// <summary>
-    /// Enables or disables spell-granted invincibility (for example during Desolate Dive).
+    /// Enables or disables spell-granted invincibility (for example during Starfall Slam plunge and impact).
     /// </summary>
     /// <param name="value"><c>true</c> to activate spell i-frames; <c>false</c> to clear them.</param>
     public void SetInvincible(bool value)
     {
         isSpellInvincible = value;
+    }
+
+    /// <summary>
+    /// Enables or disables Umbral Veil dash invincibility against enemy attacks and projectiles.
+    /// Environmental hazards continue to bypass this flag via <see cref="ApplyHazardDamage"/>.
+    /// </summary>
+    public void SetUmbralVeilInvincible(bool value)
+    {
+        isUmbralVeilInvincible = value;
+    }
+
+    /// <summary>
+    /// Grants timed post-spell combat invulnerability (e.g., 0.4s after Starfall Slam / Abyssal Cataclysm returns control).
+    /// </summary>
+    public void GrantPostSpellInvulnerability(float duration)
+    {
+        postSpellInvulnTimer = Mathf.Max(0f, duration);
+    }
+
+    /// <summary>
+    /// Clears any active timed post-spell combat invulnerability immediately (e.g., when starting a new spell cast).
+    /// </summary>
+    public void ClearPostSpellInvulnerability()
+    {
+        postSpellInvulnTimer = 0f;
     }
 
     /// <summary>
@@ -181,6 +225,8 @@ public class Player_Health : Entity_Health, IHealable
         isDead = false;
         isInvincible = false;
         isSpellInvincible = false;
+        isUmbralVeilInvincible = false;
+        postSpellInvulnTimer = 0f;
         currentMasks = maxMasks;
         if (sr != null)
         {
@@ -200,6 +246,8 @@ public class Player_Health : Entity_Health, IHealable
         isDead = false;
         isInvincible = false;
         isSpellInvincible = false;
+        isUmbralVeilInvincible = false;
+        postSpellInvulnTimer = 0f;
         currentMasks = maxMasks;
 
         if (sr != null)

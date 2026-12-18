@@ -201,6 +201,16 @@ public class TransitionPoint : MonoBehaviour
             return;
         }
 
+        if (gatePos == GatePosition.Top && player.rb != null && player.rb.linearVelocity.y < -0.05f)
+        {
+            return;
+        }
+
+        if (gatePos == GatePosition.Bottom && player.rb != null && player.rb.linearVelocity.y > 0.05f)
+        {
+            return;
+        }
+
         BeginTransition(player);
     }
 

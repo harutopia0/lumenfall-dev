@@ -17,6 +17,8 @@ public class CameraLockArea : MonoBehaviour
         Both
     }
 
+    public const float UnspecifiedBound = -1f;
+
     [Header("Lock Area Behavior (export_alt Parity)")]
     [Tooltip("If true, this lock area overrides non-priority room zones without erasing them from the stack.")]
     [SerializeField] private bool maxPriority;
@@ -29,6 +31,22 @@ public class CameraLockArea : MonoBehaviour
 
     [Tooltip("Locks the vertical camera bound to the vertical center of this zone (boss arena parity).")]
     [SerializeField] private bool lockYToCenter;
+
+    [Header("Explicit Camera Bounds (export_alt Parity, Optional)")]
+    [Tooltip("When true, uses cameraXMin/Max and cameraYMin/Max as camera-center limits; values < 0 inherit the outer room zone bound (matching export_alt -1f).")]
+    [SerializeField] private bool useExplicitCameraBounds;
+
+    [Tooltip("Minimum camera center X (< 0 inherits outer room bound).")]
+    [SerializeField] private float cameraXMin = UnspecifiedBound;
+
+    [Tooltip("Maximum camera center X (< 0 inherits outer room bound).")]
+    [SerializeField] private float cameraXMax = UnspecifiedBound;
+
+    [Tooltip("Minimum camera center Y (< 0 inherits outer room bound).")]
+    [SerializeField] private float cameraYMin = UnspecifiedBound;
+
+    [Tooltip("Maximum camera center Y (< 0 inherits outer room bound).")]
+    [SerializeField] private float cameraYMax = UnspecifiedBound;
 
     [Header("Gizmos")]
     [Tooltip("Toggles rendering of boundary gizmos in the Scene view.")]
@@ -78,11 +96,48 @@ public class CameraLockArea : MonoBehaviour
     /// <summary>Gets whether the vertical camera bound locks to the zone's center Y.</summary>
     public bool LockYToCenter => lockYToCenter;
 
+    /// <summary>Gets whether explicit per-edge camera-center bounds are enabled (<c>export_alt</c> parity).</summary>
+    public bool UseExplicitCameraBounds => useExplicitCameraBounds;
+
+    /// <summary>Gets the explicit minimum camera center X (<c>&lt; 0</c> inherits outer room bound).</summary>
+    public float CameraXMin => cameraXMin;
+
+    /// <summary>Gets the explicit maximum camera center X (<c>&lt; 0</c> inherits outer room bound).</summary>
+    public float CameraXMax => cameraXMax;
+
+    /// <summary>Gets the explicit minimum camera center Y (<c>&lt; 0</c> inherits outer room bound).</summary>
+    public float CameraYMin => cameraYMin;
+
+    /// <summary>Gets the explicit maximum camera center Y (<c>&lt; 0</c> inherits outer room bound).</summary>
+    public float CameraYMax => cameraYMax;
+
     /// <summary>Sets the <see cref="MaxPriority"/> flag at runtime or in tests.</summary>
     public void SetMaxPriority(bool value) => maxPriority = value;
 
     /// <summary>Sets the <see cref="LockYToCenter"/> flag at runtime or in tests.</summary>
     public void SetLockYToCenter(bool value) => lockYToCenter = value;
+
+    /// <summary>Sets the <see cref="PreventLookUp"/> flag at runtime or in tests.</summary>
+    public void SetPreventLookUp(bool value) => preventLookUp = value;
+
+    /// <summary>Sets the <see cref="PreventLookDown"/> flag at runtime or in tests.</summary>
+    public void SetPreventLookDown(bool value) => preventLookDown = value;
+
+    /// <summary>
+    /// Enables explicit per-edge camera bounds matching <c>export_alt</c> (<c>&lt; 0</c> inherits outer room bounds).
+    /// </summary>
+    public void ConfigureExplicitBounds(
+        float xMin = UnspecifiedBound,
+        float xMax = UnspecifiedBound,
+        float yMin = UnspecifiedBound,
+        float yMax = UnspecifiedBound)
+    {
+        useExplicitCameraBounds = true;
+        cameraXMin = xMin;
+        cameraXMax = xMax;
+        cameraYMin = yMin;
+        cameraYMax = yMax;
+    }
 
     private void Awake()
     {
@@ -141,6 +196,28 @@ public class CameraLockArea : MonoBehaviour
             {
                 Gizmos.color = new Color(gizmoColor.r, gizmoColor.g, gizmoColor.b, 0.8f);
                 Gizmos.DrawWireCube(Box.bounds.center, Box.bounds.size);
+            }
+
+            if (useExplicitCameraBounds)
+            {
+                Gizmos.color = new Color(0.2f, 0.9f, 1f, 0.85f);
+                Bounds b = Box.bounds;
+                if (cameraYMin >= 0f)
+                {
+                    Gizmos.DrawLine(new Vector3(b.min.x, cameraYMin, b.center.z), new Vector3(b.max.x, cameraYMin, b.center.z));
+                }
+                if (cameraYMax >= 0f)
+                {
+                    Gizmos.DrawLine(new Vector3(b.min.x, cameraYMax, b.center.z), new Vector3(b.max.x, cameraYMax, b.center.z));
+                }
+                if (cameraXMin >= 0f)
+                {
+                    Gizmos.DrawLine(new Vector3(cameraXMin, b.min.y, b.center.z), new Vector3(cameraXMin, b.max.y, b.center.z));
+                }
+                if (cameraXMax >= 0f)
+                {
+                    Gizmos.DrawLine(new Vector3(cameraXMax, b.min.y, b.center.z), new Vector3(cameraXMax, b.max.y, b.center.z));
+                }
             }
         }
     }

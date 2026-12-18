@@ -8,9 +8,9 @@ using UnityEngine.InputSystem;
 using Lumenfall.Core;
 
 /// <summary>
-/// Provides runtime keyboard debug shortcuts for testing SOUL, health masks, and player revival.
+/// Provides runtime keyboard debug shortcuts for testing Lumen, health masks, ability upgrades, and player revival.
 /// </summary>
-[RequireComponent(typeof(Player), typeof(Player_Health), typeof(Player_Soul))]
+[RequireComponent(typeof(Player), typeof(Player_Health), typeof(Player_Lumen))]
 public class Player_DebugTools : MonoBehaviour
 {
 #if UNITY_EDITOR || DEBUG
@@ -51,7 +51,8 @@ public class Player_DebugTools : MonoBehaviour
 
     private Player player;
     private Player_Health health;
-    private Player_Soul soul;
+    private Player_Lumen lumen;
+    private Player_Abilities abilities;
 #if UNITY_EDITOR || DEBUG
     private DebugHotkeyBinding[] bindings;
 #endif
@@ -60,7 +61,8 @@ public class Player_DebugTools : MonoBehaviour
     {
         player = GetComponent<Player>();
         health = GetComponent<Player_Health>();
-        soul = GetComponent<Player_Soul>();
+        lumen = GetComponent<Player_Lumen>();
+        abilities = GetComponent<Player_Abilities>();
 #if UNITY_EDITOR || DEBUG
         if (!Debug.isDebugBuild && !Application.isEditor) return;
         bindings = BuildHotkeyBindings();
@@ -86,19 +88,21 @@ public class Player_DebugTools : MonoBehaviour
         return new[]
         {
 #if ENABLE_INPUT_SYSTEM
-            new DebugHotkeyBinding(Key.F1, KeyCode.F1, FillSoul),
-            new DebugHotkeyBinding(Key.F2, KeyCode.F2, AddSoulStep),
+            new DebugHotkeyBinding(Key.F1, KeyCode.F1, FillLumen),
+            new DebugHotkeyBinding(Key.F2, KeyCode.F2, AddLumenStep),
             new DebugHotkeyBinding(Key.F3, KeyCode.F3, DamageOneMask),
             new DebugHotkeyBinding(Key.F4, KeyCode.F4, HealOneMask),
             new DebugHotkeyBinding(Key.F5, KeyCode.F5, RevivePlayer),
-            new DebugHotkeyBinding(Key.F6, KeyCode.F6, CompleteHudIntro)
+            new DebugHotkeyBinding(Key.F6, KeyCode.F6, CompleteHudIntro),
+            new DebugHotkeyBinding(Key.F7, KeyCode.F7, ToggleAllAbilityUpgrades)
 #else
-            new DebugHotkeyBinding(KeyCode.F1, FillSoul),
-            new DebugHotkeyBinding(KeyCode.F2, AddSoulStep),
+            new DebugHotkeyBinding(KeyCode.F1, FillLumen),
+            new DebugHotkeyBinding(KeyCode.F2, AddLumenStep),
             new DebugHotkeyBinding(KeyCode.F3, DamageOneMask),
             new DebugHotkeyBinding(KeyCode.F4, HealOneMask),
             new DebugHotkeyBinding(KeyCode.F5, RevivePlayer),
-            new DebugHotkeyBinding(KeyCode.F6, CompleteHudIntro)
+            new DebugHotkeyBinding(KeyCode.F6, CompleteHudIntro),
+            new DebugHotkeyBinding(KeyCode.F7, ToggleAllAbilityUpgrades)
 #endif
         };
     }
@@ -120,21 +124,29 @@ public class Player_DebugTools : MonoBehaviour
 #endif
 
     /// <summary>
-    /// Refills the player's SOUL vessel to <see cref="Player_Soul.MaxSoul"/>.
+    /// Refills the player's Lumen vessel to <see cref="Player_Lumen.MaxLumen"/>.
     /// </summary>
-    public void FillSoul()
+    public void FillLumen()
     {
-        if (soul == null) return;
-        soul.GainSoul(soul.MaxSoul);
+        if (lumen == null) return;
+        lumen.GainLumen(lumen.MaxLumen);
     }
 
     /// <summary>
-    /// Adds the configured <see cref="soulGainStep"/> SOUL to the player vessel.
+    /// Adds the configured <see cref="soulGainStep"/> Lumen to the player vessel.
     /// </summary>
-    public void AddSoulStep()
+    public void AddLumenStep()
     {
-        if (soul == null) return;
-        soul.GainSoul(soulGainStep);
+        if (lumen == null) return;
+        lumen.GainLumen(soulGainStep);
+    }
+
+    /// <summary>
+    /// Toggles all 4 upgraded skills (Umbral Veil, Eclipse Lance, Abyssal Cataclysm, Void Tempest) on <see cref="Player_Abilities"/>.
+    /// </summary>
+    public void ToggleAllAbilityUpgrades()
+    {
+        abilities?.ToggleAllUpgrades();
     }
 
     /// <summary>

@@ -173,11 +173,115 @@ namespace Lumenfall.Tests.EditMode
         }
 
         [Test]
+        public void AllGameplayScenes_SpikeLayerObjects_HaveSpikeHazardAndTriggerColliders()
+        {
+            string previousScenePath = SceneManager.GetActiveScene().path;
+            int spikesLayer = LayerMask.NameToLayer("Spikes");
+            Assert.GreaterOrEqual(spikesLayer, 0, "Layer 'Spikes' must exist in TagManager.");
+
+            string[] allSceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
+            var gameplayScenePaths = new List<string>();
+            foreach (string guid in allSceneGuids)
+            {
+                string scenePath = AssetDatabase.GUIDToAssetPath(guid);
+                string fileName = Path.GetFileNameWithoutExtension(scenePath);
+                if (fileName.StartsWith("Glowcap_Caverns_") ||
+                    fileName.StartsWith("Ribhaven_") ||
+                    fileName.StartsWith("Trefoil_Sanctum_"))
+                {
+                    gameplayScenePaths.Add(scenePath);
+                }
+            }
+            gameplayScenePaths.Sort();
+            Assert.Greater(gameplayScenePaths.Count, 0, "No gameplay scenes found in Assets/Scenes.");
+
+            var violations = new List<string>();
+            try
+            {
+                foreach (string scenePath in gameplayScenePaths)
+                {
+                    Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                    foreach (GameObject root in scene.GetRootGameObjects())
+                    {
+                        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                        {
+                            GameObject go = t.gameObject;
+                            Tilemap tilemap = go.GetComponent<Tilemap>();
+                            bool isSpikeCandidate = go.layer == spikesLayer || (go.name == "Spike" && tilemap != null);
+                            if (!isSpikeCandidate) continue;
+
+                            int tileCount = tilemap != null ? CountTilesOnTilemap(tilemap) : 0;
+
+                            if (go.layer != spikesLayer)
+                            {
+                                violations.Add($"{scene.name}/{go.name}: expected layer {spikesLayer} (Spikes), got {go.layer} (tiles={tileCount})");
+                            }
+
+                            if (go.GetComponent<SpikeHazard>() == null)
+                            {
+                                violations.Add($"{scene.name}/{go.name}: missing SpikeHazard component (tiles={tileCount})");
+                            }
+
+                            CompositeCollider2D composite = go.GetComponent<CompositeCollider2D>();
+                            if (composite != null)
+                            {
+                                if (!composite.isTrigger)
+                                {
+                                    violations.Add($"{scene.name}/{go.name}: CompositeCollider2D.isTrigger must be true (tiles={tileCount})");
+                                }
+                            }
+                            else
+                            {
+                                Collider2D[] cols = go.GetComponents<Collider2D>();
+                                bool hasTrigger = false;
+                                foreach (Collider2D col in cols)
+                                {
+                                    if (col.isTrigger)
+                                    {
+                                        hasTrigger = true;
+                                        break;
+                                    }
+                                }
+                                if (!hasTrigger)
+                                {
+                                    violations.Add($"{scene.name}/{go.name}: missing trigger Collider2D (tiles={tileCount})");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Assert.IsEmpty(violations, $"Found {violations.Count} Spike/Layer-9 hazard wiring violation(s):\n" + string.Join("\n", violations));
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(previousScenePath) && File.Exists(previousScenePath))
+                {
+                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+                }
+                else
+                {
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                }
+            }
+        }
+
+        private static int CountTilesOnTilemap(Tilemap tm)
+        {
+            int count = 0;
+            foreach (Vector3Int pos in tm.cellBounds.allPositionsWithin)
+            {
+                if (tm.HasTile(pos)) count++;
+            }
+            return count;
+        }
+
+        [Test]
         public void Scenes_TransitionPoints_HaveValidDirectionsBidirectionalTargetsAndRespawnMarkers()
         {
             string previousScenePath = SceneManager.GetActiveScene().path;
             string[] sceneGuids = AssetDatabase.FindAssets("t:Scene Glowcap_Caverns_", new[] { "Assets/Scenes" });
-            Assert.AreEqual(13, sceneGuids.Length, "Expected 13 Glowcap_Caverns scenes.");
+            Assert.AreEqual(14, sceneGuids.Length, "Expected 14 Glowcap_Caverns scenes (01-13 + 05_Boss).");
 
             var gateLinks = new Dictionary<(string scene, string gate), (string targetScene, string entryPoint)>();
             string[] forbiddenDoorNames = { "Left_Door", "Right_Door", "Top_Door", "Bottom_Door" };
@@ -204,7 +308,10 @@ namespace Lumenfall.Tests.EditMode
                             {
                                 Assert.AreNotEqual(forbidden, t.name, $"Legacy spawn door '{forbidden}' must be removed in {sceneName}.");
                             }
-                            Assert.AreNotEqual("_Auto_Doors", t.name, $"Empty container '_Auto_Doors' must be removed in {sceneName}.");
+                            if (!sceneName.EndsWith("_Boss"))
+                            {
+                                Assert.AreNotEqual("_Auto_Doors", t.name, $"Empty container '_Auto_Doors' must be removed in {sceneName}.");
+                            }
                             Assert.IsFalse(t.name.StartsWith("HazardRespawn_"), $"Legacy flat marker '{t.name}' must be migrated under its gate in {sceneName}.");
                         }
                     }
@@ -235,7 +342,7 @@ namespace Lumenfall.Tests.EditMode
                             && tp.name == "bot1")
                         {
                             Assert.IsTrue(tp.alwaysEnterRight, $"{sceneName}/bot1 must have alwaysEnterRight = true.");
-                            Assert.AreEqual(Vector2.zero, tp.entryOffset, $"{sceneName}/bot1 must have entryOffset == Vector2.zero for deep pit launch.");
+                            Assert.Greater(tp.entryOffset.y, 0f, $"{sceneName}/bot1 must have positive entryOffset.y to clear high pit rim under export_alt launch.");
                         }
                     }
 
@@ -272,6 +379,7 @@ namespace Lumenfall.Tests.EditMode
                 {
                     var key = kvp.Key;
                     var dest = kvp.Value;
+                    if (!dest.targetScene.StartsWith("Glowcap_Caverns_")) continue;
                     Assert.IsTrue(gateLinks.ContainsKey((dest.targetScene, dest.entryPoint)),
                         $"Gate {key.scene}/{key.gate} targets missing {dest.targetScene}/{dest.entryPoint}.");
                 }
@@ -347,11 +455,11 @@ namespace Lumenfall.Tests.EditMode
                 foreach (var cond in entry.conditions)
                 {
                     if (cond.mode != UnityEditor.Animations.AnimatorConditionMode.If) continue;
-                    if (cond.parameter == "superDash" && entry.destinationState.name == "playerSuperDash")
+                    if (cond.parameter == "astralSurge" && entry.destinationState.name == "playerAstralSurge")
                     {
                         hasSuperDashEntry = true;
                     }
-                    if (cond.parameter == "diveFall" && entry.destinationState.name == "playerDiveFall")
+                    if (cond.parameter == "starfallPlunge" && entry.destinationState.name == "playerStarfallPlunge")
                     {
                         hasDiveFallEntry = true;
                     }

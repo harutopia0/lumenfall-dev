@@ -1,31 +1,59 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using Lumenfall.Core;
 using Lumenfall.VFX;
 
 /// <summary>
 /// Coordinates player ability, spell, and movement visual effects via <see cref="PoolManager"/>.
 /// </summary>
-[RequireComponent(typeof(SuperDashCrystalVFX))]
+[RequireComponent(typeof(AstralSurgeCrystalVFX))]
 public class Player_VFX : MonoBehaviour
 {
-    private const float SlashHitZOffset = -0.02f;
+    [System.Serializable]
+    public struct ZDepthSettings
+    {
+        public float footDustZOffset;
+        public float hardLandPlumeZOffset;
+        public float slashHitZOffset;
+        public float impactEffectZOffset;
+    }
+
     private const float MinDiagonalTiltDegrees = 5f;
+
+    [Header("Z-Depth Sorting (export_alt relative to source Z)")]
+    [SerializeField] private ZDepthSettings zDepthSettings = new ZDepthSettings
+    {
+        footDustZOffset = 0.01f,
+        hardLandPlumeZOffset = 0f,
+        slashHitZOffset = -0.001f,
+        impactEffectZOffset = -0.001f
+    };
 
     private Entity entity;
     private Player player;
     private Entity_Combat combat;
     private Player_Spells spells;
     private Player_Health playerHealth;
-    private SuperDashCrystalVFX crystalVfx;
+    private AstralSurgeCrystalVFX crystalVfx;
+    private GameObject activeAstralWailBurst;
 
     [Header("Movement VFX")]
-    [SerializeField] private GameObject dashVfxPrefab;
-    [SerializeField] private Vector3 dashVfxOffset = Vector3.zero;
-    [SerializeField] private GameObject dashPuffVfxPrefab;
+    [FormerlySerializedAs("dashVfxPrefab")]
+    [SerializeField] private GameObject galeStepVfxPrefab;
+    [FormerlySerializedAs("dashVfxOffset")]
+    [SerializeField] private Vector3 galeStepVfxOffset = new Vector3(-4.11f, -0.55f, -0.0001f);
+    [FormerlySerializedAs("dashPuffVfxPrefab")]
+    [SerializeField] private GameObject galeStepPuffVfxPrefab;
     [SerializeField] private GameObject jumpPuffVfxPrefab;
     [SerializeField] private GameObject hardLandVfxPrefab;
 
-    [Header("Slash VFX")]
+    [Header("Umbral Veil VFX")]
+    [SerializeField] private GameObject umbralVeilBurstVfxPrefab;
+    [SerializeField] private Vector3 umbralVeilBurstOffset = new Vector3(-1.10f, -0.58f, 0.00101f);
+    [SerializeField] private ParticleSystem umbralVeilParticles;
+    [SerializeField] private UmbralVeilRechargeVFX umbralVeilRechargeVfx;
+
+    [Header("Glimmer Blade Slash VFX")]
     [SerializeField] private Animator slashVfxAnim;
 
     [Header("Combat Hit VFX")]
@@ -41,53 +69,85 @@ public class Player_VFX : MonoBehaviour
     [Header("Damage & Hazard VFX")]
     [SerializeField] private GameObject hurtCrackVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
-    [SerializeField] private GameObject superDashWallHitVfxPrefab;
+    [FormerlySerializedAs("superDashWallHitVfxPrefab")]
+    [SerializeField] private GameObject astralSurgeWallHitVfxPrefab;
 
-    [Header("Focus VFX")]
-    [SerializeField] private GameObject focusChargeObj;
-    [SerializeField] private GameObject focusBurstPrefab;
-    [SerializeField] private Vector3 focusBurstOffset = Vector3.zero;
+    [Header("Lumen Mend VFX")]
+    [FormerlySerializedAs("focusChargeObj")]
+    [SerializeField] private GameObject lumenMendChargeObj;
+    [FormerlySerializedAs("focusBurstPrefab")]
+    [SerializeField] private GameObject lumenMendBurstPrefab;
+    [FormerlySerializedAs("focusBurstOffset")]
+    [SerializeField] private Vector3 lumenMendBurstOffset = Vector3.zero;
 
-    [Header("Fireball VFX")]
-    [SerializeField] private GameObject fireballMuzzlePrefab;
-    [SerializeField] private Vector3 fireballMuzzleOffset = Vector3.zero;
+    [Header("Lumen Bolt & Eclipse Lance VFX")]
+    [FormerlySerializedAs("fireballMuzzlePrefab")]
+    [SerializeField] private GameObject lumenBoltMuzzlePrefab;
+    [SerializeField] private GameObject eclipseLanceMuzzlePrefab;
+    [FormerlySerializedAs("fireballMuzzleOffset")]
+    [SerializeField] private Vector3 lumenBoltMuzzleOffset = new Vector3(1.13f, 0f, -0.001f);
+    [SerializeField] private Vector3 eclipseLanceMuzzleOffset = new Vector3(1.31f, -0.03f, -0.001f);
 
-    [Header("Scream VFX")]
-    [SerializeField] private GameObject screamPrefab;
-    [SerializeField] private Vector3 screamOffset = Vector3.zero;
-    [SerializeField] private Vector2 screamScale = Vector2.one;
+    [Header("Astral Wail & Void Tempest VFX")]
+    [FormerlySerializedAs("screamPrefab")]
+    [SerializeField] private GameObject astralWailPrefab;
+    [SerializeField] private GameObject voidTempestPrefab;
+    [FormerlySerializedAs("screamOffset")]
+    [SerializeField] private Vector3 astralWailOffset = new Vector3(0f, 3.25f, 0.001f);
+    [SerializeField] private Vector3 voidTempestOffset = new Vector3(0f, 4.74f, 0.001f);
 
-    [Header("Desolate Dive VFX")]
-    [SerializeField] private GameObject diveChargeObj;
-    [SerializeField] private GameObject diveTrailObj;
-    [SerializeField] private GameObject diveShockwavePrefab;
-    [SerializeField] private Vector3 diveShockwaveOffset = Vector3.zero;
+    [Header("Starfall Slam & Abyssal Cataclysm VFX")]
+    [FormerlySerializedAs("diveChargeObj")]
+    [SerializeField] private GameObject starfallChargeObj;
+    [FormerlySerializedAs("diveTrailObj")]
+    [SerializeField] private GameObject starfallTrailObj;
+    [SerializeField] private GameObject cataclysmTrailObj;
+    [FormerlySerializedAs("diveShockwavePrefab")]
+    [SerializeField] private GameObject starfallShockwavePrefab;
+    [SerializeField] private GameObject cataclysmShockwavePrefab;
+    [SerializeField] private GameObject cataclysmMegaWavePrefab;
+    [FormerlySerializedAs("diveShockwaveOffset")]
+    [SerializeField] private Vector3 starfallShockwaveOffset = Vector3.zero;
 
-    [Header("Wall Jump VFX")]
-    [SerializeField] private GameObject wallJumpPuffPrefab;
-    [SerializeField] private Vector3 wallJumpPuffOffset = Vector3.zero;
+    [Header("Briar Leap VFX")]
+    [FormerlySerializedAs("wallJumpPuffPrefab")]
+    [SerializeField] private GameObject briarLeapPuffPrefab;
+    [FormerlySerializedAs("wallJumpPuffOffset")]
+    [SerializeField] private Vector3 briarLeapPuffOffset = Vector3.zero;
 
-    [Header("Double Jump VFX")]
-    [SerializeField] private Animator doubleJumpWingsAnim;
-    [SerializeField] private ParticleSystem doubleJumpFeathersParticles;
+    [Header("Seraph Wings VFX")]
+    [FormerlySerializedAs("doubleJumpWingsAnim")]
+    [SerializeField] private Animator seraphWingsAnim;
+    [FormerlySerializedAs("doubleJumpFeathersParticles")]
+    [SerializeField] private ParticleSystem seraphFeathersParticles;
 
-    [Header("Super Dash VFX")]
-    [SerializeField] private GameObject superDashTrailObj;
-    [SerializeField] private GameObject superDashBurstPrefab;
-    [SerializeField] private Vector3 superDashBurstOffset = Vector3.zero;
-    [SerializeField] private GameObject superDashTrailEndPrefab;
-    [SerializeField] private Vector3 superDashTrailEndOffset = Vector3.zero;
-    [SerializeField] private GameObject superDashBreakPrefab;
-    [SerializeField] private Vector3 superDashBreakOffset = Vector3.zero;
-    [SerializeField] private GameObject superDashChargeObj;
-    [SerializeField] private Vector3 superDashChargeWallOffset = Vector3.zero;
+    [Header("Astral Surge VFX")]
+    [FormerlySerializedAs("superDashTrailObj")]
+    [SerializeField] private GameObject astralSurgeTrailObj;
+    [FormerlySerializedAs("superDashBurstPrefab")]
+    [SerializeField] private GameObject astralSurgeBurstPrefab;
+    [FormerlySerializedAs("superDashBurstOffset")]
+    [SerializeField] private Vector3 astralSurgeBurstOffset = Vector3.zero;
+    [FormerlySerializedAs("superDashTrailEndPrefab")]
+    [SerializeField] private GameObject astralSurgeTrailEndPrefab;
+    [FormerlySerializedAs("superDashTrailEndOffset")]
+    [SerializeField] private Vector3 astralSurgeTrailEndOffset = Vector3.zero;
+    [FormerlySerializedAs("superDashBreakPrefab")]
+    [SerializeField] private GameObject astralSurgeBreakPrefab;
+    [FormerlySerializedAs("superDashBreakOffset")]
+    [SerializeField] private Vector3 astralSurgeBreakOffset = Vector3.zero;
+    [FormerlySerializedAs("superDashChargeObj")]
+    [SerializeField] private GameObject astralSurgeChargeObj;
+    [FormerlySerializedAs("superDashChargeWallOffset")]
+    [SerializeField] private Vector3 astralSurgeChargeWallOffset = Vector3.zero;
 
     private Vector3 initialChargeLocalPos;
     private Quaternion initialChargeLocalRot;
     private Vector3 initialSlashVfxLocalScale = Vector3.one;
-    private Animator focusChargeAnim;
-    private Animator diveChargeAnim;
-    private Animator diveTrailAnim;
+    private Animator lumenMendChargeAnim;
+    private Animator starfallChargeAnim;
+    private Animator starfallTrailAnim;
+    private Animator cataclysmTrailAnim;
 
     private void Awake()
     {
@@ -96,12 +156,12 @@ public class Player_VFX : MonoBehaviour
         combat = GetComponent<Entity_Combat>();
         spells = GetComponent<Player_Spells>();
         playerHealth = GetComponent<Player_Health>();
-        crystalVfx = GetComponent<SuperDashCrystalVFX>();
+        crystalVfx = GetComponent<AstralSurgeCrystalVFX>();
 
-        if (superDashChargeObj != null)
+        if (astralSurgeChargeObj != null)
         {
-            initialChargeLocalPos = superDashChargeObj.transform.localPosition;
-            initialChargeLocalRot = superDashChargeObj.transform.localRotation;
+            initialChargeLocalPos = astralSurgeChargeObj.transform.localPosition;
+            initialChargeLocalRot = astralSurgeChargeObj.transform.localRotation;
         }
 
         if (slashVfxAnim != null)
@@ -109,19 +169,24 @@ public class Player_VFX : MonoBehaviour
             initialSlashVfxLocalScale = slashVfxAnim.transform.localScale;
         }
 
-        if (focusChargeObj != null)
+        if (lumenMendChargeObj != null)
         {
-            focusChargeAnim = focusChargeObj.GetComponent<Animator>();
+            lumenMendChargeAnim = lumenMendChargeObj.GetComponent<Animator>();
         }
 
-        if (diveChargeObj != null)
+        if (starfallChargeObj != null)
         {
-            diveChargeAnim = diveChargeObj.GetComponent<Animator>();
+            starfallChargeAnim = starfallChargeObj.GetComponent<Animator>();
         }
 
-        if (diveTrailObj != null)
+        if (starfallTrailObj != null)
         {
-            diveTrailAnim = diveTrailObj.GetComponent<Animator>();
+            starfallTrailAnim = starfallTrailObj.GetComponent<Animator>();
+        }
+
+        if (cataclysmTrailObj != null)
+        {
+            cataclysmTrailAnim = cataclysmTrailObj.GetComponent<Animator>();
         }
     }
 
@@ -146,6 +211,7 @@ public class Player_VFX : MonoBehaviour
 
     private void OnDisable()
     {
+        activeAstralWailBurst = null;
         EventBus.Unsubscribe<CombatHitEvent>(HandleCombatHit);
         EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
         EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
@@ -165,7 +231,7 @@ public class Player_VFX : MonoBehaviour
     {
         if (evt.Attacker != gameObject) return;
 
-        Vector3 spawnPos = new Vector3(evt.HitPoint.x, evt.HitPoint.y, SlashHitZOffset);
+        Vector3 spawnPos = new Vector3(evt.HitPoint.x, evt.HitPoint.y, transform.position.z + zDepthSettings.impactEffectZOffset);
         if (evt.IsSpikeOrBlock)
         {
             if (blockHitVfxPrefab == null) return;
@@ -182,15 +248,36 @@ public class Player_VFX : MonoBehaviour
 
     private void HandlePlayerDamaged()
     {
+        CancelActiveAstralWailBurst();
         if (hurtCrackVfxPrefab == null) return;
-        Vector3 pos = new Vector3(transform.position.x, transform.position.y, SlashHitZOffset);
+        Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z + zDepthSettings.impactEffectZOffset);
         SpawnPooledVfx(hurtCrackVfxPrefab, pos, Quaternion.identity);
+    }
+
+    private void CancelActiveAstralWailBurst()
+    {
+        if (activeAstralWailBurst == null) return;
+
+        if (activeAstralWailBurst.activeInHierarchy)
+        {
+            PooledObject pooled = activeAstralWailBurst.GetComponent<PooledObject>();
+            if (pooled != null && PoolManager.HasInstance)
+            {
+                pooled.ReturnToPool();
+            }
+            else
+            {
+                Destroy(activeAstralWailBurst);
+            }
+        }
+
+        activeAstralWailBurst = null;
     }
 
     private void HandlePlayerDeath(PlayerDeathEvent evt)
     {
         if (deathCrackVfxPrefab == null) return;
-        Vector3 pos = new Vector3(evt.Position.x, evt.Position.y, SlashHitZOffset);
+        Vector3 pos = new Vector3(evt.Position.x, evt.Position.y, evt.Position.z + zDepthSettings.impactEffectZOffset);
         SpawnPooledVfx(deathCrackVfxPrefab, pos, Quaternion.identity);
     }
 
@@ -200,19 +287,19 @@ public class Player_VFX : MonoBehaviour
         if (jumpPuffVfxPrefab == null) return;
 
         Vector3 baseFeet = player != null ? player.GetFeetPosition() : transform.position;
-        Vector3 feet = new Vector3(baseFeet.x, baseFeet.y, SlashHitZOffset);
+        Vector3 feet = new Vector3(baseFeet.x, baseFeet.y, baseFeet.z + zDepthSettings.footDustZOffset);
 
         GameObject obj = SpawnPooledVfx(jumpPuffVfxPrefab, feet, Quaternion.identity);
         obj?.GetComponent<JumpPuffVFX>()?.Init(playerRb);
     }
 
-    /// <summary>Spawns the grounded dash puff VFX behind the player's feet.</summary>
-    public void PlayDashPuffVfx(Vector3 feetPos, int facingDir)
+    /// <summary>Spawns the grounded Gale Step puff VFX behind the player's feet.</summary>
+    public void PlayGaleStepPuffVfx(Vector3 feetPos, int facingDir)
     {
-        if (dashPuffVfxPrefab == null) return;
+        if (galeStepPuffVfxPrefab == null) return;
 
-        Vector3 pos = new Vector3(feetPos.x, feetPos.y, SlashHitZOffset);
-        GameObject obj = SpawnPooledVfx(dashPuffVfxPrefab, pos, Quaternion.identity);
+        Vector3 pos = new Vector3(feetPos.x, feetPos.y, feetPos.z + zDepthSettings.footDustZOffset);
+        GameObject obj = SpawnPooledVfx(galeStepPuffVfxPrefab, pos, Quaternion.identity);
         if (obj != null)
         {
             Vector3 s = obj.transform.localScale;
@@ -224,24 +311,24 @@ public class Player_VFX : MonoBehaviour
     public void PlayHardLandVfx(Vector3 feetPos)
     {
         if (hardLandVfxPrefab == null) return;
-        Vector3 pos = new Vector3(feetPos.x, feetPos.y, SlashHitZOffset);
+        Vector3 pos = new Vector3(feetPos.x, feetPos.y, feetPos.z + zDepthSettings.hardLandPlumeZOffset);
         SpawnPooledVfx(hardLandVfxPrefab, pos, Quaternion.identity);
     }
 
-    /// <summary>Spawns hazard damage crack VFX on spike impact (matching enemy collision feedback).</summary>
+    /// <summary>Spawns hazard damage crack VFX on spike impact.</summary>
     public void PlaySpikeDeathVfx(Vector3 position)
     {
         if (hurtCrackVfxPrefab == null) return;
-        Vector3 crackPos = new Vector3(position.x, position.y, SlashHitZOffset);
+        Vector3 crackPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
         SpawnPooledVfx(hurtCrackVfxPrefab, crackPos, Quaternion.identity);
     }
 
-    /// <summary>Spawns the Super Dash wall-impact burst VFX facing into the struck wall.</summary>
-    public void PlaySuperDashWallHitVfx(Vector3 position, int facingDir)
+    /// <summary>Spawns the Astral Surge wall-impact burst VFX facing into the struck wall.</summary>
+    public void PlayAstralSurgeWallHitVfx(Vector3 position, int facingDir)
     {
-        if (superDashWallHitVfxPrefab == null) return;
-        Vector3 pos = new Vector3(position.x + facingDir * 0.5f, position.y, SlashHitZOffset);
-        GameObject obj = SpawnPooledVfx(superDashWallHitVfxPrefab, pos, Quaternion.identity);
+        if (astralSurgeWallHitVfxPrefab == null) return;
+        Vector3 pos = new Vector3(position.x + facingDir * 0.5f, position.y, position.z + zDepthSettings.impactEffectZOffset);
+        GameObject obj = SpawnPooledVfx(astralSurgeWallHitVfxPrefab, pos, Quaternion.identity);
         if (obj != null)
         {
             Vector3 s = obj.transform.localScale;
@@ -252,8 +339,6 @@ public class Player_VFX : MonoBehaviour
     /// <summary>
     /// Spawns a pooled slash-hit impact burst at <paramref name="hitPosition"/> oriented along <paramref name="hitDirection"/>.
     /// </summary>
-    /// <param name="hitPosition">World-space contact point on the struck target.</param>
-    /// <param name="hitDirection">Strike direction vector used to orient flash and sparks.</param>
     public void PlaySlashHitVfx(Vector3 hitPosition, Vector2 hitDirection)
     {
         if (slashHitVfxPrefab == null) return;
@@ -268,28 +353,28 @@ public class Player_VFX : MonoBehaviour
             tilt = randomSign * Random.Range(minTilt, slashHitAngleJitter);
         }
 
-        Vector3 spawnPos = new Vector3(hitPosition.x, hitPosition.y, SlashHitZOffset);
+        Vector3 spawnPos = new Vector3(hitPosition.x, hitPosition.y, hitPosition.z + zDepthSettings.slashHitZOffset);
         Quaternion rotation = Quaternion.Euler(0f, 0f, baseAngle + tilt);
         SpawnPooledVfx(slashHitVfxPrefab, spawnPos, rotation);
     }
 
     /// <summary>
-    /// Plays the Monarch Wings double-jump VFX animation and feather particle burst if assigned.
+    /// Plays the Seraph Wings double-jump VFX animation and feather particle burst if assigned.
     /// </summary>
-    public void PlayDoubleJumpWingsVfx()
+    public void PlaySeraphWingsVfx()
     {
-        if (doubleJumpWingsAnim != null)
+        if (seraphWingsAnim != null)
         {
-            doubleJumpWingsAnim.Play("doubleJumpWings", 0, 0f);
+            seraphWingsAnim.Play("seraphWings", 0, 0f);
         }
 
-        PlayChildParticleSystem(doubleJumpFeathersParticles);
+        PlayChildParticleSystem(seraphFeathersParticles);
     }
 
     /// <summary>
-    /// Positions and orients the slash VFX animator from a data-driven <see cref="NailSlashProfile"/>.
+    /// Positions and orients the Glimmer Blade slash VFX animator from a data-driven <see cref="BladeSlashProfile"/>.
     /// </summary>
-    public void PlaySlashVfx(in NailSlashProfile profile, Transform anchor)
+    public void PlaySlashVfx(in BladeSlashProfile profile, Transform anchor)
     {
         if (slashVfxAnim == null) return;
 
@@ -315,27 +400,26 @@ public class Player_VFX : MonoBehaviour
     /// <summary>
     /// Positions the slash VFX animator at the active attack check and plays the clip for <paramref name="dir"/>.
     /// </summary>
-    /// <param name="dir">Active directional melee orientation.</param>
     public void PlaySlashVfx(Entity_Combat.AttackDirection dir)
     {
         if (slashVfxAnim == null || combat == null) return;
 
-        NailSlashType fallbackType;
+        BladeSlashType fallbackType;
         switch (dir)
         {
             case Entity_Combat.AttackDirection.Up:
-                fallbackType = NailSlashType.UpSlash;
+                fallbackType = BladeSlashType.UpSlash;
                 break;
             case Entity_Combat.AttackDirection.Down:
-                fallbackType = NailSlashType.DownSlash;
+                fallbackType = BladeSlashType.DownSlash;
                 break;
             case Entity_Combat.AttackDirection.Side:
             default:
-                fallbackType = NailSlashType.Slash;
+                fallbackType = BladeSlashType.Slash;
                 break;
         }
 
-        PlaySlashVfx(NailSlashConfig.CreateDefaultProfile(fallbackType), combat.GetCurrentCheckTransform(dir));
+        PlaySlashVfx(BladeSlashConfig.CreateDefaultProfile(fallbackType), combat.GetCurrentCheckTransform(dir));
     }
 
     /// <summary>
@@ -349,123 +433,177 @@ public class Player_VFX : MonoBehaviour
     }
 
     /// <summary>
-    /// Spawns the directional dash trail VFX oriented to <paramref name="facingDir"/>.
+    /// Spawns the directional Gale Step trail VFX oriented to <paramref name="facingDir"/>.
     /// </summary>
-    /// <param name="position">Base player world position.</param>
-    /// <param name="rotation">Base player world rotation.</param>
-    /// <param name="facingDir">Signed facing direction (+1 right, -1 left).</param>
-    public void PlayDashVfx(Vector3 position, Quaternion rotation, int facingDir)
+    public void PlayGaleStepVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
-        SpawnDirectionalVfx(dashVfxPrefab, position, dashVfxOffset, rotation, facingDir);
+        SpawnDirectionalVfx(galeStepVfxPrefab, position, galeStepVfxOffset, rotation, facingDir);
     }
 
     /// <summary>
-    /// Spawns the wall-jump dust puff VFX oriented away from the wall in <paramref name="jumpDirection"/>.
+    /// Spawns the Umbral Veil burst VFX oriented to <paramref name="facingDir"/>.
     /// </summary>
-    /// <param name="position">Base player world position.</param>
-    /// <param name="jumpDirection">Signed push-off horizontal direction (+1 right, -1 left).</param>
-    public void PlayWallJumpPuffVfx(Vector3 position, int jumpDirection)
+    public void PlayUmbralVeilVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
-        if (wallJumpPuffPrefab == null) return;
-
-        Vector3 spawnPos = position + new Vector3(wallJumpPuffOffset.x * jumpDirection, wallJumpPuffOffset.y, wallJumpPuffOffset.z);
-        Quaternion rotation = jumpDirection > 0 ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
-        SpawnPooledVfx(wallJumpPuffPrefab, spawnPos, rotation);
+        SpawnDirectionalVfx(umbralVeilBurstVfxPrefab, position, umbralVeilBurstOffset, rotation, facingDir);
     }
 
     /// <summary>
-    /// Toggles the Focus charging overlay and seeks its clip to <paramref name="normalizedStartTime"/>.
+    /// Enables or stops the Umbral Veil shadow blob particle emitter.
     /// </summary>
-    /// <param name="isCharging"><c>true</c> to activate the aura; <c>false</c> to hide it.</param>
-    /// <param name="normalizedStartTime">Normalized clip time in [0, 1] used when entering looping charges.</param>
-    public void SetFocusCharging(bool isCharging, float normalizedStartTime = 0f)
+    public void SetUmbralVeilParticles(bool active)
     {
-        if (focusChargeObj == null) return;
+        if (umbralVeilParticles == null) return;
 
-        focusChargeObj.SetActive(isCharging);
-        if (isCharging && focusChargeAnim != null)
+        if (active)
         {
-            focusChargeAnim.Play("focusChargeEffect", 0, normalizedStartTime);
+            PlayChildParticleSystem(umbralVeilParticles);
+        }
+        else if (umbralVeilParticles.isPlaying)
+        {
+            umbralVeilParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
 
     /// <summary>
-    /// Spawns the Focus heal completion burst VFX at <paramref name="position"/>.
+    /// Starts the delayed Umbral Veil recharge animation sequence.
     /// </summary>
-    /// <param name="position">Base player world position.</param>
-    public void PlayFocusBurstVfx(Vector3 position)
+    public void StartUmbralVeilRechargeVfx(float totalCooldown)
     {
-        if (focusBurstPrefab == null || entity == null) return;
-
-        Vector3 spawnPos = position + new Vector3(focusBurstOffset.x * entity.facingDir, focusBurstOffset.y, focusBurstOffset.z);
-        Quaternion vfxRot = Quaternion.Euler(0f, entity.facingDir == -1 ? 0f : 180f, 0f);
-        SpawnPooledVfx(focusBurstPrefab, spawnPos, vfxRot);
+        umbralVeilRechargeVfx?.BeginRecharge(totalCooldown);
     }
 
     /// <summary>
-    /// Spawns the fireball muzzle flash VFX and binds <see cref="Player_Spells"/> to spawn the projectile at peak frame.
+    /// Stops any active Umbral Veil recharge sequence.
     /// </summary>
-    public void PlayFireballMuzzleVfx()
+    public void StopUmbralVeilRechargeVfx()
     {
-        if (fireballMuzzlePrefab == null || entity == null) return;
+        umbralVeilRechargeVfx?.StopRecharge();
+    }
 
-        Vector3 spawnPos = transform.position + new Vector3(fireballMuzzleOffset.x * entity.facingDir, fireballMuzzleOffset.y, fireballMuzzleOffset.z);
-        GameObject muzzle = SpawnPooledVfx(fireballMuzzlePrefab, spawnPos, Quaternion.identity);
+    /// <summary>
+    /// Spawns the Briar Leap dust puff VFX oriented away from the wall in <paramref name="jumpDirection"/>.
+    /// </summary>
+    public void PlayBriarLeapPuffVfx(Vector3 position, int jumpDirection)
+    {
+        if (briarLeapPuffPrefab == null) return;
+
+        Vector3 spawnPos = position + new Vector3(briarLeapPuffOffset.x * jumpDirection, briarLeapPuffOffset.y, briarLeapPuffOffset.z);
+        Quaternion rotation = jumpDirection > 0 ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
+        SpawnPooledVfx(briarLeapPuffPrefab, spawnPos, rotation);
+    }
+
+    /// <summary>
+    /// Toggles the Lumen Mend charging overlay and seeks its clip to <paramref name="normalizedStartTime"/>.
+    /// </summary>
+    public void SetLumenMendCharging(bool isCharging, float normalizedStartTime = 0f)
+    {
+        if (lumenMendChargeObj == null) return;
+
+        lumenMendChargeObj.SetActive(isCharging);
+        if (isCharging && lumenMendChargeAnim != null)
+        {
+            lumenMendChargeAnim.Play("lumenMendChargeEffect", 0, normalizedStartTime);
+        }
+    }
+
+    /// <summary>
+    /// Spawns the Lumen Mend heal completion burst VFX at <paramref name="position"/>.
+    /// </summary>
+    public void PlayLumenMendBurstVfx(Vector3 position)
+    {
+        if (lumenMendBurstPrefab == null || entity == null) return;
+
+        Vector3 spawnPos = position + new Vector3(lumenMendBurstOffset.x * entity.facingDir, lumenMendBurstOffset.y, lumenMendBurstOffset.z);
+        Quaternion vfxRot = Quaternion.Euler(0f, entity.facingDir == -1 ? 0f : 180f, 0f);
+        SpawnPooledVfx(lumenMendBurstPrefab, spawnPos, vfxRot);
+    }
+
+    /// <summary>
+    /// Spawns the Lumen Bolt or Eclipse Lance muzzle flash VFX at its configured tier offset.
+    /// </summary>
+    public void PlayLumenBoltMuzzleVfx(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base)
+    {
+        bool upgraded = tier == Player_Abilities.SpellTier.Upgraded && eclipseLanceMuzzlePrefab != null;
+        GameObject prefab = upgraded ? eclipseLanceMuzzlePrefab : lumenBoltMuzzlePrefab;
+        if (prefab == null || entity == null) return;
+
+        Vector3 offset = upgraded ? eclipseLanceMuzzleOffset : lumenBoltMuzzleOffset;
+        Vector3 spawnPos = transform.position + new Vector3(offset.x * entity.facingDir, offset.y, offset.z);
+        GameObject muzzle = SpawnPooledVfx(prefab, spawnPos, Quaternion.identity);
         if (muzzle == null) return;
 
-        muzzle.transform.localScale = new Vector3(entity.facingDir, 1f, 1f);
-        Fireball_Muzzle muzzleBridge = muzzle.GetComponent<Fireball_Muzzle>();
-        if (muzzleBridge != null && spells != null)
+        Vector3 prefabScale = prefab.transform.localScale;
+        muzzle.transform.localScale = new Vector3(entity.facingDir * Mathf.Abs(prefabScale.x), prefabScale.y, prefabScale.z);
+    }
+
+    /// <summary>
+    /// Spawns the upward Astral Wail (Lv1) or Void Tempest (Lv2) burst VFX scaled to the entity facing direction.
+    /// </summary>
+    public void PlayAstralWailVfx(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base)
+    {
+        bool upgraded = tier == Player_Abilities.SpellTier.Upgraded && voidTempestPrefab != null;
+        GameObject prefab = upgraded ? voidTempestPrefab : astralWailPrefab;
+        if (prefab == null || entity == null) return;
+
+        Vector3 offset = upgraded ? voidTempestOffset : astralWailOffset;
+        Vector3 spawnPos = transform.position + new Vector3(offset.x * entity.facingDir, offset.y, offset.z);
+        GameObject burstObj = SpawnPooledVfx(prefab, spawnPos, Quaternion.identity);
+        activeAstralWailBurst = burstObj;
+        if (burstObj != null)
         {
-            muzzleBridge.Setup(spells);
+            Vector3 prefabScale = prefab.transform.localScale;
+            burstObj.transform.localScale = new Vector3(
+                entity.facingDir * Mathf.Abs(prefabScale.x),
+                prefabScale.y,
+                prefabScale.z);
+        }
+    }
+
+    /// <summary>Enables or disables the Starfall Slam anticipation charge VFX.</summary>
+    public void SetStarfallChargeVfx(bool active)
+    {
+        if (starfallChargeObj == null) return;
+        starfallChargeObj.SetActive(active);
+        if (active)
+        {
+            AnimatorResetUtility.TryRebindAndEvaluate(starfallChargeAnim);
+        }
+    }
+
+    /// <summary>Enables or disables the Starfall Slam (Lv1) or Abyssal Cataclysm (Lv2) downward trail VFX.</summary>
+    public void SetStarfallTrailVfx(bool active, Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base)
+    {
+        if (!active)
+        {
+            if (starfallTrailObj != null) starfallTrailObj.SetActive(false);
+            if (cataclysmTrailObj != null) cataclysmTrailObj.SetActive(false);
+            return;
+        }
+
+        bool useCataclysm = tier == Player_Abilities.SpellTier.Upgraded && cataclysmTrailObj != null;
+        if (starfallTrailObj != null)
+        {
+            starfallTrailObj.SetActive(!useCataclysm);
+            if (!useCataclysm) AnimatorResetUtility.TryRebindAndEvaluate(starfallTrailAnim);
+        }
+
+        if (cataclysmTrailObj != null)
+        {
+            cataclysmTrailObj.SetActive(useCataclysm);
+            if (useCataclysm) AnimatorResetUtility.TryRebindAndEvaluate(cataclysmTrailAnim);
         }
     }
 
     /// <summary>
-    /// Spawns the upward Howling Wraiths / Scream burst VFX scaled to the entity facing direction.
+    /// Spawns and returns the pooled Starfall Slam (Lv1) or Abyssal Cataclysm Wave 1 (Lv2) shockwave anchored at the player's feet.
     /// </summary>
-    public void PlayScreamVfx()
+    public GameObject PlayStarfallShockwaveVfx(Player_Abilities.SpellTier tier = Player_Abilities.SpellTier.Base, float? groundSurfaceY = null)
     {
-        if (screamPrefab == null || entity == null) return;
-
-        Vector3 spawnPos = transform.position + new Vector3(screamOffset.x * entity.facingDir, screamOffset.y, screamOffset.z);
-        GameObject screamObj = SpawnPooledVfx(screamPrefab, spawnPos, Quaternion.identity);
-        if (screamObj != null)
-        {
-            screamObj.transform.localScale = new Vector3(screamScale.x * entity.facingDir, screamScale.y, 1f);
-        }
-    }
-
-    /// <summary>Enables or disables the Desolate Dive anticipation charge VFX.</summary>
-    public void SetDiveChargeVfx(bool active)
-    {
-        if (diveChargeObj == null) return;
-        diveChargeObj.SetActive(active);
-        if (active)
-        {
-            AnimatorResetUtility.TryRebindAndEvaluate(diveChargeAnim);
-        }
-    }
-
-    /// <summary>Enables or disables the Desolate Dive downward trail VFX.</summary>
-    public void SetDiveTrailVfx(bool active)
-    {
-        if (diveTrailObj == null) return;
-        diveTrailObj.SetActive(active);
-        if (active)
-        {
-            AnimatorResetUtility.TryRebindAndEvaluate(diveTrailAnim);
-        }
-    }
-
-    /// <summary>
-    /// Spawns and returns the pooled Desolate Dive landing shockwave instance anchored at the player's feet.
-    /// </summary>
-    /// <param name="groundSurfaceY">Optional exact ground surface Y to anchor the shockwave flush with the floor.</param>
-    /// <returns>Spawned shockwave GameObject, or <c>null</c> when the prefab is unassigned.</returns>
-    public GameObject PlayDiveShockwaveVfx(float? groundSurfaceY = null)
-    {
-        if (diveShockwavePrefab == null) return null;
+        GameObject prefab = (tier == Player_Abilities.SpellTier.Upgraded && cataclysmShockwavePrefab != null)
+            ? cataclysmShockwavePrefab
+            : starfallShockwavePrefab;
+        if (prefab == null) return null;
 
         Vector3 baseFeetPos = player != null ? player.GetFeetPosition() : transform.position;
         if (groundSurfaceY.HasValue)
@@ -473,78 +611,75 @@ public class Player_VFX : MonoBehaviour
             baseFeetPos.y = groundSurfaceY.Value;
         }
 
-        Vector3 spawnPos = baseFeetPos + diveShockwaveOffset;
-        return SpawnPooledVfx(diveShockwavePrefab, spawnPos, Quaternion.identity);
+        Vector3 spawnPos = baseFeetPos + starfallShockwaveOffset;
+        return SpawnPooledVfx(prefab, spawnPos, Quaternion.identity);
     }
 
     /// <summary>
-    /// Updates both the Super Dash charge overlay orientation and crystal arch wave VFX.
+    /// Spawns the pooled Abyssal Cataclysm Wave 2 Mega Pillar shockwave at Frame 7 of <c>playerCataclysmLand</c>.
     /// </summary>
-    /// <param name="charging"><c>true</c> while charging Super Dash; <c>false</c> to stop/shrink.</param>
-    /// <param name="isWallCharge"><c>true</c> when charging while clinging to a wall.</param>
-    public void SetSuperDashCharging(bool charging, bool isWallCharge = false)
+    public GameObject PlayCataclysmMegaWaveVfx(float? groundSurfaceY = null)
+    {
+        if (cataclysmMegaWavePrefab == null) return null;
+
+        Vector3 baseFeetPos = player != null ? player.GetFeetPosition() : transform.position;
+        if (groundSurfaceY.HasValue)
+        {
+            baseFeetPos.y = groundSurfaceY.Value;
+        }
+
+        Vector3 spawnPos = baseFeetPos + starfallShockwaveOffset;
+        return SpawnPooledVfx(cataclysmMegaWavePrefab, spawnPos, Quaternion.identity);
+    }
+
+    /// <summary>
+    /// Updates both the Astral Surge charge overlay orientation and crystal arch wave VFX.
+    /// </summary>
+    public void SetAstralSurgeCharging(bool charging, bool isWallCharge = false)
     {
         crystalVfx.SetCharging(charging, isWallCharge);
 
-        if (superDashChargeObj == null) return;
+        if (astralSurgeChargeObj == null) return;
 
         if (charging && isWallCharge)
         {
-            superDashChargeObj.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.right);
-            superDashChargeObj.transform.localPosition = superDashChargeWallOffset;
+            astralSurgeChargeObj.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.right);
+            astralSurgeChargeObj.transform.localPosition = astralSurgeChargeWallOffset;
         }
         else
         {
-            superDashChargeObj.transform.localRotation = initialChargeLocalRot;
-            superDashChargeObj.transform.localPosition = initialChargeLocalPos;
+            astralSurgeChargeObj.transform.localRotation = initialChargeLocalRot;
+            astralSurgeChargeObj.transform.localPosition = initialChargeLocalPos;
         }
 
-        superDashChargeObj.SetActive(charging);
+        astralSurgeChargeObj.SetActive(charging);
     }
 
-    /// <summary>
-    /// Enables or disables the active Super Dash speed trail child object.
-    /// </summary>
-    /// <param name="active"><c>true</c> while flying in Super Dash; <c>false</c> on exit.</param>
-    public void SetSuperDashTrail(bool active)
+    /// <summary>Enables or disables the active Astral Surge speed trail child object.</summary>
+    public void SetAstralSurgeTrail(bool active)
     {
-        if (superDashTrailObj != null)
+        if (astralSurgeTrailObj != null)
         {
-            superDashTrailObj.SetActive(active);
+            astralSurgeTrailObj.SetActive(active);
         }
     }
 
-    /// <summary>
-    /// Spawns the Super Dash launch burst VFX oriented to <paramref name="facingDir"/>.
-    /// </summary>
-    /// <param name="position">Base player world position.</param>
-    /// <param name="rotation">Base player world rotation.</param>
-    /// <param name="facingDir">Launch horizontal direction (+1 right, -1 left).</param>
-    public void PlaySuperDashBurstVfx(Vector3 position, Quaternion rotation, int facingDir)
+    /// <summary>Spawns the Astral Surge launch burst VFX oriented to <paramref name="facingDir"/>.</summary>
+    public void PlayAstralSurgeBurstVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
-        SpawnDirectionalVfx(superDashBurstPrefab, position, superDashBurstOffset, rotation, facingDir);
+        SpawnDirectionalVfx(astralSurgeBurstPrefab, position, astralSurgeBurstOffset, rotation, facingDir);
     }
 
-    /// <summary>
-    /// Spawns the Super Dash air-brake trail dissipation VFX oriented to <paramref name="facingDir"/>.
-    /// </summary>
-    /// <param name="position">Base player world position.</param>
-    /// <param name="rotation">Base player world rotation.</param>
-    /// <param name="facingDir">Current horizontal facing direction.</param>
-    public void PlaySuperDashTrailEndVfx(Vector3 position, Quaternion rotation, int facingDir)
+    /// <summary>Spawns the Astral Surge air-brake trail dissipation VFX oriented to <paramref name="facingDir"/>.</summary>
+    public void PlayAstralSurgeTrailEndVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
-        SpawnDirectionalVfx(superDashTrailEndPrefab, position, superDashTrailEndOffset, rotation, facingDir);
+        SpawnDirectionalVfx(astralSurgeTrailEndPrefab, position, astralSurgeTrailEndOffset, rotation, facingDir);
     }
 
-    /// <summary>
-    /// Spawns the Super Dash wall-impact crystal break VFX oriented to <paramref name="facingDir"/>.
-    /// </summary>
-    /// <param name="position">Base player world position.</param>
-    /// <param name="rotation">Base player world rotation.</param>
-    /// <param name="facingDir">Impact horizontal facing direction.</param>
-    public void PlaySuperDashBreakVfx(Vector3 position, Quaternion rotation, int facingDir)
+    /// <summary>Spawns the Astral Surge wall-impact crystal break VFX oriented to <paramref name="facingDir"/>.</summary>
+    public void PlayAstralSurgeBreakVfx(Vector3 position, Quaternion rotation, int facingDir)
     {
-        SpawnDirectionalVfx(superDashBreakPrefab, position, superDashBreakOffset, rotation, facingDir);
+        SpawnDirectionalVfx(astralSurgeBreakPrefab, position, astralSurgeBreakOffset, rotation, facingDir);
     }
 
     private void SpawnDirectionalVfx(GameObject prefab, Vector3 position, Vector3 offset, Quaternion rotation, int facingDir)

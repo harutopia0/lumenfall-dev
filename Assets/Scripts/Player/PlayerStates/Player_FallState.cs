@@ -56,9 +56,9 @@ public class Player_FallState : Player_AiredState
             return;
         }
 
-        if (player.wallDetected)
+        if (player.wallDetected && (player.abilities == null || player.abilities.HasBriarGrip))
         {
-            stateMachine.ChangeState(player.wallSlideState);
+            stateMachine.ChangeState(player.briarClingState);
         }
     }
 
@@ -82,10 +82,10 @@ public class Player_FallState : Player_AiredState
             return true;
         }
 
-        if (input.Player.Jump.WasPressedThisFrame() && player.canDoubleJump)
+        if (input.Player.Jump.WasPressedThisFrame() && player.canSeraphJump && (player.abilities == null || player.abilities.HasSeraphWings))
         {
             player.jumpBufferTimer = 0;
-            stateMachine.ChangeState(player.doubleJumpState);
+            stateMachine.ChangeState(player.seraphJumpState);
             return true;
         }
 

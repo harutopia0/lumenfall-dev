@@ -25,8 +25,8 @@ public class Player_GroundedState : PlayerState
         base.Enter();
 
         wasUpHeld = player.moveInput.y > 0.5f;
-        player.canAirDash = true;
-        player.canDoubleJump = true;
+        player.canAirGaleStep = true;
+        player.canSeraphJump = true;
         player.ResetFallTimer();
 
     }
@@ -63,10 +63,10 @@ public class Player_GroundedState : PlayerState
         }
 
         if (input.Player.Focus.WasPressedThisFrame()
-            && player.soul != null
-            && player.soul.HasEnoughSoul(player.soul.FocusSoulCost))
+            && player.lumen != null
+            && player.lumen.HasEnoughLumen(player.lumen.MendLumenCost))
         {
-            stateMachine.ChangeState(player.focusChargeState);
+            stateMachine.ChangeState(player.lumenMendChargeState);
             return;
         }
 
@@ -84,14 +84,15 @@ public class Player_GroundedState : PlayerState
             return;
         }
 
-        if (input.Player.Attack.WasPerformedThisFrame() && player.CanSlash())
+        if (player.TryConsumeBufferedSlash())
         {
-            stateMachine.ChangeState(player.slashState);
+            stateMachine.ChangeState(player.bladeSlashState);
+            return;
         }
 
-        if (input.Player.SuperDash.WasPressedThisFrame())
+        if (input.Player.SuperDash.WasPressedThisFrame() && (player.abilities == null || player.abilities.HasAstralSurge))
         {
-            stateMachine.ChangeState(player.superDashChargeState);
+            stateMachine.ChangeState(player.astralSurgeChargeState);
             return;
         }
     }

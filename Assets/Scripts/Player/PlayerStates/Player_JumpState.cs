@@ -43,9 +43,9 @@ public class Player_JumpState : Player_AiredState
 
         if (stateMachine.currentState != this) return;
 
-        if (input.Player.Jump.WasPressedThisFrame() && player.canDoubleJump)
+        if (input.Player.Jump.WasPressedThisFrame() && player.canSeraphJump && (player.abilities == null || player.abilities.HasSeraphWings))
         {
-            stateMachine.ChangeState(player.doubleJumpState);
+            stateMachine.ChangeState(player.seraphJumpState);
             return;
         }
 

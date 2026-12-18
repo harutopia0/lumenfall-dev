@@ -17,7 +17,7 @@ public class Player_RestBenchState : PlayerState
     private const float WakeUpDuration = 0.35f;
     private const float MinRestInputDelay = 0.25f;
 
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     /// <summary>When true, enters directly into the resting idle pose (used on bench respawn after death).</summary>
     public bool RespawnResting { get; set; }

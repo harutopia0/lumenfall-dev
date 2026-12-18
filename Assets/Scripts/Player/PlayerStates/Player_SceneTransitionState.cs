@@ -20,12 +20,6 @@ public class Player_SceneTransitionState : PlayerState
     public const float DoorEnterDelay = 0.4f;
     public const float DoorWalkOutDuration = 0.33f;
 
-    private const float PitApexClearance = 1.6f;
-    private const float PitRimClearOffset = 0.1f;
-    private const float PitDefaultClimb = 4.5f;
-    private const float PitMaxHorSpeed = 10.5f;
-    private const float PitPostFadeLaunchDelay = 0.05f;
-
     public enum HeroTransitionPhase
     {
         Inactive,
@@ -35,17 +29,13 @@ public class Player_SceneTransitionState : PlayerState
         DroppingDown
     }
 
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     public HeroTransitionPhase Phase { get; private set; } = HeroTransitionPhase.Inactive;
 
     private Vector2 activeVelocity;
     private bool maintainVelocity;
     private float dropHorizontalSpeed;
-    private bool pitAscentHorizontalLocked;
-    private float pitRimClearY;
-    private float savedLinearDamping;
-    private bool linearDampingOverridden;
     private SpriteRenderer cachedRenderer;
     private bool animIdle;
     private bool animRun;
@@ -76,12 +66,7 @@ public class Player_SceneTransitionState : PlayerState
     public override void Exit()
     {
         maintainVelocity = false;
-        pitAscentHorizontalLocked = false;
-        if (linearDampingOverridden && rb != null)
-        {
-            rb.linearDamping = savedLinearDamping;
-            linearDampingOverridden = false;
-        }
+        dropHorizontalSpeed = 0f;
         Phase = HeroTransitionPhase.Inactive;
         ClearTransitionAnim();
 
@@ -109,14 +94,8 @@ public class Player_SceneTransitionState : PlayerState
         }
         else if (Phase == HeroTransitionPhase.DroppingDown)
         {
-            if (pitAscentHorizontalLocked && (player.transform.position.y >= pitRimClearY || rb.linearVelocity.y <= 0f))
-            {
-                pitAscentHorizontalLocked = false;
-            }
-
-            float vx = pitAscentHorizontalLocked ? 0f : dropHorizontalSpeed;
             float clampedY = Mathf.Max(rb.linearVelocity.y, -player.maxFallSpeed);
-            rb.linearVelocity = new Vector2(vx, clampedY);
+            rb.linearVelocity = new Vector2(dropHorizontalSpeed, clampedY);
         }
     }
 
@@ -151,7 +130,8 @@ public class Player_SceneTransitionState : PlayerState
                 break;
 
             case GatePosition.Top:
-                activeVelocity = new Vector2(0f, MinJumpSpeed);
+                float upSpeed = Mathf.Max(MinJumpSpeed, rb.linearVelocity.y + MinJumpSpeed);
+                activeVelocity = new Vector2(0f, upSpeed);
                 rb.gravityScale = 0f;
                 SetTransitionAnim(midAir: true);
                 break;
@@ -159,8 +139,8 @@ public class Player_SceneTransitionState : PlayerState
             case GatePosition.Bottom:
                 float downSpeed = rb.linearVelocity.y < 0f ? rb.linearVelocity.y : SpeedToEnterSceneDown;
                 activeVelocity = new Vector2(0f, downSpeed);
-                rb.gravityScale = player.defaultGravityScale;
-                SetTransitionAnim(midAir: true, dive: player.ExitedDive);
+                rb.gravityScale = 0f;
+                SetTransitionAnim(midAir: true, dive: player.ExitedStarfall);
                 break;
 
             case GatePosition.Door:
@@ -172,22 +152,23 @@ public class Player_SceneTransitionState : PlayerState
                 break;
         }
 
-        if (player.ExitedSuperDashing && (leaveDirection == GatePosition.Left || leaveDirection == GatePosition.Right))
+        if (player.ExitedAstralSurging && (leaveDirection == GatePosition.Left || leaveDirection == GatePosition.Right))
         {
             float dir = leaveDirection == GatePosition.Right ? 1f : -1f;
-            activeVelocity = new Vector2(dir * player.superDashSpeed, 0f);
+            activeVelocity = new Vector2(dir * player.astralSurgeSpeed, 0f);
             rb.gravityScale = 0f;
             SetTransitionAnim(superDash: true);
-            player.playerVfx?.SetSuperDashTrail(true);
-            player.playerAudio?.SetSuperDashFlightLoop(true);
+            player.playerVfx?.SetAstralSurgeTrail(true);
+            player.playerAudio?.SetAstralSurgeFlightLoop(true);
         }
-        else if (player.ExitedDive && leaveDirection == GatePosition.Bottom)
+        else if (player.ExitedStarfall && leaveDirection == GatePosition.Bottom)
         {
-            float diveSpeed = player.spells != null ? player.spells.DiveFallSpeed : SpeedToEnterSceneDown;
+            float diveSpeed = player.spells != null ? player.spells.StarfallPlungeSpeed : SpeedToEnterSceneDown;
             activeVelocity = new Vector2(0f, diveSpeed);
             rb.gravityScale = 0f;
             SetTransitionAnim(dive: true);
-            player.playerVfx?.SetDiveTrailVfx(true);
+            Player_Abilities.SpellTier activeTier = player.spells != null ? player.spells.ActiveSpellTier : Player_Abilities.SpellTier.Base;
+            player.playerVfx?.SetStarfallTrailVfx(true, activeTier);
         }
 
         rb.linearVelocity = activeVelocity;
@@ -202,9 +183,9 @@ public class Player_SceneTransitionState : PlayerState
         maintainVelocity = false;
         rb.gravityScale = 0f;
         rb.linearVelocity = Vector2.zero;
-        player.playerVfx?.SetSuperDashTrail(false);
-        player.playerAudio?.SetSuperDashFlightLoop(false);
-        player.playerVfx?.SetDiveTrailVfx(false);
+        player.playerVfx?.SetAstralSurgeTrail(false);
+        player.playerAudio?.SetAstralSurgeFlightLoop(false);
+        player.playerVfx?.SetStarfallTrailVfx(false);
     }
 
     /// <summary>
@@ -235,7 +216,7 @@ public class Player_SceneTransitionState : PlayerState
                 float y = ResolveHorizontalEntryY(enterGate, groundY, gateWorld.y);
                 targetPos = new Vector2(x, y);
                 player.SetFacing(FacingDirection.Right);
-                SetTransitionAnim(superDash: player.ExitedSuperDashing, run: !player.ExitedSuperDashing);
+                SetTransitionAnim(superDash: player.ExitedAstralSurging, run: !player.ExitedAstralSurging);
                 break;
             }
 
@@ -247,7 +228,7 @@ public class Player_SceneTransitionState : PlayerState
                 float y = ResolveHorizontalEntryY(enterGate, groundY, gateWorld.y);
                 targetPos = new Vector2(x, y);
                 player.SetFacing(FacingDirection.Left);
-                SetTransitionAnim(superDash: player.ExitedSuperDashing, run: !player.ExitedSuperDashing);
+                SetTransitionAnim(superDash: player.ExitedAstralSurging, run: !player.ExitedAstralSurging);
                 break;
             }
 
@@ -264,11 +245,7 @@ public class Player_SceneTransitionState : PlayerState
 
             case GatePosition.Bottom:
             {
-                targetPos = new Vector2(gateWorld.x + enterGate.entryOffset.x, gateWorld.y + enterGate.entryOffset.y);
-                if (cachedRenderer != null)
-                {
-                    cachedRenderer.enabled = false;
-                }
+                targetPos = new Vector2(gateWorld.x + enterGate.entryOffset.x, gateWorld.y + enterGate.entryOffset.y + 3f);
 
                 if (enterGate.alwaysEnterRight)
                 {
@@ -277,14 +254,6 @@ public class Player_SceneTransitionState : PlayerState
                 else if (enterGate.alwaysEnterLeft)
                 {
                     player.SetFacing(FacingDirection.Left);
-                }
-                else if (enterGate.respawnMarker != null)
-                {
-                    float dx = enterGate.respawnMarker.position.x - targetPos.x;
-                    if (Mathf.Abs(dx) > 0.1f)
-                    {
-                        player.SetFacing(dx >= 0f ? FacingDirection.Right : FacingDirection.Left);
-                    }
                 }
 
                 SetTransitionAnim(midAir: true);
@@ -354,13 +323,13 @@ public class Player_SceneTransitionState : PlayerState
                     float dir = gatePos == GatePosition.Left ? 1f : -1f;
                     player.SetFacing(dir > 0f ? FacingDirection.Right : FacingDirection.Left);
 
-                    if (player.ExitedSuperDashing)
+                    if (player.ExitedAstralSurging)
                     {
-                        player.ExitedSuperDashing = false;
+                        player.ExitedAstralSurging = false;
                         keepCurrentState = true;
-                        player.EnterCarryoverSuperDash();
+                        player.EnterCarryoverAstralSurge();
                         yield return new WaitForSeconds(SuperDashEnterDuration);
-                        nextState = player.superDashState;
+                        nextState = player.astralSurgeState;
                         break;
                     }
 
@@ -409,20 +378,21 @@ public class Player_SceneTransitionState : PlayerState
                         player.ForceHardLandOnEntry = true;
                     }
 
-                    if (player.ExitedDive)
+                    if (player.ExitedStarfall)
                     {
-                        player.ExitedDive = false;
+                        player.ExitedStarfall = false;
                         keepCurrentState = true;
-                        player.EnterCarryoverDiveFall();
+                        player.EnterCarryoverStarfall();
                         yield return new WaitForSeconds(0.25f);
-                        nextState = player.diveFallState;
+                        nextState = player.starfallPlungeState;
                         break;
                     }
 
-                    Phase = HeroTransitionPhase.EnteringScene;
+                    dropHorizontalSpeed = 0f;
+                    maintainVelocity = false;
+                    Phase = HeroTransitionPhase.DroppingDown;
                     SetTransitionAnim(midAir: true);
                     rb.gravityScale = player.defaultGravityScale;
-                    maintainVelocity = false;
                     rb.linearVelocity = new Vector2(0f, SpeedToEnterSceneDown);
 
                     float elapsed = 0f;
@@ -451,62 +421,38 @@ public class Player_SceneTransitionState : PlayerState
                         yield return new WaitForSeconds(waitTime);
                     }
 
-                    float startX = player.transform.position.x;
-                    float startY = player.transform.position.y;
-                    float gravity = Mathf.Max(1f, Mathf.Abs(Physics2D.gravity.y * player.defaultGravityScale));
-                    float launchVy;
-
-                    if (enterGate != null && enterGate.respawnMarker != null)
-                    {
-                        float ledgeY = enterGate.respawnMarker.position.y;
-                        float targetX = enterGate.respawnMarker.position.x;
-                        float apexY = Mathf.Max(startY + PitDefaultClimb, ledgeY + PitApexClearance);
-                        pitRimClearY = ledgeY - PitRimClearOffset;
-                        float climbHeight = Mathf.Max(1.5f, apexY - startY);
-                        launchVy = Mathf.Sqrt(2f * gravity * climbHeight);
-
-                        float tRimUp = Mathf.Sqrt(2f * Mathf.Max(0.25f, apexY - pitRimClearY) / gravity);
-                        float tRimDown = Mathf.Sqrt(2f * Mathf.Max(0.25f, apexY - ledgeY) / gravity);
-                        float arcTime = Mathf.Max(0.25f, tRimUp + tRimDown);
-                        float dx = targetX - startX;
-                        float dir = Mathf.Abs(dx) > 0.1f ? Mathf.Sign(dx) : player.facingDir;
-                        player.SetFacing(dir >= 0f ? FacingDirection.Right : FacingDirection.Left);
-                        dropHorizontalSpeed = dir * Mathf.Clamp(Mathf.Abs(dx) / arcTime, SpeedToEnterSceneHor, PitMaxHorSpeed);
-                    }
-                    else
-                    {
-                        pitRimClearY = startY + PitDefaultClimb * 0.55f;
-                        launchVy = Mathf.Sqrt(2f * gravity * PitDefaultClimb);
-                        dropHorizontalSpeed = player.facingDir * SpeedToEnterSceneHor;
-                    }
-
                     onFadeInStart?.Invoke();
 
-                    yield return new WaitForSeconds(PitPostFadeLaunchDelay);
+                    float dir = player.facingDir >= 0 ? 1f : -1f;
+                    activeVelocity = new Vector2(dir * SpeedToEnterSceneHor, SpeedToEnterSceneUp);
+                    dropHorizontalSpeed = activeVelocity.x;
 
-                    if (cachedRenderer != null)
+                    Vector3 gateWorld = enterGate != null ? enterGate.transform.position : player.transform.position;
+                    Vector2 entryOffset = enterGate != null ? enterGate.entryOffset : Vector2.zero;
+                    Vector2 spawnPos = new Vector2(gateWorld.x + entryOffset.x, gateWorld.y + entryOffset.y + 3f);
+                    player.transform.position = new Vector3(spawnPos.x, spawnPos.y, player.transform.position.z);
+                    if (rb != null)
                     {
-                        cachedRenderer.enabled = true;
+                        rb.position = spawnPos;
+                        Physics2D.SyncTransforms();
                     }
 
-                    if (!linearDampingOverridden)
-                    {
-                        savedLinearDamping = rb.linearDamping;
-                        linearDampingOverridden = true;
-                    }
-                    rb.linearDamping = 0f;
+                    Phase = HeroTransitionPhase.EnteringScene;
+                    maintainVelocity = true;
+                    rb.gravityScale = 0f;
+                    SetTransitionAnim(midAir: true);
+                    rb.linearVelocity = activeVelocity;
+                    anim?.SetFloat("yVelocity", SpeedToEnterSceneUp);
+
+                    yield return new WaitForSeconds(TimeToEnterSceneBot);
 
                     maintainVelocity = false;
-                    pitAscentHorizontalLocked = true;
                     Phase = HeroTransitionPhase.DroppingDown;
-                    SetTransitionAnim(midAir: true);
                     rb.gravityScale = player.defaultGravityScale;
-                    rb.linearVelocity = new Vector2(0f, launchVy);
-                    anim?.SetFloat("yVelocity", launchVy);
 
                     float elapsed = 0f;
-                    const float maxDropWait = 2.5f;
-                    while (elapsed < maxDropWait && !(player.groundDetected && rb.linearVelocity.y <= 0.05f && !pitAscentHorizontalLocked))
+                    const float maxDropWait = 1.5f;
+                    while (elapsed < maxDropWait && !(player.groundDetected && rb.linearVelocity.y <= 0.05f))
                     {
                         elapsed += Time.deltaTime;
                         yield return null;
@@ -571,12 +517,7 @@ public class Player_SceneTransitionState : PlayerState
             }
 
             maintainVelocity = false;
-            pitAscentHorizontalLocked = false;
-            if (linearDampingOverridden && rb != null)
-            {
-                rb.linearDamping = savedLinearDamping;
-                linearDampingOverridden = false;
-            }
+            dropHorizontalSpeed = 0f;
             if (!keepCurrentState && rb != null)
             {
                 rb.gravityScale = player.defaultGravityScale;
@@ -588,9 +529,9 @@ public class Player_SceneTransitionState : PlayerState
 
     private float ResolveHorizontalEntryY(TransitionPoint enterGate, float groundY, float gateWorldY)
     {
-        if (!player.ExitedSuperDashing) return groundY;
+        if (!player.ExitedAstralSurging) return groundY;
 
-        float desiredY = Mathf.Max(groundY, gateWorldY + player.ExitedSuperDashRelativeY);
+        float desiredY = Mathf.Max(groundY, gateWorldY + player.ExitedAstralSurgeRelativeY);
         if (enterGate.TryGetComponent<Collider2D>(out var gateCol))
         {
             float minY = Mathf.Max(groundY, gateCol.bounds.min.y + player.GetColliderFeetOffset());
@@ -614,8 +555,8 @@ public class Player_SceneTransitionState : PlayerState
         anim.SetBool("idle", idle);
         anim.SetBool("run", run);
         anim.SetBool("isMidAir", midAir);
-        anim.SetBool("superDash", superDash);
-        anim.SetBool("diveFall", dive);
+        anim.SetBool("astralSurge", superDash);
+        anim.SetBool("starfallPlunge", dive);
     }
 
     private void ClearTransitionAnim()
@@ -625,8 +566,8 @@ public class Player_SceneTransitionState : PlayerState
         if (animIdle) anim.SetBool("idle", false);
         if (animRun) anim.SetBool("run", false);
         if (animMidAir) anim.SetBool("isMidAir", false);
-        if (animSuperDash) anim.SetBool("superDash", false);
-        if (animDive) anim.SetBool("diveFall", false);
+        if (animSuperDash) anim.SetBool("astralSurge", false);
+        if (animDive) anim.SetBool("starfallPlunge", false);
 
         animIdle = false;
         animRun = false;

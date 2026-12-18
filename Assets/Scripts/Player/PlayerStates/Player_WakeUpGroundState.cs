@@ -32,7 +32,7 @@ public class Player_WakeUpGroundState : PlayerState
     /// <summary>
     /// Gets whether dashing is permitted during opening wake-up; always <c>false</c>.
     /// </summary>
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     /// <summary>
     /// Initializes a new opening wake-up state instance.

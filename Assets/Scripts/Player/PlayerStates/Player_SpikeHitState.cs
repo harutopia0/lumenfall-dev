@@ -10,7 +10,7 @@ public class Player_SpikeHitState : PlayerState
     /// <summary>
     /// Gets whether dashing is permitted during hazard respawn; always <c>false</c>.
     /// </summary>
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     private enum Phase
     {

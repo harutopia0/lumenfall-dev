@@ -9,7 +9,7 @@ public class Player_HardLandState : PlayerState
     /// <summary>
     /// Gets whether dashing is permitted during hard-land recovery; always <c>false</c>.
     /// </summary>
-    public override bool CanDashDuringState => false;
+    public override bool CanGaleStepDuringState => false;
 
     /// <summary>
     /// Initializes a new hard-landing state instance.
