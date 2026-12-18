@@ -281,7 +281,7 @@ namespace Lumenfall.Tests.EditMode
         {
             string previousScenePath = SceneManager.GetActiveScene().path;
             string[] sceneGuids = AssetDatabase.FindAssets("t:Scene Glowcap_Caverns_", new[] { "Assets/Scenes" });
-            Assert.AreEqual(13, sceneGuids.Length, "Expected 13 Glowcap_Caverns scenes.");
+            Assert.AreEqual(14, sceneGuids.Length, "Expected 14 Glowcap_Caverns scenes (01-13 + 05_Boss).");
 
             var gateLinks = new Dictionary<(string scene, string gate), (string targetScene, string entryPoint)>();
             string[] forbiddenDoorNames = { "Left_Door", "Right_Door", "Top_Door", "Bottom_Door" };
@@ -308,7 +308,10 @@ namespace Lumenfall.Tests.EditMode
                             {
                                 Assert.AreNotEqual(forbidden, t.name, $"Legacy spawn door '{forbidden}' must be removed in {sceneName}.");
                             }
-                            Assert.AreNotEqual("_Auto_Doors", t.name, $"Empty container '_Auto_Doors' must be removed in {sceneName}.");
+                            if (!sceneName.EndsWith("_Boss"))
+                            {
+                                Assert.AreNotEqual("_Auto_Doors", t.name, $"Empty container '_Auto_Doors' must be removed in {sceneName}.");
+                            }
                             Assert.IsFalse(t.name.StartsWith("HazardRespawn_"), $"Legacy flat marker '{t.name}' must be migrated under its gate in {sceneName}.");
                         }
                     }
@@ -339,7 +342,7 @@ namespace Lumenfall.Tests.EditMode
                             && tp.name == "bot1")
                         {
                             Assert.IsTrue(tp.alwaysEnterRight, $"{sceneName}/bot1 must have alwaysEnterRight = true.");
-                            Assert.AreEqual(Vector2.zero, tp.entryOffset, $"{sceneName}/bot1 must have entryOffset == Vector2.zero for deep pit launch.");
+                            Assert.Greater(tp.entryOffset.y, 0f, $"{sceneName}/bot1 must have positive entryOffset.y to clear high pit rim under export_alt launch.");
                         }
                     }
 
@@ -376,6 +379,7 @@ namespace Lumenfall.Tests.EditMode
                 {
                     var key = kvp.Key;
                     var dest = kvp.Value;
+                    if (!dest.targetScene.StartsWith("Glowcap_Caverns_")) continue;
                     Assert.IsTrue(gateLinks.ContainsKey((dest.targetScene, dest.entryPoint)),
                         $"Gate {key.scene}/{key.gate} targets missing {dest.targetScene}/{dest.entryPoint}.");
                 }

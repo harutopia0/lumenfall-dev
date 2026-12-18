@@ -800,6 +800,88 @@ namespace Lumenfall.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator CameraLockArea_ExplicitPerEdgeBounds_LocksBottomOnlyAndInheritsOuterRoomX()
+        {
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Main Camera.prefab");
+            Assert.IsNotNull(camPrefab, "Missing Assets/Prefabs/Main Camera.prefab");
+
+            CreateGroundFloor(new Vector2(40f, 19.5f), new Vector2(40f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(40f, 21.5f, 0f));
+            yield return WaitForGroundDetection(player);
+            CameraController camCtrl = CameraController.HasInstance
+                ? CameraController.Instance
+                : Object.Instantiate(camPrefab).GetComponent<CameraController>();
+            if (camCtrl.gameObject.scene != player.gameObject.scene && !CameraController.HasInstance)
+            {
+                spawnedObjects.Add(camCtrl.gameObject);
+            }
+            Assert.IsNotNull(camCtrl);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+            typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+            typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+
+            try
+            {
+                var roomGo = new GameObject("Zone_Room");
+                spawnedObjects.Add(roomGo);
+                roomGo.transform.position = new Vector3(50f, 40f, 0f);
+                BoxCollider2D roomBox = roomGo.AddComponent<BoxCollider2D>();
+                roomBox.isTrigger = true;
+                roomBox.size = new Vector2(100f, 80f);
+                CameraLockArea zoneRoom = roomGo.AddComponent<CameraLockArea>();
+
+                var thinGo = new GameObject("Lock_ThinFloor");
+                spawnedObjects.Add(thinGo);
+                thinGo.transform.position = new Vector3(40f, 24f, 0f);
+                BoxCollider2D thinBox = thinGo.AddComponent<BoxCollider2D>();
+                thinBox.isTrigger = true;
+                thinBox.size = new Vector2(40f, 8f);
+                CameraLockArea lockThinFloor = thinGo.AddComponent<CameraLockArea>();
+                lockThinFloor.ConfigureExplicitBounds(xMin: -1f, xMax: -1f, yMin: 26.5f, yMax: -1f);
+                lockThinFloor.SetPreventLookDown(true);
+
+                yield return null;
+                camCtrl.ForceSetArea(zoneRoom);
+                camCtrl.AreaResolver.TryGetLockBounds(zoneRoom, camCtrl.Cam, player.transform, camCtrl.CameraDistanceZ,
+                    out float roomXMin, out float roomXMax, out _, out float roomYMax);
+
+                camCtrl.RegisterArea(lockThinFloor);
+                Assert.AreSame(lockThinFloor, camCtrl.AreaResolver.CurrentArea,
+                    "Tier-1 explicit CameraLockArea must override Tier-0 base room zone.");
+
+                Assert.IsTrue(camCtrl.AreaResolver.TryGetLockBounds(lockThinFloor, camCtrl.Cam, player.transform, camCtrl.CameraDistanceZ,
+                    out float thinXMin, out float thinXMax, out float thinYMin, out float thinYMax));
+                Assert.AreEqual(roomXMin, thinXMin, 0.01f, "cameraXMin = -1 must inherit outer room XMin.");
+                Assert.AreEqual(roomXMax, thinXMax, 0.01f, "cameraXMax = -1 must inherit outer room XMax.");
+                Assert.AreEqual(26.5f, thinYMin, 0.01f, "Explicit cameraYMin must lock bottom edge at 26.5.");
+                Assert.AreEqual(roomYMax, thinYMax, 0.01f, "cameraYMax = -1 must inherit outer room YMax.");
+
+                float wait = 0f;
+                while (wait < 1.2f)
+                {
+                    wait += Time.deltaTime;
+                    yield return null;
+                }
+                Assert.GreaterOrEqual(camCtrl.LogicalPosition.y, 26.4f,
+                    "Camera must glide up to explicit cameraYMin = 26.5 so player sits low and thin floor underside stays hidden.");
+
+                camCtrl.UnregisterArea(lockThinFloor);
+                Assert.AreSame(zoneRoom, camCtrl.AreaResolver.CurrentArea,
+                    "Exiting explicit sub-zone must restore base Zone_Room.");
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
+        }
+
         private void PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player)
         {
             Assert.IsTrue(SceneTransitionManager.HasInstance, "Core_Persistent SceneTransitionManager must be active.");

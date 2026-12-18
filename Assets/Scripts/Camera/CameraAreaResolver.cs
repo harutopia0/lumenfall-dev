@@ -26,7 +26,8 @@ public class CameraAreaResolver : MonoBehaviour
         if (target == null) return;
 
         CameraLockArea[] areas = FindObjectsByType<CameraLockArea>();
-        List<CameraLockArea> priorityAreas = null;
+        List<CameraLockArea> tier1Areas = null;
+        List<CameraLockArea> tier2Areas = null;
 
         foreach (CameraLockArea area in areas)
         {
@@ -34,10 +35,16 @@ public class CameraAreaResolver : MonoBehaviour
             if (target.position.x >= area.MinX && target.position.x <= area.MaxX &&
                 target.position.y >= area.MinY && target.position.y <= area.MaxY)
             {
-                if (area.MaxPriority)
+                int tier = GetAreaPriority(area);
+                if (tier == 2)
                 {
-                    priorityAreas ??= new List<CameraLockArea>();
-                    priorityAreas.Add(area);
+                    tier2Areas ??= new List<CameraLockArea>();
+                    tier2Areas.Add(area);
+                }
+                else if (tier == 1)
+                {
+                    tier1Areas ??= new List<CameraLockArea>();
+                    tier1Areas.Add(area);
                 }
                 else
                 {
@@ -46,9 +53,17 @@ public class CameraAreaResolver : MonoBehaviour
             }
         }
 
-        if (priorityAreas != null)
+        if (tier1Areas != null)
         {
-            foreach (CameraLockArea area in priorityAreas)
+            foreach (CameraLockArea area in tier1Areas)
+            {
+                LockToArea(area);
+            }
+        }
+
+        if (tier2Areas != null)
+        {
+            foreach (CameraLockArea area in tier2Areas)
             {
                 LockToArea(area);
             }
@@ -67,7 +82,8 @@ public class CameraAreaResolver : MonoBehaviour
         if (!scene.IsValid() || !scene.isLoaded) return;
 
         CameraLockArea fallbackArea = null;
-        List<CameraLockArea> priorityAreas = null;
+        List<CameraLockArea> tier1Areas = null;
+        List<CameraLockArea> tier2Areas = null;
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
@@ -80,10 +96,16 @@ public class CameraAreaResolver : MonoBehaviour
                 if (position.x >= area.MinX && position.x <= area.MaxX &&
                     position.y >= area.MinY && position.y <= area.MaxY)
                 {
-                    if (area.MaxPriority)
+                    int tier = GetAreaPriority(area);
+                    if (tier == 2)
                     {
-                        priorityAreas ??= new List<CameraLockArea>();
-                        priorityAreas.Add(area);
+                        tier2Areas ??= new List<CameraLockArea>();
+                        tier2Areas.Add(area);
+                    }
+                    else if (tier == 1)
+                    {
+                        tier1Areas ??= new List<CameraLockArea>();
+                        tier1Areas.Add(area);
                     }
                     else
                     {
@@ -93,9 +115,17 @@ public class CameraAreaResolver : MonoBehaviour
             }
         }
 
-        if (priorityAreas != null)
+        if (tier1Areas != null)
         {
-            foreach (CameraLockArea area in priorityAreas)
+            foreach (CameraLockArea area in tier1Areas)
+            {
+                LockToArea(area);
+            }
+        }
+
+        if (tier2Areas != null)
+        {
+            foreach (CameraLockArea area in tier2Areas)
             {
                 LockToArea(area);
             }
@@ -121,7 +151,7 @@ public class CameraAreaResolver : MonoBehaviour
         }
 
         lockZoneList.Add(area);
-        if (currentArea == null || !currentArea.MaxPriority || area.MaxPriority)
+        if (currentArea == null || GetAreaPriority(area) >= GetAreaPriority(currentArea))
         {
             currentArea = area;
             return true;
@@ -204,6 +234,106 @@ public class CameraAreaResolver : MonoBehaviour
 
         ComputeHalfViewport(cam, target, cameraDistanceZ, out float halfWidth, out float halfHeight);
 
+        if (area.UseExplicitCameraBounds)
+        {
+            CameraLockArea outerBase = FindOuterBaseRoomArea(area);
+            float fbXMin, fbXMax, fbYMin, fbYMax;
+            if (outerBase != null)
+            {
+                ComputeBoxLockBounds(outerBase, halfWidth, halfHeight, out fbXMin, out fbXMax, out fbYMin, out fbYMax);
+            }
+            else
+            {
+                ComputeBoxLockBounds(area, halfWidth, halfHeight, out fbXMin, out fbXMax, out fbYMin, out fbYMax);
+            }
+
+            xMin = area.CameraXMin >= 0f ? area.CameraXMin : fbXMin;
+            xMax = area.CameraXMax >= 0f ? area.CameraXMax : fbXMax;
+            if (xMin > xMax)
+            {
+                float centerX = (xMin + xMax) * 0.5f;
+                xMin = centerX;
+                xMax = centerX;
+            }
+
+            if (area.LockYToCenter && area.CameraYMin < 0f && area.CameraYMax < 0f)
+            {
+                float centerY = (area.MinY + area.MaxY) * 0.5f;
+                yMin = centerY;
+                yMax = centerY;
+            }
+            else
+            {
+                yMin = area.CameraYMin >= 0f ? area.CameraYMin : fbYMin;
+                yMax = area.CameraYMax >= 0f ? area.CameraYMax : fbYMax;
+                if (yMin > yMax)
+                {
+                    float centerY = (yMin + yMax) * 0.5f;
+                    yMin = centerY;
+                    yMax = centerY;
+                }
+            }
+
+            return true;
+        }
+
+        ComputeBoxLockBounds(area, halfWidth, halfHeight, out xMin, out xMax, out yMin, out yMax);
+        return true;
+    }
+
+    /// <summary>
+    /// Returns bounds of the outermost base room zone in the stack (or <see cref="CurrentArea"/> if none)
+    /// so smooth transitions into inner sub-zones or boss zones stay clamped inside the outer room without snapping.
+    /// </summary>
+    public bool TryGetOuterSafetyBounds(
+        Camera cam,
+        Transform target,
+        float cameraDistanceZ,
+        out float xMin,
+        out float xMax,
+        out float yMin,
+        out float yMax)
+    {
+        CameraLockArea safetyArea = FindOuterBaseRoomArea(exclude: null);
+        if (safetyArea == null)
+        {
+            safetyArea = currentArea;
+        }
+
+        return TryGetLockBounds(safetyArea, cam, target, cameraDistanceZ, out xMin, out xMax, out yMin, out yMax);
+    }
+
+    private static int GetAreaPriority(CameraLockArea area)
+    {
+        if (area == null) return 0;
+        if (area.MaxPriority) return 2;
+        if (area.UseExplicitCameraBounds) return 1;
+        return 0;
+    }
+
+    private CameraLockArea FindOuterBaseRoomArea(CameraLockArea exclude)
+    {
+        for (int i = 0; i < lockZoneList.Count; i++)
+        {
+            CameraLockArea candidate = lockZoneList[i];
+            if (candidate != null && candidate != exclude && candidate.isActiveAndEnabled && GetAreaPriority(candidate) == 0)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static void ComputeBoxLockBounds(
+        CameraLockArea area,
+        float halfWidth,
+        float halfHeight,
+        out float xMin,
+        out float xMax,
+        out float yMin,
+        out float yMax)
+    {
         xMin = area.MinX + halfWidth;
         xMax = area.MaxX - halfWidth;
         if (xMin > xMax)
@@ -230,40 +360,6 @@ public class CameraAreaResolver : MonoBehaviour
                 yMax = centerY;
             }
         }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Returns bounds of the outermost non-priority zone in the stack (or <see cref="CurrentArea"/> if none)
-    /// so smooth transitions into inner boss zones stay clamped inside the outer room without snapping.
-    /// </summary>
-    public bool TryGetOuterSafetyBounds(
-        Camera cam,
-        Transform target,
-        float cameraDistanceZ,
-        out float xMin,
-        out float xMax,
-        out float yMin,
-        out float yMax)
-    {
-        CameraLockArea safetyArea = null;
-        for (int i = 0; i < lockZoneList.Count; i++)
-        {
-            CameraLockArea candidate = lockZoneList[i];
-            if (candidate != null && candidate.isActiveAndEnabled && !candidate.MaxPriority)
-            {
-                safetyArea = candidate;
-                break;
-            }
-        }
-
-        if (safetyArea == null)
-        {
-            safetyArea = currentArea;
-        }
-
-        return TryGetLockBounds(safetyArea, cam, target, cameraDistanceZ, out xMin, out xMax, out yMin, out yMax);
     }
 
     /// <summary>
@@ -292,15 +388,20 @@ public class CameraAreaResolver : MonoBehaviour
 
     private CameraLockArea ResolveTopPriorityArea()
     {
+        CameraLockArea best = null;
+        int bestTier = -1;
         for (int i = lockZoneList.Count - 1; i >= 0; i--)
         {
-            if (lockZoneList[i].MaxPriority)
+            int tier = GetAreaPriority(lockZoneList[i]);
+            if (tier > bestTier)
             {
-                return lockZoneList[i];
+                bestTier = tier;
+                best = lockZoneList[i];
+                if (bestTier == 2) break;
             }
         }
 
-        return lockZoneList[lockZoneList.Count - 1];
+        return best ?? lockZoneList[lockZoneList.Count - 1];
     }
 
     private static void ComputeHalfViewport(Camera cam, Transform target, float cameraDistanceZ, out float halfWidth, out float halfHeight)
