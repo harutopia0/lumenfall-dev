@@ -15,14 +15,13 @@ public class CameraController : Singleton<CameraController>
     [SerializeField] private Transform target;
 
     [Tooltip("World-space offset applied to the target focus point.")]
-    [SerializeField] private Vector2 targetOffset = new Vector2(0f, 3f);
+    [SerializeField] private Vector2 targetOffset = Vector2.zero;
 
     [Header("2. Smooth Follow (export_alt Parity)")]
     [Tooltip("SmoothDamp time for camera movement toward CameraTarget.")]
     [SerializeField] private float dampTime = 0.15f;
 
-    [Tooltip("Maximum camera follow speed in world units per second.")]
-    [SerializeField] private float maxVelocity = 30f;
+    private const float StartLockedDuration = 0.5f;
 
     [Header("3. Camera Target Tracker")]
     [SerializeField] private CameraTarget cameraTarget = new CameraTarget();
@@ -48,6 +47,7 @@ public class CameraController : Singleton<CameraController>
     private Vector2 velocity;
     private bool hasLogicalPosition;
     private bool isFrozen;
+    private float startLockedTimer;
 
     /// <summary>Gets the attached <see cref="Camera"/> component.</summary>
     public Camera Cam => cam != null ? cam : (cam = GetComponent<Camera>());
@@ -147,7 +147,18 @@ public class CameraController : Singleton<CameraController>
 
         if (areaResolver.TryGetLockBounds(areaResolver.CurrentArea, cam, target, cameraDistanceZ, out float xMin, out float xMax, out float yMin, out float yMax))
         {
-            cameraTarget.EnterLockZone(xMin, xMax, yMin, yMax, GetHeroAimPos(), instant: false);
+            bool instant = startLockedTimer > 0f;
+            cameraTarget.EnterLockZone(xMin, xMax, yMin, yMax, GetHeroAimPos(), instant);
+            if (instant)
+            {
+                Vector2 clamped = new Vector2(
+                    Mathf.Clamp(cameraTarget.Position.x + cameraTarget.XOffset, xMin, xMax),
+                    Mathf.Clamp(cameraTarget.Position.y, yMin, yMax));
+                logicalPosition = clamped;
+                hasLogicalPosition = true;
+                velocity = Vector2.zero;
+                transform.position = new Vector3(clamped.x, clamped.y, cameraDistanceZ);
+            }
         }
     }
 
@@ -182,21 +193,29 @@ public class CameraController : Singleton<CameraController>
 
     /// <summary>
     /// Initializes all overlapping <see cref="CameraLockArea"/> zones in <paramref name="scene"/>
-    /// at <paramref name="position"/> in priority order and snaps the camera to target.
+    /// at <paramref name="position"/> in priority order and optionally snaps the camera to target.
     /// </summary>
-    public void InitializeAreasForScene(Scene scene, Vector2 position)
+    public void InitializeAreasForScene(Scene scene, Vector2 position, bool snap = true)
     {
         EnsureComponents();
         areaResolver.InitializeAreasForPosition(scene, position);
-        SnapToTarget();
+        startLockedTimer = StartLockedDuration;
+        if (snap)
+        {
+            SnapToTarget();
+        }
     }
 
     /// <summary>
     /// Freezes camera tracking in place during scene fade-out so it does not follow the player past room edges.
     /// </summary>
-    public void FreezeInPlace()
+    public void FreezeInPlace(bool freezeTargetAlso = false)
     {
         isFrozen = true;
+        if (freezeTargetAlso)
+        {
+            cameraTarget.FreezeInPlace();
+        }
     }
 
     /// <summary>
@@ -282,12 +301,17 @@ public class CameraController : Singleton<CameraController>
             return;
         }
 
+        if (startLockedTimer > 0f)
+        {
+            startLockedTimer = Mathf.Max(0f, startLockedTimer - deltaTime);
+        }
+
         bool facingRight = player == null || player.facingDir >= 0;
-        bool isDashing = player != null && player.IsDashing;
-        bool isSuperDashing = player != null && player.IsSuperDashing;
-        bool isQuaking = player != null && player.IsDiveFalling;
+        bool isDashing = player != null && player.IsGaleStepping;
+        bool isSuperDashing = player != null && player.IsAstralSurging;
+        bool isQuaking = player != null && player.IsStarfallPlunging;
         bool isTransitioning = player != null && player.IsInSceneTransition;
-        bool isWallSliding = player != null && player.IsWallSliding;
+        bool isWallSliding = player != null && player.IsBriarClinging;
         bool isFalling = targetRb != null && targetRb.linearVelocity.y < -0.5f &&
             (player == null || (!player.groundDetected && !isWallSliding && !isDashing && !isSuperDashing && !isQuaking));
 
@@ -366,8 +390,22 @@ public class CameraController : Singleton<CameraController>
             destination.y = Mathf.Clamp(destination.y, safeYMin, safeYMax);
         }
 
-        float newX = Mathf.SmoothDamp(currentPos.x, destination.x, ref velocity.x, dampTime, maxVelocity, deltaTime);
-        float newY = Mathf.SmoothDamp(currentPos.y, destination.y, ref velocity.y, dampTime, maxVelocity, deltaTime);
+        float newX = Mathf.SmoothDamp(currentPos.x, destination.x, ref velocity.x, dampTime, Mathf.Infinity, deltaTime);
+        float newY;
+        if (isQuaking)
+        {
+            newY = destination.y;
+            velocity.y = 0f;
+        }
+        else if ((cameraTarget.FallStick || cameraTarget.FallCatcher > 0f) && Mathf.Approximately(lookOffset, 0f))
+        {
+            newY = hasLock ? Mathf.Clamp(camY, lockYMin, lockYMax) : camY;
+            velocity.y = 0f;
+        }
+        else
+        {
+            newY = Mathf.SmoothDamp(currentPos.y, destination.y, ref velocity.y, dampTime, Mathf.Infinity, deltaTime);
+        }
 
         if (hasSafetyBounds)
         {

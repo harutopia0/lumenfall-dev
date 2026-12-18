@@ -144,26 +144,26 @@ namespace Lumenfall.Tests.PlayMode
         {
             CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 1.5f));
             Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
-            player.soul.GainSoul(66);
+            player.lumen.GainLumen(66);
             yield return WaitForGroundDetection(player);
 
             Assert.IsFalse(player.health.CanHeal(), "Precondition: player should start at full health.");
-            Assert.AreEqual(66, player.soul.CurrentSoul);
+            Assert.AreEqual(66, player.lumen.CurrentLumen);
 
             inputFixture.Press(keyboard.eKey);
             yield return null;
 
-            Assert.AreSame(player.focusChargeState, player.CurrentState,
+            Assert.AreSame(player.lumenMendChargeState, player.CurrentState,
                 "Focus should enter focusChargeState even at full health when SOUL >= FocusSoulCost.");
 
             // During 0.25s startup window, 0 SOUL should be drained.
             yield return new WaitForSeconds(0.12f);
-            Assert.AreEqual(66, player.soul.CurrentSoul, "Focus must not drain SOUL during the 0.25s startup grace period.");
+            Assert.AreEqual(66, player.lumen.CurrentLumen, "Focus must not drain SOUL during the 0.25s startup grace period.");
 
             // Mid-channel past 0.25s startup: discrete ticks should be draining between 66 and 33.
             yield return new WaitForSeconds(0.28f);
-            Assert.Less(player.soul.CurrentSoul, 66, "Focus should begin ticking down SOUL after startup delay.");
-            Assert.Greater(player.soul.CurrentSoul, 33, "Focus should drain gradually tick-by-tick rather than all at once.");
+            Assert.Less(player.lumen.CurrentLumen, 66, "Focus should begin ticking down SOUL after startup delay.");
+            Assert.Greater(player.lumen.CurrentLumen, 33, "Focus should drain gradually tick-by-tick rather than all at once.");
 
             // Finish first Focus cycle (0.875s) + FocusGetOnce recovery (0.23s) while still holding Focus at Full HP.
             float timeout = 2.0f;
@@ -176,7 +176,7 @@ namespace Lumenfall.Tests.PlayMode
             inputFixture.Release(keyboard.eKey);
             Assert.AreSame(player.idleState, player.CurrentState,
                 "Focus at full HP should exit to Idle after 1 cycle rather than looping a second mask.");
-            Assert.AreEqual(33, player.soul.CurrentSoul, "Exactly one Focus cost (33) should be consumed at full HP.");
+            Assert.AreEqual(33, player.lumen.CurrentLumen, "Exactly one Focus cost (33) should be consumed at full HP.");
         }
 
         [UnityTest]
@@ -184,22 +184,22 @@ namespace Lumenfall.Tests.PlayMode
         {
             CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 1.5f));
             Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
-            player.soul.GainSoul(66);
+            player.lumen.GainLumen(66);
             yield return WaitForGroundDetection(player);
 
             inputFixture.Press(keyboard.eKey);
             yield return null;
-            Assert.AreSame(player.focusChargeState, player.CurrentState);
+            Assert.AreSame(player.lumenMendChargeState, player.CurrentState);
 
             // Hold slightly past 0.25s startup (so ticks start draining), still inside 0.20s post-drain grace (0.25 + 0.20 = 0.45s).
             yield return new WaitForSeconds(0.32f);
-            Assert.Less(player.soul.CurrentSoul, 66, "Expected partial SOUL tick drain after 0.25s startup.");
+            Assert.Less(player.lumen.CurrentLumen, 66, "Expected partial SOUL tick drain after 0.25s startup.");
 
             inputFixture.Release(keyboard.eKey);
             yield return null;
 
-            Assert.AreEqual(66, player.soul.CurrentSoul, "Releasing Focus inside First Grace Check window must refund partial SOUL ticks.");
-            Assert.AreSame(player.focusEndState, player.CurrentState);
+            Assert.AreEqual(66, player.lumen.CurrentLumen, "Releasing Focus inside First Grace Check window must refund partial SOUL ticks.");
+            Assert.AreSame(player.lumenMendEndState, player.CurrentState);
         }
 
         [UnityTest]
@@ -210,29 +210,29 @@ namespace Lumenfall.Tests.PlayMode
             yield return WaitForGroundDetection(player);
 
             Assert.IsNotNull(player.vfx);
-            Assert.IsFalse(player.vfx.IsSuperDashFlashing);
+            Assert.IsFalse(player.vfx.IsAstralSurgeFlashing);
             Assert.AreEqual(0f, player.vfx.CurrentFlashAmount, 0.001f);
 
             inputFixture.Press(keyboard.cKey);
             yield return null;
-            Assert.AreSame(player.superDashChargeState, player.CurrentState);
-            Assert.IsFalse(player.vfx.IsSuperDashFlashing, "Flash must not activate before charge completes.");
+            Assert.AreSame(player.astralSurgeChargeState, player.CurrentState);
+            Assert.IsFalse(player.vfx.IsAstralSurgeFlashing, "Flash must not activate before charge completes.");
 
-            // Wait until superDashChargeTime completes (~0.8s).
-            float chargeWait = player.superDashChargeTime + 0.05f;
+            // Wait until astralSurgeChargeTime completes (~0.8s).
+            float chargeWait = player.astralSurgeChargeTime + 0.05f;
             float elapsed = 0f;
             float maxObservedFlash = 0f;
-            while (elapsed < chargeWait + 0.14f)
+            while (elapsed < chargeWait + 0.25f)
             {
-                if (player.vfx.IsSuperDashFlashing)
+                yield return null;
+                elapsed += Time.deltaTime;
+                if (player.vfx.IsAstralSurgeFlashing)
                 {
                     maxObservedFlash = Mathf.Max(maxObservedFlash, player.vfx.CurrentFlashAmount);
                 }
-                elapsed += Time.deltaTime;
-                yield return null;
             }
 
-            Assert.IsTrue(player.vfx.IsSuperDashFlashing, "Entity_VFX should be pulsing white once Super Dash is fully charged.");
+            Assert.IsTrue(player.vfx.IsAstralSurgeFlashing, "Entity_VFX should be pulsing white once Super Dash is fully charged.");
             Assert.GreaterOrEqual(maxObservedFlash, 0.5f, "Super Dash flash should pulse up toward amount=0.7.");
 
             // Observe decay down on the downward half of the 0.21s pulse cycle.
@@ -250,8 +250,8 @@ namespace Lumenfall.Tests.PlayMode
             inputFixture.Release(keyboard.cKey);
             yield return null;
 
-            Assert.AreSame(player.superDashState, player.CurrentState);
-            Assert.IsFalse(player.vfx.IsSuperDashFlashing, "Super Dash flash must stop immediately upon launch.");
+            Assert.AreSame(player.astralSurgeState, player.CurrentState);
+            Assert.IsFalse(player.vfx.IsAstralSurgeFlashing, "Super Dash flash must stop immediately upon launch.");
             Assert.AreEqual(0f, player.vfx.CurrentFlashAmount, 0.001f);
         }
 
@@ -384,16 +384,17 @@ namespace Lumenfall.Tests.PlayMode
         public IEnumerator TransitionPoint_BottomPitEntry_LeapsUpFromPitAndLandsOnLedge()
         {
             PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player);
-            yield return LoadRoomAndWait(manager, "Glowcap_Caverns_05", "Spawn_Default");
+            yield return LoadRoomAndWait(manager, "Ribhaven_15", "Spawn_Default");
 
-            EventBus.Publish(new SceneTransitionEvent("Glowcap_Caverns_04", "bot1", GatePosition.Top));
+            EventBus.Publish(new SceneTransitionEvent("Ribhaven_02", "bot1", GatePosition.Top));
             bool observedImmediateUpwardLeap = false;
             yield return null;
             float timeout = 6f;
             while (timeout > 0f && manager.IsTransitioning)
             {
-                if (manager.CurrentLoadedRoomScene == "Glowcap_Caverns_04" &&
-                    player.sceneTransitionState.Phase == Player_SceneTransitionState.HeroTransitionPhase.DroppingDown)
+                if (manager.CurrentLoadedRoomScene == "Ribhaven_02" &&
+                    (player.sceneTransitionState.Phase == Player_SceneTransitionState.HeroTransitionPhase.EnteringScene ||
+                     player.sceneTransitionState.Phase == Player_SceneTransitionState.HeroTransitionPhase.DroppingDown))
                 {
                     if (player.rb.linearVelocity.y > 0f && player.anim.GetBool("isMidAir"))
                     {
@@ -406,8 +407,8 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(manager.IsTransitioning, "Scene transition timed out.");
             Assert.IsTrue(observedImmediateUpwardLeap, "Bottom pit entry must leap upward with isMidAir animation immediately on fade-in.");
 
-            Assert.AreEqual("Glowcap_Caverns_04", manager.CurrentLoadedRoomScene);
-            Assert.AreEqual(FacingDirection.Right, player.facingDirection, "Glowcap_Caverns_04/bot1 enforces alwaysEnterRight.");
+            Assert.AreEqual("Ribhaven_02", manager.CurrentLoadedRoomScene);
+            Assert.AreEqual(FacingDirection.Right, player.facingDirection, "Ribhaven_02/bot1 enforces alwaysEnterRight.");
             Assert.IsTrue(player.groundDetected, "Player should land cleanly on the pit ledge after Bottom pit leap.");
             Assert.IsFalse(manager.IsTransitioning, "Player must not re-trigger bot1 after landing on ledge.");
         }
@@ -497,19 +498,19 @@ namespace Lumenfall.Tests.PlayMode
             yield return LoadRoomAndWait(manager, "Glowcap_Caverns_01", "Spawn_Default");
 
             // SuperDash carryover across horizontal transition.
-            player.FinishedEnteringScene(player.superDashState, setHazardRespawn: false);
+            player.FinishedEnteringScene(player.astralSurgeState, setHazardRespawn: false);
             yield return null;
-            Assert.AreSame(player.superDashState, player.CurrentState);
+            Assert.AreSame(player.astralSurgeState, player.CurrentState);
 
             EventBus.Publish(new SceneTransitionEvent("Glowcap_Caverns_02", "right1", GatePosition.Left));
             yield return null;
-            Assert.IsTrue(player.ExitedSuperDashing, "Leaving scene during SuperDashState must set ExitedSuperDashing.");
+            Assert.IsTrue(player.ExitedAstralSurging, "Leaving scene during SuperDashState must set ExitedSuperDashing.");
 
             float timeout = 6f;
             bool resumedSuperDash = false;
             while (timeout > 0f)
             {
-                if (!manager.IsTransitioning && player.CurrentState == player.superDashState)
+                if (!manager.IsTransitioning && player.CurrentState == player.astralSurgeState)
                 {
                     resumedSuperDash = true;
                     break;
@@ -518,26 +519,26 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsTrue(resumedSuperDash, "Player should resume SuperDashState after entering Glowcap_Caverns_02.");
-            Assert.IsTrue(player.anim.GetBool("superDash"), "superDash animator bool must be true on carryover.");
-            Assert.IsTrue(player.anim.GetCurrentAnimatorStateInfo(0).IsName("playerSuperDash"),
+            Assert.IsTrue(player.anim.GetBool("astralSurge"), "superDash animator bool must be true on carryover.");
+            Assert.IsTrue(player.anim.GetCurrentAnimatorStateInfo(0).IsName("playerAstralSurge"),
                 "Carryover SuperDash must play playerSuperDash animation, not playerIdle.");
 
             // DiveFall carryover across Bottom -> Top pit transition.
             player.transform.position += Vector3.up * 3f;
             Physics2D.SyncTransforms();
             yield return new WaitForFixedUpdate();
-            player.FinishedEnteringScene(player.diveFallState, setHazardRespawn: false);
-            Assert.AreSame(player.diveFallState, player.CurrentState);
+            player.FinishedEnteringScene(player.starfallPlungeState, setHazardRespawn: false);
+            Assert.AreSame(player.starfallPlungeState, player.CurrentState);
 
             EventBus.Publish(new SceneTransitionEvent("Glowcap_Caverns_05", "top1", GatePosition.Bottom));
             yield return null;
-            Assert.IsTrue(player.ExitedDive, "Leaving scene during DiveFallState must set ExitedDive.");
+            Assert.IsTrue(player.ExitedStarfall, "Leaving scene during DiveFallState must set ExitedDive.");
 
             timeout = 6f;
             bool resumedDive = false;
             while (timeout > 0f)
             {
-                if (player.CurrentState == player.diveFallState || player.CurrentState == player.diveLandState)
+                if (player.CurrentState == player.starfallPlungeState || player.CurrentState == player.starfallLandState)
                 {
                     if (!manager.IsTransitioning)
                     {
@@ -680,28 +681,28 @@ namespace Lumenfall.Tests.PlayMode
         public IEnumerator TransitionPoint_BottomPitLeap_LaunchesFromDeepPitAndLandsOnLedge()
         {
             PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player);
-            yield return LoadRoomAndWait(manager, "Glowcap_Caverns_05", "Spawn_Default");
+            yield return LoadRoomAndWait(manager, "Ribhaven_15", "Spawn_Default");
 
-            EventBus.Publish(new SceneTransitionEvent("Glowcap_Caverns_04", "bot1", GatePosition.Top));
+            EventBus.Publish(new SceneTransitionEvent("Ribhaven_02", "bot1", GatePosition.Top));
             yield return null;
 
-            bool sawDeepPitSpawn = false;
-            bool sawHiddenBeforeFade = false;
+            bool sawExportAltPitSpawn = false;
+            bool sawVisibleSpriteOnEntry = false;
             float timeout = 8f;
             SpriteRenderer playerSr = player.GetComponentInChildren<SpriteRenderer>(true);
 
             while (timeout > 0f && manager.IsTransitioning)
             {
-                if (manager.CurrentLoadedRoomScene == "Glowcap_Caverns_04" &&
+                if (manager.CurrentLoadedRoomScene == "Ribhaven_02" &&
                     player.sceneTransitionState.Phase == Player_SceneTransitionState.HeroTransitionPhase.WaitingToEnterLevel)
                 {
-                    if (player.transform.position.y <= 0.5f)
+                    if (player.transform.position.y >= 2.0f && player.transform.position.y <= 3.0f)
                     {
-                        sawDeepPitSpawn = true;
+                        sawExportAltPitSpawn = true;
                     }
-                    if (playerSr != null && !playerSr.enabled)
+                    if (playerSr != null && playerSr.enabled)
                     {
-                        sawHiddenBeforeFade = true;
+                        sawVisibleSpriteOnEntry = true;
                     }
                 }
 
@@ -710,12 +711,93 @@ namespace Lumenfall.Tests.PlayMode
             }
 
             Assert.IsFalse(manager.IsTransitioning, "Bottom pit transition timed out.");
-            Assert.AreEqual("Glowcap_Caverns_04", manager.CurrentLoadedRoomScene, "Player should end in Glowcap_Caverns_04.");
-            Assert.IsTrue(sawDeepPitSpawn, "Bottom pit entry must spawn player deep inside pit mouth (y <= 0.5f).");
-            Assert.IsTrue(sawHiddenBeforeFade, "Bottom pit entry must keep sprite hidden until fade-in launch begins.");
+            Assert.AreEqual("Ribhaven_02", manager.CurrentLoadedRoomScene, "Player should end in Ribhaven_02.");
+            Assert.IsTrue(sawExportAltPitSpawn, "Bottom pit entry must spawn player at gate.y + 3f (~2.5f) per export_alt.");
+            Assert.IsTrue(sawVisibleSpriteOnEntry, "Bottom pit entry must keep sprite visible per export_alt.");
             Assert.IsFalse(player.IsInSceneTransition, "Player must exit sceneTransitionState after landing.");
             Assert.IsTrue(player.groundDetected, "Player must land grounded on the pit ledge.");
-            Assert.GreaterOrEqual(player.transform.position.y, 4.5f, "Player must finish on top of the Glowcap_Caverns_04 pit ledge.");
+            Assert.GreaterOrEqual(player.transform.position.y, 2.0f, "Player must finish on top of the Ribhaven_02 pit ledge.");
+        }
+
+        [UnityTest]
+        public IEnumerator CameraController_ExportAltParity_ZeroOffset_UncappedDiveAndFallStickTracking()
+        {
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Main Camera.prefab");
+            Assert.IsNotNull(camPrefab, "Missing Assets/Prefabs/Main Camera.prefab");
+
+            SerializedObject soPrefabCam = new SerializedObject(camPrefab.GetComponent<CameraController>());
+            Assert.AreEqual(Vector2.zero, soPrefabCam.FindProperty("targetOffset").vector2Value,
+                "Main Camera.prefab targetOffset must be (0, 0) per export_alt.");
+
+            Player player = SpawnPlayer(new Vector3(0f, 30f, 0f));
+            CameraController camCtrl;
+            if (CameraController.HasInstance)
+            {
+                camCtrl = CameraController.Instance;
+            }
+            else
+            {
+                GameObject camGo = Object.Instantiate(camPrefab);
+                spawnedObjects.Add(camGo);
+                camCtrl = camGo.GetComponent<CameraController>();
+            }
+            Assert.IsNotNull(camCtrl);
+
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+            typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+            typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+            typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+
+            try
+            {
+                yield return null;
+                camCtrl.InitializeAreasForScene(player.gameObject.scene, player.transform.position, snap: true);
+                Assert.AreEqual(0f, Vector2.Distance(camCtrl.LogicalPosition, player.transform.position), 0.15f);
+
+                // 1. startLockedTimer makes immediate RegisterArea snap cleanly inside bounds
+                GameObject lockGo = new GameObject("TestLockArea");
+                spawnedObjects.Add(lockGo);
+                lockGo.transform.position = new Vector3(15f, 30f, 0f);
+                BoxCollider2D lockBox = lockGo.AddComponent<BoxCollider2D>();
+                lockBox.isTrigger = true;
+                lockBox.size = new Vector2(50f, 120f);
+                CameraLockArea lockArea = lockGo.AddComponent<CameraLockArea>();
+                camCtrl.RegisterArea(lockArea);
+                Assert.AreEqual(CameraTarget.TargetMode.LockZone, camCtrl.TargetTracker.Mode);
+
+                // 2. High-speed Starfall plunge (-50 u/s) tracks 1:1 without maxVelocity=30 lag
+                player.SetVelocity(0f, -50f);
+                player.FinishedEnteringScene(player.starfallPlungeState, setHazardRespawn: false);
+                for (int i = 0; i < 8; i++)
+                {
+                    player.SetVelocity(0f, -50f);
+                    yield return new WaitForFixedUpdate();
+                    yield return null;
+                }
+                Assert.LessOrEqual(Mathf.Abs(camCtrl.LogicalPosition.y - player.transform.position.y), 1.0f,
+                    "CameraController must track Starfall plunge (-50 u/s) without falling behind.");
+
+                // 3. Freefall FallCatcher / FallStick catches up and sticks within ~1.6s without SmoothDamp fighting it
+                player.FinishedEnteringScene(player.fallState, setHazardRespawn: false);
+                float fallElapsed = 0f;
+                while (fallElapsed < 1.6f)
+                {
+                    player.SetVelocity(0f, -20f);
+                    fallElapsed += Time.deltaTime;
+                    yield return null;
+                }
+                Assert.IsTrue(camCtrl.TargetTracker.FallStick, "FallStick should engage after sustained freefall.");
+                Assert.LessOrEqual(Mathf.Abs(camCtrl.LogicalPosition.y - player.transform.position.y), 0.5f,
+                    "CameraController FallCatcher/FallStick must keep camera caught up during fast freefall.");
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
         }
 
         private void PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player)

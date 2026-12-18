@@ -243,7 +243,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         CameraController cameraController = FindAnyObjectByType<CameraController>(FindObjectsInactive.Include);
         if (!evt.PreventCameraFadeOut)
         {
-            cameraController?.FreezeInPlace();
+            cameraController?.FreezeInPlace(freezeTargetAlso: true);
         }
 
         bool activationAllowed = false;
@@ -332,7 +332,14 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         {
             player.PrepareEnterScene(enterGate);
 
-            EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
+            if (cameraController != null)
+            {
+                cameraController.InitializeAreasForScene(newScene, player.transform.position, snap: false);
+            }
+            else
+            {
+                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
+            }
 
             GatePosition enterPos = enterGate.GetGatePosition();
             bool forceDirect = enterPos == GatePosition.Left || enterPos == GatePosition.Right;
@@ -400,7 +407,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         EventBus.Publish(new ResetSemiPersistentRequestedEvent());
 
         CameraController cameraController = FindAnyObjectByType<CameraController>(FindObjectsInactive.Include);
-        cameraController?.FreezeInPlace();
+        cameraController?.FreezeInPlace(freezeTargetAlso: true);
 
         fadeHelper.SetAlpha(0f, true);
         yield return StartCoroutine(fadeHelper.FadeRoutine(0f, 1f, DeathFadeOutDuration));
@@ -443,9 +450,15 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
                 PlayerSpawnResolver.PlacePlayerInScene(SceneData.Instance.RespawnMarkerName, defaultSpawnPointName, newScene);
             }
 
-            EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
-
-            cameraController?.PositionToHero(forceDirect: false);
+            if (cameraController != null)
+            {
+                cameraController.InitializeAreasForScene(newScene, player.transform.position, snap: false);
+                cameraController.PositionToHero(forceDirect: false);
+            }
+            else
+            {
+                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
+            }
         }
 
         EventBus.Publish(new SceneTransitionCompletedEvent(newScene, true));
