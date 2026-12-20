@@ -249,8 +249,14 @@ public class Player_Spells : MonoBehaviour
             Collider2D col = breakFloorBuffer[i];
             if (col == null) continue;
 
-            IBreakable breakable = col.GetComponent<IBreakable>();
-            breakable?.Break(col.bounds.center, Vector2.down);
+            IBreakable breakable = col.GetComponentInParent<IBreakable>();
+            breakable?.TryHit(new BreakHitInfo(
+                BreakAttackSource.StarfallShockwave,
+                ActiveSpellTier,
+                starfallSlamSettings.plungeDamage,
+                col.bounds.center,
+                Vector2.down,
+                gameObject));
         }
     }
 
@@ -262,7 +268,7 @@ public class Player_Spells : MonoBehaviour
         ActiveSpellTier = tier;
         playerVfx.PlayLumenBoltMuzzleVfx(tier);
         playerAudio?.PlayLumenBoltCast();
-        EventBus.Publish(new CameraShakeEvent(lumenBoltSettings.castCameraTrauma));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
         SpawnLumenBoltProjectile();
         return entity != null ? -entity.facingDir * lumenBoltSettings.castRecoilSpeed : 0f;
     }

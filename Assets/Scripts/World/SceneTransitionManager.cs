@@ -331,14 +331,15 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         if (player != null && enterGate != null)
         {
             player.PrepareEnterScene(enterGate);
+            Vector2 areaProbePos = ResolveCameraEntryProbePosition(enterGate, player.transform.position);
 
             if (cameraController != null)
             {
-                cameraController.InitializeAreasForScene(newScene, player.transform.position, snap: false);
+                cameraController.InitializeAreasForScene(newScene, areaProbePos, snap: false);
             }
             else
             {
-                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
+                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, areaProbePos));
             }
 
             GatePosition enterPos = enterGate.GetGatePosition();
@@ -356,6 +357,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
                 evt.EntryDelay,
                 () =>
                 {
+                    cameraController?.ClearStartLockTimer();
                     if (!evt.PreventCameraFadeOut)
                     {
                         StartCoroutine(RunFadeInTrackRoutine());
@@ -469,6 +471,41 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         EventBus.Publish(new RoomFinishedEnteringEvent(newScene, newScene.name));
 
         activeTransitionRoutine = null;
+    }
+
+    /// <summary>
+    /// Resolves an interior probe position inside the destination room so room-edge <see cref="CameraLockArea"/>
+    /// sub-zones lock before fade-in even when the hero spawns outside the gate collider.
+    /// </summary>
+    public static Vector2 ResolveCameraEntryProbePosition(TransitionPoint enterGate, Vector2 playerPos)
+    {
+        if (enterGate == null) return playerPos;
+
+        GatePosition gatePos = enterGate.GetGatePosition();
+        switch (gatePos)
+        {
+            case GatePosition.Left:
+                if (enterGate.TryGetComponent<Collider2D>(out Collider2D leftCol))
+                {
+                    return new Vector2(Mathf.Max(playerPos.x, leftCol.bounds.max.x + 1.5f), playerPos.y);
+                }
+                return new Vector2(enterGate.transform.position.x + enterGate.entryOffset.x + 2.5f, playerPos.y);
+
+            case GatePosition.Right:
+                if (enterGate.TryGetComponent<Collider2D>(out Collider2D rightCol))
+                {
+                    return new Vector2(Mathf.Min(playerPos.x, rightCol.bounds.min.x - 1.5f), playerPos.y);
+                }
+                return new Vector2(enterGate.transform.position.x + enterGate.entryOffset.x - 2.5f, playerPos.y);
+
+            case GatePosition.Top:
+                return new Vector2(playerPos.x, playerPos.y - 2.5f);
+
+            case GatePosition.Bottom:
+            case GatePosition.Door:
+            default:
+                return playerPos;
+        }
     }
 
     private IEnumerator RunFadeInTrackRoutine()

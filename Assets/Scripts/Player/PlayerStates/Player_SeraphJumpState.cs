@@ -1,11 +1,14 @@
 using UnityEngine;
 
 /// <summary>
-/// Executes Seraph Wings mid-air double jump with variable jump-cut and wing burst VFX.
+/// Executes Seraph Wings mid-air double jump matching <c>export_alt</c> <c>DoubleJump()</c>:
+/// brief 0.06s wing-flap startup followed by 0.12s upward hold at <c>18.315 u/s</c> and clean release cut.
 /// </summary>
 public class Player_SeraphJumpState : Player_AiredState
 {
-    private bool isJumpCut;
+    private float elapsed;
+    private bool isHolding;
+    private bool releaseQueued;
 
     public Player_SeraphJumpState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
     {
@@ -15,47 +18,69 @@ public class Player_SeraphJumpState : Player_AiredState
     {
         base.Enter();
 
-        isJumpCut = false;
+        player.CancelPogoBounce();
         player.canSeraphJump = false;
-
-        if (!input.Player.Jump.IsPressed())
-        {
-            isJumpCut = true;
-            player.SetVelocity(rb.linearVelocity.x, player.seraphJumpForce * player.jumpCutMultiplier);
-        }
-        else
-        {
-            player.SetVelocity(rb.linearVelocity.x, player.seraphJumpForce);
-        }
+        elapsed = 0f;
+        isHolding = true;
+        releaseQueued = !input.Player.Jump.IsPressed();
 
         player.playerVfx.PlaySeraphWingsVfx();
         player.playerAudio?.PlaySeraphJump();
     }
 
-    /// <summary>
-    /// Applies jump-cut scaling if Jump is released while still ascending, alongside airborne steering.
-    /// </summary>
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
 
-        if (!isJumpCut && !input.Player.Jump.IsPressed() && rb.linearVelocity.y > 0)
+        if (!input.Player.Jump.IsPressed())
         {
-            isJumpCut = true;
-            player.SetVelocity(rb.linearVelocity.x, rb.linearVelocity.y * player.jumpCutMultiplier);
+            releaseQueued = true;
+        }
+
+        elapsed += Time.fixedDeltaTime;
+
+        if (elapsed <= player.seraphJumpStartupDuration)
+        {
+            return;
+        }
+
+        if (!isHolding) return;
+
+        if (player.ceilingDetected)
+        {
+            isHolding = false;
+            return;
+        }
+
+        if (releaseQueued)
+        {
+            player.SetVelocity(rb.linearVelocity.x, 0f);
+            isHolding = false;
+            return;
+        }
+
+        if (elapsed <= player.seraphJumpStartupDuration + player.seraphJumpHoldDuration)
+        {
+            player.SetVelocity(rb.linearVelocity.x, player.seraphJumpHoldSpeed);
+        }
+        else
+        {
+            isHolding = false;
         }
     }
 
-    /// <summary>
-    /// Transitions into <see cref="Player.fallState"/> once vertical velocity becomes downward.
-    /// </summary>
     public override void Update()
     {
         base.Update();
 
         if (stateMachine.currentState != this) return;
 
-        if (rb.linearVelocity.y < 0)
+        if (!input.Player.Jump.IsPressed())
+        {
+            releaseQueued = true;
+        }
+
+        if (elapsed > player.seraphJumpStartupDuration && !isHolding && rb.linearVelocity.y < 0f)
         {
             stateMachine.ChangeState(player.fallState);
         }

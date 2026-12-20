@@ -3764,13 +3764,13 @@ MonoBehaviour:
   moveSpeed: 10
   jumpForce: 23
   jumpCutMultiplier: 0.35
-  fallGravityMultiplier: 1.45
+  fallGravityMultiplier: 1
   coyoteTime: 0.1
   jumpBufferTime: 0.1
   bigFallTime: 1.1
   hardLandingTime: 0.8
   maxFallSpeed: 20
-  fallRumbleIntensity: 0.25
+  fallRumbleIntensity: 0.015
   wakeUpGroundInputDelay: 1.5
   wakeUpGroundDuration: 1.0555556
   attackCooldown: 0.41
@@ -3780,7 +3780,7 @@ MonoBehaviour:
   umbralVeilCooldown: 1.5
   briarLeapForce: {x: 15, y: 22}
   briarLeapPushOffDuration: 0.15
-  briarClingSpeed: 1.5
+  briarClingSpeed: 8
   briarClingFastSpeed: 12
   seraphJumpForce: 21
   astralSurgeSpeed: 24
@@ -3813,9 +3813,9 @@ Rigidbody2D:
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
   m_Mass: 1
-  m_LinearDamping: 0.1
+  m_LinearDamping: 0
   m_AngularDamping: 0.05
-  m_GravityScale: 4.5
+  m_GravityScale: 4.832
   m_Material: {fileID: 6200000, guid: 2abcaab8c096d1e449db92152278ce03, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
@@ -3884,15 +3884,18 @@ MonoBehaviour:
   boxSizeUp: {x: 3, y: 3.5}
   targetCheckDown: {fileID: 7159473640532227328}
   boxSizeDown: {x: 3, y: 3.5}
-  pogoBounceForce: 13
+  pogoBounceForce: 12
   whatIsTarget:
     serializedVersion: 2
     m_Bits: 256
   whatIsPogoable:
     serializedVersion: 2
     m_Bits: 512
-  recoilPower: {x: 7.2, y: 0}
-  recoilDuration: 0.1
+  whatIsBreakable:
+    serializedVersion: 2
+    m_Bits: 4096
+  recoilPower: {x: 3.75, y: 0}
+  recoilDuration: 0.16
   hitPointCenterBlend: 0.35
   enableTerrainThunk: 1
   whatIsTerrain:
@@ -3935,11 +3938,19 @@ MonoBehaviour:
   maxMasks: 5
   currentMasks: 0
   heavyDamageThreshold: 2
-  invincibilityDuration: 1.5
+  invincibilityDuration: 1.3
+  damageFreezeDown: 0.001
+  damageFreezeWait: 0.25
+  damageFreezeUp: 0.05
+  damageFreezeScale: 0.0001
+  damageRecoilVelocity: {x: 11.5, y: 4.5}
+  damageRecoilDuration: 0.16
+  invulnPulseColor: {r: 1, g: 1, b: 1, a: 1}
+  invulnPulseHalfCycle: 0.1
   normalHitCameraTrauma: 0.25
   heavyHitCameraTrauma: 0.6
-  normalHitStopDuration: 0.06
-  heavyHitStopDuration: 0.16
+  normalHitStopDuration: 0.25
+  heavyHitStopDuration: 0.25
 --- !u!114 &6485653218541675035
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4003,6 +4014,8 @@ MonoBehaviour:
   terrainThunkVfxPrefab: {fileID: 519721695101019617, guid: 0777aaae22f569d4fa4372dcb419c078, type: 3}
   blockHitVfxPrefab: {fileID: 3603990246003191963, guid: dfecec4c81bd106459e817c7d9feb241, type: 3}
   hurtCrackVfxPrefab: {fileID: 6448296720807814013, guid: a80f0ae0408013d4b89e96ab979fa310, type: 3}
+  hurtCrackVfxOffset: {x: 0, y: -0.5, z: 0}
+  hurtGhostDarkVfxPrefab: {fileID: 8738861219672722443, guid: c8e41a9b7d204f6ea31c55d0892b7e14, type: 3}
   deathCrackVfxPrefab: {fileID: 5417301029790216728, guid: de5a8c11b9f1e824aabdf71537c1bc87, type: 3}
   astralSurgeWallHitVfxPrefab: {fileID: 3509714063746389601, guid: cf5e512f641c61c4ea53ab9042395c11, type: 3}
   lumenMendChargeObj: {fileID: 1230014219322147704}
@@ -4151,8 +4164,8 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: a2e569b7ea574dde8bef2b8e0afd1997, type: 3}
     volume: 0.75
-    pitchMin: 0.95
-    pitchMax: 1.05
+    pitchMin: 0.9
+    pitchMax: 1.1
     spatial3D: 0
     cooldown: 0
   seraphJumpCue:
@@ -4167,8 +4180,8 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 50aee2b474ed4a06be24e72d001d8ece, type: 3}
     volume: 0.7
-    pitchMin: 0.95
-    pitchMax: 1.05
+    pitchMin: 0.9
+    pitchMax: 1.1
     spatial3D: 0
     cooldown: 0
   hardLandCue:
@@ -4215,8 +4228,8 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: acfc2236178c47d58ca2ea8265092965, type: 3}
     volume: 0.8
-    pitchMin: 0.95
-    pitchMax: 1.05
+    pitchMin: 0.9
+    pitchMax: 1.1
     spatial3D: 0
     cooldown: 0
   hurtCue:

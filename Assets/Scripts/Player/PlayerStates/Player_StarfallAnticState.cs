@@ -27,7 +27,7 @@ public class Player_StarfallAnticState : PlayerState
         rb.linearVelocity = new Vector2(0f, initialLift);
 
         player.playerVfx.SetStarfallChargeVfx(true);
-        EventBus.Publish(new CameraShakeEvent(spells.StarfallSlam.anticTrauma));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
         player.playerAudio?.PlayStarfallAntic();
     }
 

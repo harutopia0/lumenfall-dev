@@ -80,7 +80,7 @@ public class Player_AstralWailState : PlayerState
                 anim.SetInteger("astralWailPhase", 1);
                 player.spells?.TriggerAstralWailCast(activeTier);
                 bool upgraded = activeTier == Player_Abilities.SpellTier.Upgraded;
-                EventBus.Publish(new CameraShakeEvent(upgraded ? cfg.lv2CameraTrauma : cfg.lv1CameraTrauma));
+                EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Big));
                 break;
 
             case Phase.Burst:

@@ -27,6 +27,15 @@ public class FlungGhostVFX : MonoBehaviour, IPoolable
     /// </summary>
     public void Launch(Vector2 direction, float speed, Color tint)
     {
+        Launch(direction, speed, tint, Random.value < 0.5f ? 0 : 1);
+    }
+
+    /// <summary>
+    /// Launches the ghost along <paramref name="direction"/> at <paramref name="speed"/> with <paramref name="tint"/>
+    /// and an explicit variant index (<c>0</c> = A, <c>1</c> = B).
+    /// </summary>
+    public void Launch(Vector2 direction, float speed, Color tint, int variantIndex)
+    {
         Vector2 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
         velocity = dir * speed;
         launched = true;
@@ -34,7 +43,7 @@ public class FlungGhostVFX : MonoBehaviour, IPoolable
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
 
-        bool pickA = Random.value < 0.5f;
+        bool pickA = variantIndex == 0;
         if (ghostVariantA != null) ghostVariantA.SetActive(pickA);
         if (ghostVariantB != null) ghostVariantB.SetActive(!pickA);
 
@@ -67,7 +76,10 @@ public class FlungGhostVFX : MonoBehaviour, IPoolable
         if (!launched) return;
 
         transform.position += (Vector3)(velocity * Time.deltaTime);
-        velocity = Vector2.MoveTowards(velocity, Vector2.zero, deceleration * Time.deltaTime);
+        if (deceleration > 0f)
+        {
+            velocity = Vector2.MoveTowards(velocity, Vector2.zero, deceleration * Time.deltaTime);
+        }
     }
 
     /// <inheritdoc/>

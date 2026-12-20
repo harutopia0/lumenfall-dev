@@ -227,6 +227,14 @@ public class CameraController : Singleton<CameraController>
     }
 
     /// <summary>
+    /// Clears the post-load instant-lock timer so subsequent trigger overlaps blend smoothly once fade-in starts.
+    /// </summary>
+    public void ClearStartLockTimer()
+    {
+        startLockedTimer = 0f;
+    }
+
+    /// <summary>
     /// Clears tracked lock areas when unloading the previous room scene.
     /// </summary>
     public void ClearAreasOnUnload()
@@ -297,7 +305,7 @@ public class CameraController : Singleton<CameraController>
         float deltaTime = Time.deltaTime;
         if (deltaTime <= 0f)
         {
-            ApplyTransformAndShake(hasLogicalPosition ? logicalPosition : (Vector2)transform.position, Time.unscaledDeltaTime);
+            ApplyTransformAndShake(hasLogicalPosition ? logicalPosition : (Vector2)transform.position, 0f);
             return;
         }
 
@@ -352,7 +360,8 @@ public class CameraController : Singleton<CameraController>
             currentPos.y = camY;
         }
 
-        float lookOffset = scouting.Evaluate(deltaTime, player, targetRb);
+        float lookOffset = scouting.Evaluate(deltaTime, player, targetRb, heroAimPos, cameraTarget.Position);
+        bool isLooking = scouting.ActiveLookDirection != 0;
         Vector2 destination = new Vector2(
             cameraTarget.Position.x + cameraTarget.XOffset + cameraTarget.DashOffset,
             cameraTarget.Position.y + lookOffset);
@@ -365,11 +374,11 @@ public class CameraController : Singleton<CameraController>
             {
                 destination.y = currentPos.y > lockYMax ? destination.y - lookOffset : lockYMax;
             }
-            else if (lookOffset < 0f && activeArea.PreventLookDown && destination.y < lockYMin)
+            if (lookOffset < 0f && activeArea.PreventLookDown && destination.y < lockYMin)
             {
                 destination.y = currentPos.y < lockYMin ? destination.y - lookOffset : lockYMin;
             }
-            else if (Mathf.Approximately(lookOffset, 0f))
+            if (!isLooking)
             {
                 destination.y = Mathf.Clamp(destination.y, lockYMin, lockYMax);
             }
@@ -397,7 +406,7 @@ public class CameraController : Singleton<CameraController>
             newY = destination.y;
             velocity.y = 0f;
         }
-        else if ((cameraTarget.FallStick || cameraTarget.FallCatcher > 0f) && Mathf.Approximately(lookOffset, 0f))
+        else if ((cameraTarget.FallStick || cameraTarget.FallCatcher > 0f) && !isLooking)
         {
             newY = hasLock ? Mathf.Clamp(camY, lockYMin, lockYMax) : camY;
             velocity.y = 0f;
@@ -415,7 +424,7 @@ public class CameraController : Singleton<CameraController>
 
         logicalPosition = new Vector2(newX, newY);
         hasLogicalPosition = true;
-        ApplyTransformAndShake(logicalPosition, Time.unscaledDeltaTime);
+        ApplyTransformAndShake(logicalPosition, deltaTime);
     }
 
     private void ApplyTransformAndShake(Vector2 basePos, float deltaTime)

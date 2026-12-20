@@ -45,7 +45,7 @@ public class Player_StarfallLandState : PlayerState
 
         bool isUpgraded = activeTier == Player_Abilities.SpellTier.Upgraded;
         Player_Spells.StarfallSlamSettings cfg = player.spells.StarfallSlam;
-        EventBus.Publish(new CameraShakeEvent(isUpgraded ? cfg.lv2LandTrauma : cfg.lv1LandTrauma));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Big));
         if (isUpgraded)
         {
             player.playerAudio?.PlayCataclysmImpact();

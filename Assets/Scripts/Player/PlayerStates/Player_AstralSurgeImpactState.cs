@@ -1,3 +1,5 @@
+using Lumenfall.Core;
+
 /// <summary>
 /// Handles wall collision crystal-shatter recovery at the end of Super Dash flight before transitioning to wall slide.
 /// </summary>
@@ -19,6 +21,7 @@ public class Player_AstralSurgeImpactState : PlayerState
         player.playerVfx.PlayAstralSurgeBreakVfx(player.transform.position, player.transform.rotation, player.facingDir);
         player.playerVfx.PlayAstralSurgeWallHitVfx(player.transform.position, player.facingDir);
         player.playerAudio?.PlayAstralSurgeImpact();
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Big));
     }
 
     public override void PhysicsUpdate()

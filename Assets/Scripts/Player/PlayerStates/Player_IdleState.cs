@@ -10,7 +10,14 @@ public class Player_IdleState : Player_GroundedState
     {
         base.Enter();
 
+        player.ResetLook();
         player.SetVelocity(0, rb.linearVelocity.y);
+    }
+
+    public override void Exit()
+    {
+        player.ResetLook();
+        base.Exit();
     }
 
     public override void PhysicsUpdate()
@@ -34,6 +41,9 @@ public class Player_IdleState : Player_GroundedState
         if (player.moveInput.x != 0)
         {
             stateMachine.ChangeState(player.runState);
+            return;
         }
+
+        player.UpdateIdleLook(Time.deltaTime);
     }
 }

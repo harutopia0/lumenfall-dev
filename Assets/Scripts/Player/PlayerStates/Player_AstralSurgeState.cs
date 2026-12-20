@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Lumenfall.Core;
+using Lumenfall.Core;
 
 /// <summary>
 /// Sustains high-speed horizontal Super Dash flight at zero gravity until cancelled mid-air, damaged, or halted by a forward wall.
@@ -50,6 +51,7 @@ public class Player_AstralSurgeState : PlayerState
         {
             player.playerVfx.PlayAstralSurgeBurstVfx(player.transform.position, player.transform.rotation, launchDir);
             player.playerAudio?.PlayAstralSurgeBurst();
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.SuperDash));
         }
         else
         {

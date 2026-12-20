@@ -58,7 +58,7 @@ public class Player_SpikeHitState : PlayerState
         player.vfx?.PlayOnDamageVfx();
         player.playerVfx.PlaySpikeDeathVfx(player.transform.position);
         player.playerAudio?.PlaySpikeHit();
-        EventBus.Publish(new CameraShakeEvent(player.HazardImpactCameraTrauma));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
 
         currentPhase = Phase.ImpactAnim;
         stateTimer = player.HazardImpactDuration;

@@ -85,7 +85,7 @@ public class Player_BladeSlashState : PlayerState
         {
             player.SetVelocity(targetVx, rb.linearVelocity.y);
         }
-        else
+        else if (!player.IsKnocked)
         {
             rb.linearVelocity = new Vector2(targetVx, rb.linearVelocity.y);
         }
