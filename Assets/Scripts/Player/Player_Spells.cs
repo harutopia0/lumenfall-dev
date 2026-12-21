@@ -268,7 +268,7 @@ public class Player_Spells : MonoBehaviour
         ActiveSpellTier = tier;
         playerVfx.PlayLumenBoltMuzzleVfx(tier);
         playerAudio?.PlayLumenBoltCast();
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
         SpawnLumenBoltProjectile();
         return entity != null ? -entity.facingDir * lumenBoltSettings.castRecoilSpeed : 0f;
     }

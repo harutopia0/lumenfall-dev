@@ -37,6 +37,9 @@ public class CameraController : Singleton<CameraController>
     [Tooltip("Z-axis world position of the camera relative to target.")]
     [SerializeField] private float cameraDistanceZ = -11.8f;
 
+    [Tooltip("SmoothDamp time when transitioning camera Z distance for zoom overrides.")]
+    [SerializeField] private float zoomDampTime = 0.35f;
+
     private Camera cam;
     private CameraAreaResolver areaResolver;
     private CameraShake cameraShake;
@@ -45,6 +48,8 @@ public class CameraController : Singleton<CameraController>
 
     private Vector2 logicalPosition;
     private Vector2 velocity;
+    private float currentCameraDistanceZ;
+    private float zoomVelocityZ;
     private bool hasLogicalPosition;
     private bool isFrozen;
     private float startLockedTimer;
@@ -64,11 +69,15 @@ public class CameraController : Singleton<CameraController>
     /// <summary>Gets the configured world Z distance for the camera.</summary>
     public float CameraDistanceZ => cameraDistanceZ;
 
+    /// <summary>Gets the current smoothed world Z distance of the camera.</summary>
+    public float ActiveCameraDistanceZ => hasLogicalPosition ? currentCameraDistanceZ : cameraDistanceZ;
+
     protected override void Awake()
     {
         base.Awake();
         if (instance != this) return;
 
+        currentCameraDistanceZ = cameraDistanceZ;
         EnsureComponents();
         EnsureTargetReferences();
     }
@@ -145,9 +154,15 @@ public class CameraController : Singleton<CameraController>
         EnsureComponents();
         if (!areaResolver.LockToArea(area)) return;
 
-        if (areaResolver.TryGetLockBounds(areaResolver.CurrentArea, cam, target, cameraDistanceZ, out float xMin, out float xMax, out float yMin, out float yMax))
+        bool instant = startLockedTimer > 0f;
+        if (instant)
         {
-            bool instant = startLockedTimer > 0f;
+            currentCameraDistanceZ = ResolveTargetCameraDistanceZ();
+            zoomVelocityZ = 0f;
+        }
+
+        if (areaResolver.TryGetLockBounds(areaResolver.CurrentArea, cam, target, currentCameraDistanceZ, out float xMin, out float xMax, out float yMin, out float yMax))
+        {
             cameraTarget.EnterLockZone(xMin, xMax, yMin, yMax, GetHeroAimPos(), instant);
             if (instant)
             {
@@ -157,7 +172,7 @@ public class CameraController : Singleton<CameraController>
                 logicalPosition = clamped;
                 hasLogicalPosition = true;
                 velocity = Vector2.zero;
-                transform.position = new Vector3(clamped.x, clamped.y, cameraDistanceZ);
+                transform.position = new Vector3(clamped.x, clamped.y, currentCameraDistanceZ);
             }
         }
     }
@@ -171,7 +186,7 @@ public class CameraController : Singleton<CameraController>
         if (!areaResolver.ReleaseLock(area, out CameraLockArea nextArea)) return;
 
         Vector2 heroAimPos = GetHeroAimPos();
-        if (nextArea != null && areaResolver.TryGetLockBounds(nextArea, cam, target, cameraDistanceZ, out float xMin, out float xMax, out float yMin, out float yMax))
+        if (nextArea != null && areaResolver.TryGetLockBounds(nextArea, cam, target, currentCameraDistanceZ, out float xMin, out float xMax, out float yMin, out float yMax))
         {
             cameraTarget.EnterLockZone(xMin, xMax, yMin, yMax, heroAimPos, instant: false);
             return;
@@ -267,6 +282,8 @@ public class CameraController : Singleton<CameraController>
 
         scouting.Reset();
         velocity = Vector2.zero;
+        currentCameraDistanceZ = ResolveTargetCameraDistanceZ();
+        zoomVelocityZ = 0f;
 
         Vector2 heroAimPos = GetHeroAimPos();
         bool facingRight = player == null || player.facingDir >= 0;
@@ -274,7 +291,7 @@ public class CameraController : Singleton<CameraController>
             areaResolver.CurrentArea,
             cam,
             target,
-            cameraDistanceZ,
+            currentCameraDistanceZ,
             out float xMin,
             out float xMax,
             out float yMin,
@@ -290,7 +307,7 @@ public class CameraController : Singleton<CameraController>
 
         logicalPosition = initialPos;
         hasLogicalPosition = true;
-        transform.position = new Vector3(initialPos.x, initialPos.y, cameraDistanceZ);
+        transform.position = new Vector3(initialPos.x, initialPos.y, currentCameraDistanceZ);
         transform.localRotation = Quaternion.identity;
     }
 
@@ -314,6 +331,14 @@ public class CameraController : Singleton<CameraController>
             startLockedTimer = Mathf.Max(0f, startLockedTimer - deltaTime);
         }
 
+        currentCameraDistanceZ = Mathf.SmoothDamp(
+            currentCameraDistanceZ,
+            ResolveTargetCameraDistanceZ(),
+            ref zoomVelocityZ,
+            zoomDampTime,
+            Mathf.Infinity,
+            deltaTime);
+
         bool facingRight = player == null || player.facingDir >= 0;
         bool isDashing = player != null && player.IsGaleStepping;
         bool isSuperDashing = player != null && player.IsAstralSurging;
@@ -329,7 +354,7 @@ public class CameraController : Singleton<CameraController>
             areaResolver.CurrentArea,
             cam,
             target,
-            cameraDistanceZ,
+            currentCameraDistanceZ,
             out float lockXMin,
             out float lockXMax,
             out float lockYMin,
@@ -387,7 +412,7 @@ public class CameraController : Singleton<CameraController>
         bool hasSafetyBounds = areaResolver.TryGetOuterSafetyBounds(
             cam,
             target,
-            cameraDistanceZ,
+            currentCameraDistanceZ,
             out float safeXMin,
             out float safeXMax,
             out float safeYMin,
@@ -430,8 +455,19 @@ public class CameraController : Singleton<CameraController>
     private void ApplyTransformAndShake(Vector2 basePos, float deltaTime)
     {
         cameraShake.EvaluateShake(deltaTime, out Vector3 shakeOffset, out float shakeAngleZ);
-        transform.position = new Vector3(basePos.x, basePos.y, cameraDistanceZ) + shakeOffset;
+        transform.position = new Vector3(basePos.x, basePos.y, currentCameraDistanceZ) + shakeOffset;
         transform.localRotation = Quaternion.Euler(0f, 0f, shakeAngleZ);
+    }
+
+    private float ResolveTargetCameraDistanceZ()
+    {
+        CameraLockArea active = areaResolver != null ? areaResolver.CurrentArea : null;
+        if (active != null && active.OverrideCameraDistanceZ)
+        {
+            return active.TargetCameraDistanceZ;
+        }
+
+        return cameraDistanceZ;
     }
 
     private Vector2 GetHeroAimPos()

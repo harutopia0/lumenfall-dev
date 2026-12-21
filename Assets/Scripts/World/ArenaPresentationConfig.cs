@@ -22,7 +22,10 @@ public class ArenaPresentationConfig : ScriptableObject
     public float defaultBossEndWaitDuration = 2.3f;
     public float defaultMiniBossEndWaitDuration = 1.3f;
     public float defaultRoarLockDuration = 1.0f;
-    public float defaultRoarRumbleIntensity = 0.35f;
+    public float defaultRoarRumbleIntensity = 0.15f;
     public float defaultVictoryHitStopDuration = 0.12f;
     public float defaultVictoryShake = 0.55f;
+
+    [Header("Boss Arena Camera Zoom")]
+    public float defaultArenaCameraDistanceZ = -12.85f;
 }

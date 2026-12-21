@@ -2,11 +2,40 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
+/// Global camera shake intensity preset matching <c>export_alt</c> <c>ConfigManager.CameraShakeSettings</c>.
+/// </summary>
+public enum CameraShakeSetting
+{
+    Full = 0,
+    Standard = 1,
+    Reduced = 2,
+    Off = 3
+}
+
+/// <summary>
 /// <c>export_alt</c> <c>ShakePositionV2</c>-parity camera shake component:
 /// crisp uniform XY random displacement sampled at 60 Hz with linear decay and zero Z rotation.
 /// </summary>
 public class CameraShake : MonoBehaviour
 {
+    /// <summary>Global shake setting (defaults to <see cref="CameraShakeSetting.Standard"/> = 0.45x).</summary>
+    public static CameraShakeSetting GlobalShakeSetting { get; set; } = CameraShakeSetting.Standard;
+
+    /// <summary>Multiplier applied to all shake/rumble extents based on <see cref="GlobalShakeSetting"/>.</summary>
+    public static float GlobalShakeMultiplier
+    {
+        get
+        {
+            switch (GlobalShakeSetting)
+            {
+                case CameraShakeSetting.Full: return 1f;
+                case CameraShakeSetting.Standard: return 0.45f;
+                case CameraShakeSetting.Reduced: return 0.2f;
+                case CameraShakeSetting.Off: return 0f;
+                default: return 0.45f;
+            }
+        }
+    }
     [Header("ShakePositionV2 Settings (export_alt Parity)")]
     [Tooltip("Maximum translational offset (X, Y) applied for Huge/max-trauma shakes.")]
     [SerializeField] private Vector2 maxShakeOffset = new Vector2(0.65f, 0.65f);
@@ -67,22 +96,22 @@ public class CameraShake : MonoBehaviour
         switch (cue)
         {
             case CameraShakeCue.Small:
-                StartBurst(0.08f, 0.5f, 3f);
+                StartBurst(0.08f, 0.30f, 3f);
                 break;
             case CameraShakeCue.EnemyKill:
-                StartBurst(0.105f, 0.5f, 6f);
+                StartBurst(0.105f, 0.35f, 6f);
                 break;
             case CameraShakeCue.Average:
-                StartBurst(0.15f, 1.0f, 7f);
+                StartBurst(0.15f, 0.45f, 7f);
                 break;
             case CameraShakeCue.SuperDash:
-                StartBurst(0.25f, 1.0f, 8f);
+                StartBurst(0.25f, 0.55f, 8f);
                 break;
             case CameraShakeCue.Big:
-                StartBurst(0.50f, 1.0f, 10f);
+                StartBurst(0.45f, 0.65f, 10f);
                 break;
             case CameraShakeCue.Huge:
-                StartBurst(0.65f, 1.0f, 12f);
+                StartBurst(0.60f, 0.80f, 12f);
                 break;
         }
     }
@@ -96,7 +125,7 @@ public class CameraShake : MonoBehaviour
         if (t <= 0f) return;
 
         float extent = Mathf.Clamp(t * t * 0.6f, 0.04f, 0.65f);
-        float duration = Mathf.Lerp(0.35f, 0.85f, t);
+        float duration = Mathf.Lerp(0.22f, 0.55f, t);
         float priority = t * 12f;
         StartBurst(extent, duration, priority);
     }
@@ -126,7 +155,7 @@ public class CameraShake : MonoBehaviour
             }
         }
 
-        float currentExtent = Mathf.Max(activeBurstExtent, continuousRumbleExtent);
+        float currentExtent = Mathf.Max(activeBurstExtent, continuousRumbleExtent) * GlobalShakeMultiplier;
         if (currentExtent <= 0f)
         {
             cachedSampleOffset = Vector3.zero;

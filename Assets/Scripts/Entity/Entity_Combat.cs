@@ -499,7 +499,7 @@ public class Entity_Combat : MonoBehaviour
         GameObject attacker = entity != null ? entity.gameObject : gameObject;
         EventBus.Publish(new TerrainThunkEvent(attacker, hitPoint, ResolveAttackDirectionVector(), true));
         EventBus.Publish(new HitStopRequestedEvent(0.03f, 0f, 0.04f, 0.04f));
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
 
         switch (currentAttackDir)
         {

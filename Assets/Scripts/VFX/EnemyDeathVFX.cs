@@ -16,7 +16,7 @@ public class EnemyDeathVFX : MonoBehaviour, IPoolable
     [SerializeField] private Color ghostTint = new Color(1f, 0.58f, 0f, 1f);
 
     [Header("Camera Shake")]
-    [SerializeField] private float cameraShakeTrauma = 0.28f;
+    [SerializeField] private float cameraShakeTrauma = 0f;
 
     private Animator[] childAnimators;
     private SpriteRenderer[] childAnimRenderers;

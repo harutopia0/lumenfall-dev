@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
@@ -266,7 +265,10 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        DisableLightsInScene(currentLoadedRoomScene);
+        if (!string.Equals(currentLoadedRoomScene, evt.SceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            DeactivateSceneRoots(currentLoadedRoomScene);
+        }
 
         activationAllowed = true;
         while (!sceneLoad.IsFinished)
@@ -416,7 +418,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        DisableLightsInScene(currentLoadedRoomScene);
+        DeactivateSceneRoots(currentLoadedRoomScene);
 
         string targetRespawnScene = string.IsNullOrEmpty(SceneData.Instance.RespawnScene)
             ? SceneNames.DefaultRoom
@@ -535,23 +537,23 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         activeFadeFailSafeRoutine = null;
     }
 
-    private static void DisableLightsInScene(string sceneName)
+    private void DeactivateSceneRoots(string sceneName)
     {
         if (string.IsNullOrEmpty(sceneName)) return;
+        if (string.Equals(sceneName, persistentSceneName, StringComparison.OrdinalIgnoreCase)) return;
+
         Scene scene = SceneManager.GetSceneByName(sceneName);
         if (!scene.IsValid() || !scene.isLoaded) return;
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
-            Light2D[] lights = root.GetComponentsInChildren<Light2D>(true);
-            for (int i = 0; i < lights.Length; i++)
+            if (root != null && root.activeSelf)
             {
-                if (lights[i] != null)
-                {
-                    lights[i].enabled = false;
-                }
+                root.SetActive(false);
             }
         }
+
+        Physics2D.SyncTransforms();
     }
 
     private IEnumerator UnloadPreviousRoomIfNeeded(string nextSceneName, bool allowSameSceneUnload)

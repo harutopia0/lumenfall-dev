@@ -1250,6 +1250,220 @@ namespace Lumenfall.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator SceneTransition_DeactivatesPreviousRoomRootsBeforeActivation_CrawlersMoveFreely()
+        {
+            PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player);
+            yield return LoadRoomAndWait(manager, "Glowcap_Caverns_01", "Spawn_Default");
+
+            Scene prevScene = SceneManager.GetSceneByName("Glowcap_Caverns_01");
+            Assert.IsTrue(prevScene.IsValid() && prevScene.isLoaded, "Glowcap_Caverns_01 must be loaded.");
+
+            GameObject decoy = new GameObject("Decoy_OldRoomCollider");
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer >= 0)
+            {
+                decoy.layer = groundLayer;
+            }
+            BoxCollider2D decoyCol = decoy.AddComponent<BoxCollider2D>();
+            decoyCol.size = new Vector2(300f, 140f);
+            decoy.transform.position = new Vector3(100f, 40f, 0f);
+            SceneManager.MoveGameObjectToScene(decoy, prevScene);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(decoy.activeInHierarchy, "Decoy collider must start active in Glowcap_Caverns_01.");
+
+            bool sawTargetLoaded = false;
+            bool decoyWasInactiveOnNewSceneLoaded = false;
+            int prevSceneActiveRootCount = -1;
+
+            void OnSceneLoaded(Scene loadedScene, LoadSceneMode mode)
+            {
+                if (!string.Equals(loadedScene.name, "Glowcap_Caverns_02", System.StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                sawTargetLoaded = true;
+                decoyWasInactiveOnNewSceneLoaded = decoy == null || !decoy.activeInHierarchy;
+
+                int activeCount = 0;
+                if (prevScene.IsValid() && prevScene.isLoaded)
+                {
+                    GameObject[] roots = prevScene.GetRootGameObjects();
+                    for (int i = 0; i < roots.Length; i++)
+                    {
+                        if (roots[i] != null && roots[i].activeSelf)
+                        {
+                            activeCount++;
+                        }
+                    }
+                }
+                prevSceneActiveRootCount = activeCount;
+            }
+
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            try
+            {
+                yield return LoadRoomAndWait(manager, "Glowcap_Caverns_02", "right1");
+
+                Assert.IsTrue(sawTargetLoaded, "SceneManager.sceneLoaded should have fired for Glowcap_Caverns_02.");
+                Assert.IsTrue(decoyWasInactiveOnNewSceneLoaded, "Previous room decoy collider must be inactive before Glowcap_Caverns_02 activates.");
+                Assert.AreEqual(0, prevSceneActiveRootCount, "Previous room must have zero active root GameObjects when new room activates.");
+                Assert.IsFalse(prevScene.isLoaded, "Glowcap_Caverns_01 must be unloaded after transition finishes.");
+
+                Scene targetScene = SceneManager.GetSceneByName("Glowcap_Caverns_02");
+                Assert.IsTrue(targetScene.IsValid() && targetScene.isLoaded, "Glowcap_Caverns_02 must be loaded.");
+
+                Enemy_SurfaceCrawler[] surfaceCrawlers = Object.FindObjectsByType<Enemy_SurfaceCrawler>();
+                Enemy_GroundCrawler[] groundCrawlers = Object.FindObjectsByType<Enemy_GroundCrawler>();
+
+                var tracked = new List<(Enemy crawler, Vector2 startPos)>();
+                int targetSurfaceCount = 0;
+                int targetGroundCount = 0;
+                for (int i = 0; i < surfaceCrawlers.Length; i++)
+                {
+                    if (surfaceCrawlers[i].gameObject.scene != targetScene) continue;
+                    targetSurfaceCount++;
+                    tracked.Add((surfaceCrawlers[i], surfaceCrawlers[i].transform.position));
+                }
+                for (int i = 0; i < groundCrawlers.Length; i++)
+                {
+                    if (groundCrawlers[i].gameObject.scene != targetScene) continue;
+                    targetGroundCount++;
+                    tracked.Add((groundCrawlers[i], groundCrawlers[i].transform.position));
+                }
+                Assert.Greater(targetSurfaceCount, 0, "Glowcap_Caverns_02 must contain active Enemy_SurfaceCrawler instances.");
+                Assert.Greater(targetGroundCount, 0, "Glowcap_Caverns_02 must contain active Enemy_GroundCrawler instances.");
+
+                yield return new WaitForSeconds(0.45f);
+
+                for (int i = 0; i < tracked.Count; i++)
+                {
+                    Enemy crawler = tracked[i].crawler;
+                    if (crawler == null || !crawler.gameObject.activeInHierarchy) continue;
+
+                    Vector2 endPos = crawler.transform.position;
+                    Assert.IsFalse(float.IsNaN(endPos.x) || float.IsNaN(endPos.y), $"Crawler '{crawler.name}' has NaN position.");
+                    Assert.Greater(
+                        Vector2.Distance(tracked[i].startPos, endPos),
+                        0.05f,
+                        $"Crawler '{crawler.name}' remained stuck near {tracked[i].startPos} after room transition.");
+                }
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CameraShake_FocusChannelHasNoContinuousRumble_AndGlobalSettingScalesShakes()
+        {
+            CameraShakeSetting previousSetting = CameraShake.GlobalShakeSetting;
+            try
+            {
+                Assert.AreEqual(CameraShakeSetting.Standard, CameraShake.GlobalShakeSetting);
+                Assert.AreEqual(0.45f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Full;
+                Assert.AreEqual(1f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Reduced;
+                Assert.AreEqual(0.2f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Off;
+                Assert.AreEqual(0f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Standard;
+
+                CreateGroundFloor(new Vector2(0f, -2f), new Vector2(20f, 1.5f));
+                Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+                yield return WaitForGroundDetection(player);
+
+                var shakeGo = new GameObject("FocusTestCameraShake", typeof(CameraShake));
+                spawnedObjects.Add(shakeGo);
+                CameraShake shake = shakeGo.GetComponent<CameraShake>();
+
+                player.lumen.GainLumen(66);
+
+                inputFixture.Press(keyboard.eKey);
+                yield return null;
+                Assert.AreSame(player.lumenMendChargeState, player.CurrentState, "Holding Focus must enter lumenMendChargeState.");
+                yield return new WaitForSeconds(0.15f);
+
+                shake.EvaluateShake(0.016f, out Vector3 focusOffset, out float focusAngle);
+                Assert.AreEqual(Vector3.zero, focusOffset, "Focus channel must not emit continuous camera rumble.");
+                Assert.AreEqual(0f, focusAngle, 0.0001f);
+                inputFixture.Release(keyboard.eKey);
+
+                shake.TriggerCue(CameraShakeCue.Average);
+                shake.EvaluateShake(0.016f, out Vector3 standardOffset, out _);
+                Assert.LessOrEqual(Mathf.Abs(standardOffset.x), 0.15f * 0.45f + 0.001f);
+                Assert.LessOrEqual(Mathf.Abs(standardOffset.y), 0.15f * 0.45f + 0.001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Off;
+                shake.EvaluateShake(0.016f, out Vector3 offOffset, out _);
+                Assert.AreEqual(Vector3.zero, offOffset);
+            }
+            finally
+            {
+                CameraShake.GlobalShakeSetting = previousSetting;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BossArenaCameraLock_SmoothlyZoomsOutToArenaDistanceZ_AndRestoresOnExit()
+        {
+            CreateGroundFloor(new Vector2(47f, -2f), new Vector2(60f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(47f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            var camGo = new GameObject("BossZoomTestCamera", typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake), typeof(CameraController));
+            spawnedObjects.Add(camGo);
+            CameraController camCtrl = CameraController.HasInstance ? CameraController.Instance : camGo.GetComponent<CameraController>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+
+            try
+            {
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+                camCtrl.ClearAreasOnUnload();
+                camCtrl.SnapToTarget();
+
+                Assert.AreEqual(-11.8f, camCtrl.ActiveCameraDistanceZ, 0.01f);
+
+                var arenaGo = new GameObject("Test_Zone_Arena", typeof(BoxCollider2D), typeof(CameraLockArea));
+                spawnedObjects.Add(arenaGo);
+                arenaGo.transform.position = new Vector3(47f, 9f, 0f);
+                BoxCollider2D box = arenaGo.GetComponent<BoxCollider2D>();
+                box.isTrigger = true;
+                box.size = new Vector2(35f, 18f);
+                CameraLockArea arenaLock = arenaGo.GetComponent<CameraLockArea>();
+                arenaLock.SetMaxPriority(true);
+                arenaLock.SetLockYToCenter(true);
+                arenaLock.SetCameraDistanceZOverride(true, -12.85f);
+
+                camCtrl.RegisterArea(arenaLock);
+                yield return new WaitForSeconds(0.95f);
+
+                Assert.Less(camCtrl.ActiveCameraDistanceZ, -12.6f, "Boss arena lock must smoothly zoom camera out toward -12.85.");
+                Assert.Less(camCtrl.transform.position.z, -12.6f);
+
+                camCtrl.UnregisterArea(arenaLock);
+                yield return new WaitForSeconds(0.95f);
+
+                Assert.AreEqual(-11.8f, camCtrl.ActiveCameraDistanceZ, 0.12f, "Exiting boss arena must restore default camera Z -11.8.");
+                Assert.AreEqual(-11.8f, camCtrl.transform.position.z, 0.12f);
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
+        }
+
         private void PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player)
         {
             Assert.IsTrue(SceneTransitionManager.HasInstance, "Core_Persistent SceneTransitionManager must be active.");

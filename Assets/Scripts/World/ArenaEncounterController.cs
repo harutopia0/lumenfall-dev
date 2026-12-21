@@ -114,6 +114,12 @@ public class ArenaEncounterController : MonoBehaviour
 
         if (battleCameraLock != null)
         {
+            if (!battleCameraLock.OverrideCameraDistanceZ)
+            {
+                ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+                float arenaZ = cfg != null ? cfg.defaultArenaCameraDistanceZ : -12.85f;
+                battleCameraLock.SetCameraDistanceZOverride(true, arenaZ);
+            }
             battleCameraLock.gameObject.SetActive(false);
         }
 
@@ -225,7 +231,7 @@ public class ArenaEncounterController : MonoBehaviour
 
         ArenaPresentationConfig cfg = ArenaPresentationService.Current;
         float dur = roarLockDuration > 0f ? roarLockDuration : (cfg != null ? cfg.defaultRoarLockDuration : 1.0f);
-        float rumble = cfg != null ? cfg.defaultRoarRumbleIntensity : 0.35f;
+        float rumble = cfg != null ? cfg.defaultRoarRumbleIntensity : 0.15f;
         GameObject wavePrefab = roarWaveVfxPrefab != null ? roarWaveVfxPrefab : (cfg != null ? cfg.defaultRoarWaveVfxPrefab : null);
 
         if (wavePrefab != null)
