@@ -596,7 +596,7 @@ namespace Lumenfall.Tests.PlayMode
             player.health.TakeDamage(2f, null);
             Assert.Less(player.health.CurrentMasks, player.health.MaxMasks);
             Assert.IsTrue(bench.TrySit(player));
-            yield return null;
+            yield return new WaitForSeconds(0.35f);
 
             Assert.IsTrue(player.IsSittingOnBench);
             Assert.AreEqual(player.health.MaxMasks, player.health.CurrentMasks);

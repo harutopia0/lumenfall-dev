@@ -6,6 +6,7 @@ using UnityEngine;
 public class Player_GroundedState : PlayerState
 {
     private bool wasUpHeld;
+    private bool wasDownHeld;
 
     /// <summary>
     /// Initializes a new grounded state instance.
@@ -25,6 +26,7 @@ public class Player_GroundedState : PlayerState
         base.Enter();
 
         wasUpHeld = player.moveInput.y > 0.5f;
+        wasDownHeld = player.moveInput.y < -0.5f;
         player.canAirGaleStep = true;
         player.canSeraphJump = true;
         player.ResetFallTimer();
@@ -44,6 +46,10 @@ public class Player_GroundedState : PlayerState
         bool upPressedThisFrame = isUpHeld && !wasUpHeld;
         wasUpHeld = isUpHeld;
 
+        bool isDownHeld = player.moveInput.y < -0.5f;
+        bool downPressedThisFrame = isDownHeld && !wasDownHeld;
+        wasDownHeld = isDownHeld;
+
         if (upPressedThisFrame)
         {
             if (player.CurrentDoor != null && player.CurrentDoor.TryTriggerDoor(player))
@@ -51,6 +57,13 @@ public class Player_GroundedState : PlayerState
                 return;
             }
 
+            if (player.NearBench && player.CurrentBench != null && player.CurrentBench.TrySit(player))
+            {
+                return;
+            }
+        }
+        else if (downPressedThisFrame)
+        {
             if (player.NearBench && player.CurrentBench != null && player.CurrentBench.TrySit(player))
             {
                 return;

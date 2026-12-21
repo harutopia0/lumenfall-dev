@@ -32,6 +32,9 @@ public class Player : Entity
     /// <summary>Gets the player spells coordinator component.</summary>
     public Player_Spells spells { get; private set; }
 
+    /// <summary>Gets the player Blade Arts (Nail Arts) charge and hitbox coordinator.</summary>
+    public Player_BladeArts bladeArts { get; private set; }
+
     /// <summary>Idle grounded state.</summary>
     public Player_IdleState idleState { get; private set; }
 
@@ -58,6 +61,15 @@ public class Player : Entity
 
     /// <summary>Briar Grip wall-cling outward Glimmer Blade slash state.</summary>
     public Player_BriarWallSlashState briarWallSlashState { get; private set; }
+
+    /// <summary>Charged Sunder Slash (Great Slash) Blade Art state.</summary>
+    public Player_SunderSlashState sunderSlashState { get; private set; }
+
+    /// <summary>Charged Gale Rend (Dash Slash) Blade Art state.</summary>
+    public Player_GaleRendState galeRendState { get; private set; }
+
+    /// <summary>Charged Tempest Whirl (Cyclone Slash) Blade Art state.</summary>
+    public Player_TempestWhirlState tempestWhirlState { get; private set; }
 
     /// <summary>Terminal player death state.</summary>
     public Player_DeadState deadState { get; private set; }
@@ -148,6 +160,9 @@ public class Player : Entity
     public bool IsStarfallPlunging => stateMachine != null && stateMachine.currentState == starfallPlungeState;
     public bool IsBriarClinging => stateMachine != null && stateMachine.currentState == briarClingState;
     public bool IsBriarWallSlashing => stateMachine != null && stateMachine.currentState == briarWallSlashState;
+    public bool IsSlashing => stateMachine != null && stateMachine.currentState == bladeSlashState;
+    public bool IsUsingBladeArt => stateMachine != null && (stateMachine.currentState == sunderSlashState || stateMachine.currentState == galeRendState || stateMachine.currentState == tempestWhirlState);
+    public bool IsCastingOrMending => stateMachine != null && (stateMachine.currentState == lumenBoltState || stateMachine.currentState == astralWailState || stateMachine.currentState == starfallAnticState || stateMachine.currentState == starfallLandState || stateMachine.currentState == lumenMendChargeState || stateMachine.currentState == lumenMendGetState || stateMachine.currentState == lumenMendGetOnceState || stateMachine.currentState == lumenMendEndState);
     public Player_BladeSlashController bladeSlash { get; private set; }
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
@@ -580,6 +595,7 @@ public class Player : Entity
         playerAudio = GetComponent<Player_Audio>();
         spells = GetComponent<Player_Spells>();
         bladeSlash = GetComponent<Player_BladeSlashController>();
+        bladeArts = GetComponent<Player_BladeArts>();
         mainCollider = GetComponent<Collider2D>();
         defaultGravityScale = rb.gravityScale;
 
@@ -597,6 +613,9 @@ public class Player : Entity
         galeStepState = new Player_GaleStepState(this, stateMachine, "galeStep");
         bladeSlashState = new Player_BladeSlashState(this, stateMachine, "bladeSlash");
         briarWallSlashState = new Player_BriarWallSlashState(this, stateMachine, "briarWallSlash");
+        sunderSlashState = new Player_SunderSlashState(this, stateMachine, "sunderSlash");
+        galeRendState = new Player_GaleRendState(this, stateMachine, "galeRend");
+        tempestWhirlState = new Player_TempestWhirlState(this, stateMachine, string.Empty);
         deadState = new Player_DeadState(this, stateMachine, "dead");
         galeStepToIdleState = new Player_GaleStepToIdleState(this, stateMachine, "galeStepToIdle");
         landState = new Player_LandState(this, stateMachine, "land");
@@ -654,6 +673,11 @@ public class Player : Entity
             bladeSlash?.QueueAttackBuffer();
         else
             bladeSlash?.TickAttackBuffer(Time.deltaTime);
+
+        if (bladeArts != null && input != null && input.Player.enabled)
+        {
+            bladeArts.TickCharge(Time.deltaTime, input.Player.Attack.IsPressed(), IsGaleStepping);
+        }
 
         UpdateFallTimer();
         UpdateFallEffects();
@@ -1056,6 +1080,24 @@ public class Player : Entity
         stateMachine.ChangeState(restBenchState);
     }
 
+    public void EnterSunderSlash()
+    {
+        if (stateMachine == null || sunderSlashState == null) return;
+        stateMachine.ChangeState(sunderSlashState);
+    }
+
+    public void EnterGaleRend()
+    {
+        if (stateMachine == null || galeRendState == null) return;
+        stateMachine.ChangeState(galeRendState);
+    }
+
+    public void EnterTempestWhirl()
+    {
+        if (stateMachine == null || tempestWhirlState == null) return;
+        stateMachine.ChangeState(tempestWhirlState);
+    }
+
     /// <summary>
     /// Raycasts downward from (<paramref name="x"/>, <paramref name="startY"/>) against <see cref="Entity.whatIsGround"/>
     /// and returns the root Y coordinate that places the collider's feet flush on the floor.
@@ -1107,6 +1149,7 @@ public class Player : Entity
         galeStepState?.RestoreCollisionSafety();
         playerVfx?.StopUmbralVeilRechargeVfx();
         playerVfx?.SetUmbralVeilParticles(false);
+        bladeArts?.CancelCharge();
         playerAudio?.StopAllLoops();
         ClearFallRumble();
         ResetLook();

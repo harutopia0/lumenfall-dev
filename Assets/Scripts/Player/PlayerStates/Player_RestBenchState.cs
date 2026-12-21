@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Manages sitting, resting, and waking up on a <see cref="RestBench"/> without polling in <c>Player.Update</c>.
+/// Manages sitting, Rest Burst, idle -> Fall Asleep (10s), Startle wake-up, and smooth Get Off
+/// on a <see cref="RestBench"/> matching export_alt bench_control.asset timings.
 /// </summary>
 public class Player_RestBenchState : PlayerState
 {
@@ -9,13 +10,20 @@ public class Player_RestBenchState : PlayerState
     {
         SittingDown,
         RestingIdle,
-        WakingUp
+        FallingAsleep,
+        Asleep,
+        Startling,
+        GettingOff
     }
 
-    private const float SitMoveDuration = 0.2f;
-    private const float SitDownDuration = 0.25f;
-    private const float WakeUpDuration = 0.35f;
-    private const float MinRestInputDelay = 0.25f;
+    private const float SitMoveDuration = 0.20f;
+    private const float SitSettleDuration = 0.30f;
+    private const float FallAsleepWaitDuration = 10.0f;
+    private const float FallAsleepAnimDuration = 0.25f;
+    private const float StartleDuration = 0.28f;
+    private const float GetOffMoveDuration = 0.20f;
+    private const float GetOffTotalDuration = 0.25f;
+    private const float MinRestInputDelay = 0.20f;
 
     public override bool CanGaleStepDuringState => false;
 
@@ -27,12 +35,12 @@ public class Player_RestBenchState : PlayerState
     private float phaseTimer;
     private float restElapsed;
     private float sitMoveElapsed;
+    private float getOffElapsed;
     private Vector2 sitStartPos;
     private Vector2 sitTargetPos;
+    private Vector2 getOffTargetPos;
     private bool hasSitTarget;
-    private bool currentSit;
-    private bool currentSitIdle;
-    private bool currentSitWake;
+    private bool restBurstTriggered;
 
     public Player_RestBenchState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
@@ -43,6 +51,10 @@ public class Player_RestBenchState : PlayerState
     {
         triggerCalled = false;
         restElapsed = 0f;
+        sitMoveElapsed = 0f;
+        getOffElapsed = 0f;
+        restBurstTriggered = false;
+
         player.ZeroVelocity();
         player.ResetFallTimer();
         player.ClearKnockback();
@@ -65,11 +77,13 @@ public class Player_RestBenchState : PlayerState
         else
         {
             hasSitTarget = false;
+            sitTargetPos = player.transform.position;
         }
 
         if (RespawnResting)
         {
             RespawnResting = false;
+            restBurstTriggered = true;
             if (hasSitTarget)
             {
                 SetPlayerPositionImmediate(sitTargetPos);
@@ -80,16 +94,17 @@ public class Player_RestBenchState : PlayerState
         }
         else
         {
-            sitMoveElapsed = 0f;
             Phase = BenchPhase.SittingDown;
-            phaseTimer = SitDownDuration;
+            phaseTimer = SitSettleDuration;
             SetBenchAnim(sit: true);
+            player.CurrentBench?.PlayRestAudio(player);
         }
     }
 
     public override void Exit()
     {
         SetBenchAnim();
+        player.CurrentBench?.OnRestEnded();
         if (rb != null)
         {
             rb.gravityScale = player.defaultGravityScale;
@@ -112,16 +127,20 @@ public class Player_RestBenchState : PlayerState
                     sitMoveElapsed += Time.deltaTime;
                     float t = Mathf.Clamp01(sitMoveElapsed / SitMoveDuration);
                     float smoothT = t * t * (3f - 2f * t);
-                    Vector2 pos = Vector2.Lerp(sitStartPos, sitTargetPos, smoothT);
-                    SetPlayerPositionImmediate(pos);
+                    SetPlayerPositionImmediate(Vector2.Lerp(sitStartPos, sitTargetPos, smoothT));
                 }
 
-                if ((triggerCalled && sitMoveElapsed >= SitMoveDuration) || phaseTimer <= 0f)
+                if (phaseTimer <= 0f)
                 {
                     triggerCalled = false;
                     if (hasSitTarget)
                     {
                         SetPlayerPositionImmediate(sitTargetPos);
+                    }
+                    if (!restBurstTriggered)
+                    {
+                        restBurstTriggered = true;
+                        player.CurrentBench?.OnRestBurstTriggered(player);
                     }
                     Phase = BenchPhase.RestingIdle;
                     SetBenchAnim(sitIdle: true);
@@ -134,15 +153,74 @@ public class Player_RestBenchState : PlayerState
                     SetPlayerPositionImmediate(sitTargetPos);
                 }
                 restElapsed += Time.deltaTime;
+
                 if (restElapsed >= MinRestInputDelay && HasExitInput())
                 {
-                    BeginWakeUp();
+                    BeginGetOff();
+                    return;
+                }
+
+                if (restElapsed >= FallAsleepWaitDuration)
+                {
+                    Phase = BenchPhase.FallingAsleep;
+                    phaseTimer = FallAsleepAnimDuration;
+                    SetBenchAnim(sitFallAsleep: true);
                 }
                 break;
 
-            case BenchPhase.WakingUp:
+            case BenchPhase.FallingAsleep:
+                if (hasSitTarget)
+                {
+                    SetPlayerPositionImmediate(sitTargetPos);
+                }
+
+                if (HasExitInput())
+                {
+                    BeginStartle();
+                    return;
+                }
+
                 phaseTimer -= Time.deltaTime;
-                if (triggerCalled || phaseTimer <= 0f)
+                if (phaseTimer <= 0f)
+                {
+                    Phase = BenchPhase.Asleep;
+                    SetBenchAnim(sitAsleep: true);
+                }
+                break;
+
+            case BenchPhase.Asleep:
+                if (hasSitTarget)
+                {
+                    SetPlayerPositionImmediate(sitTargetPos);
+                }
+
+                if (HasExitInput())
+                {
+                    BeginStartle();
+                }
+                break;
+
+            case BenchPhase.Startling:
+                if (hasSitTarget)
+                {
+                    SetPlayerPositionImmediate(sitTargetPos);
+                }
+                phaseTimer -= Time.deltaTime;
+                if (phaseTimer <= 0f)
+                {
+                    BeginGetOff();
+                }
+                break;
+
+            case BenchPhase.GettingOff:
+                getOffElapsed += Time.deltaTime;
+                phaseTimer -= Time.deltaTime;
+
+                float moveT = Mathf.Clamp01(getOffElapsed / GetOffMoveDuration);
+                float smoothMove = moveT * moveT * (3f - 2f * moveT);
+                SetPlayerPositionImmediate(Vector2.Lerp(sitTargetPos, getOffTargetPos, smoothMove));
+
+                if (phaseTimer <= 0f)
                 {
                     FinishWakeUp();
                 }
@@ -155,24 +233,57 @@ public class Player_RestBenchState : PlayerState
         if (rb == null) return;
 
         rb.linearVelocity = Vector2.zero;
-        if (hasSitTarget && Phase != BenchPhase.WakingUp)
+        if (hasSitTarget && Phase != BenchPhase.GettingOff && Phase != BenchPhase.SittingDown)
         {
-            rb.position = Phase == BenchPhase.RestingIdle
-                ? sitTargetPos
-                : (Vector2)player.transform.position;
+            rb.position = sitTargetPos;
         }
     }
 
     /// <summary>
-    /// Starts the wake-up transition so the player stands back up cleanly.
+    /// Starts waking up from the bench (startles first if asleep, otherwise gets off smoothly).
     /// </summary>
     public void BeginWakeUp()
     {
-        if (Phase == BenchPhase.WakingUp) return;
+        if (Phase == BenchPhase.GettingOff || Phase == BenchPhase.Startling) return;
 
+        if (Phase == BenchPhase.Asleep || Phase == BenchPhase.FallingAsleep)
+        {
+            BeginStartle();
+        }
+        else
+        {
+            BeginGetOff();
+        }
+    }
+
+    /// <summary>
+    /// Fast-forwards the idle timer in tests to exercise the 10s Fall Asleep transition cleanly.
+    /// </summary>
+    public void ForceFallAsleepForTest()
+    {
+        if (Phase == BenchPhase.RestingIdle)
+        {
+            Phase = BenchPhase.Asleep;
+            SetBenchAnim(sitAsleep: true);
+        }
+    }
+
+    private void BeginStartle()
+    {
+        Phase = BenchPhase.Startling;
+        phaseTimer = StartleDuration;
+        SetBenchAnim(sitWake: true);
+    }
+
+    private void BeginGetOff()
+    {
         triggerCalled = false;
-        Phase = BenchPhase.WakingUp;
-        phaseTimer = WakeUpDuration;
+        getOffElapsed = 0f;
+        Phase = BenchPhase.GettingOff;
+        phaseTimer = GetOffTotalDuration;
+
+        float standingY = player.FindGroundPointY(sitTargetPos.x, sitTargetPos.y + 0.5f, 4f, sitTargetPos.y);
+        getOffTargetPos = new Vector2(sitTargetPos.x, standingY);
         SetBenchAnim(sitWake: true);
     }
 
@@ -194,8 +305,7 @@ public class Player_RestBenchState : PlayerState
 
     private void FinishWakeUp()
     {
-        float standingY = player.FindGroundPointY(player.transform.position.x, player.transform.position.y + 0.5f, 4f);
-        SetPlayerPositionImmediate(new Vector2(player.transform.position.x, standingY));
+        SetPlayerPositionImmediate(getOffTargetPos);
 
         if (rb != null)
         {
@@ -204,7 +314,7 @@ public class Player_RestBenchState : PlayerState
 
         stateMachine.ChangeState(player.idleState);
 
-        if (player.NearBench && player.CurrentBench != null)
+        if (player.NearBench && player.CurrentBench != null && player.CurrentBench.CanSitNow)
         {
             player.CurrentBench.SetPromptVisible(true);
         }
@@ -220,16 +330,19 @@ public class Player_RestBenchState : PlayerState
         Physics2D.SyncTransforms();
     }
 
-    private void SetBenchAnim(bool sit = false, bool sitIdle = false, bool sitWake = false)
+    private void SetBenchAnim(
+        bool sit = false,
+        bool sitIdle = false,
+        bool sitFallAsleep = false,
+        bool sitAsleep = false,
+        bool sitWake = false)
     {
         if (anim == null) return;
 
-        currentSit = sit;
-        currentSitIdle = sitIdle;
-        currentSitWake = sitWake;
-
         anim.SetBool("sit", sit);
         anim.SetBool("sitIdle", sitIdle);
+        anim.SetBool("sitFallAsleep", sitFallAsleep);
+        anim.SetBool("sitAsleep", sitAsleep);
         anim.SetBool("sitWake", sitWake);
     }
 }

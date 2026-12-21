@@ -641,4 +641,34 @@ namespace Lumenfall.Core
             Source = source;
         }
     }
+
+    /// <summary>
+    /// Published when the player completes the Rest Burst on a <see cref="RestBench"/>.
+    /// </summary>
+    public readonly struct BenchRestedEvent
+    {
+        public readonly RestBench Bench;
+        public readonly Vector3 Position;
+
+        public BenchRestedEvent(RestBench bench, Vector3 position)
+        {
+            Bench = bench;
+            Position = position;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player releases a charged Blade Art (Sunder Slash, Gale Rend, or Tempest Whirl).
+    /// </summary>
+    public readonly struct BladeArtReleasedEvent
+    {
+        public readonly BreakAttackSource ArtSource;
+        public readonly Vector3 Position;
+
+        public BladeArtReleasedEvent(BreakAttackSource artSource, Vector3 position)
+        {
+            ArtSource = artSource;
+            Position = position;
+        }
+    }
 }

@@ -18,6 +18,14 @@ public class RestBench : MonoBehaviour
     [SerializeField] private string promptKeyText = "";
     [SerializeField] private GameObject promptObject;
 
+    [Header("Visuals, VFX & Audio (export_alt bench_control)")]
+    [SerializeField] private GameObject litVisualObject;
+    [SerializeField] private ParticleSystem restBurstParticles;
+    [SerializeField] private ParticleSystem ambientParticles;
+    [SerializeField] private GameObject restBurstVfxPrefab;
+    [SerializeField] private SoundCue restSoundCue;
+    [SerializeField] private float reSitCooldownDuration = 0.50f;
+
     [Header("Gizmos")]
     [Tooltip("Toggles always-visible bench wireframe, sit anchor preview, and label in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
@@ -26,11 +34,20 @@ public class RestBench : MonoBehaviour
     private static GUIStyle cachedGizmoLabelStyle;
 #endif
 
+    private float reSitCooldownTimer;
+
     public PromptMarker PromptMarker => promptMarker;
     public Vector2 SitOffset => sitOffset;
+    public bool CanSitNow => reSitCooldownTimer <= 0f;
+    public bool IsLit => litVisualObject != null && litVisualObject.activeSelf;
 
     private void Start()
     {
+        if (ambientParticles != null)
+        {
+            var emission = ambientParticles.emission;
+            emission.enabled = false;
+        }
         if (promptMarker != null)
         {
             promptMarker.SetActionLabel(promptActionText);
@@ -41,6 +58,14 @@ public class RestBench : MonoBehaviour
         if (promptObject != null)
         {
             promptObject.SetActive(false);
+        }
+    }
+
+    private void Update()
+    {
+        if (reSitCooldownTimer > 0f)
+        {
+            reSitCooldownTimer = Mathf.Max(0f, reSitCooldownTimer - Time.deltaTime);
         }
     }
 
@@ -91,14 +116,73 @@ public class RestBench : MonoBehaviour
     }
 
     /// <summary>
-    /// Sits the player on this bench, restores full masks, saves bench respawn, and resets semi-persistent objects.
+    /// Begins sitting on this bench; healing, respawn save, and burst VFX fire at the end of Start Rest (0.30s)
+    /// matching export_alt bench_control.asset.
     /// </summary>
     public bool TrySit(Player player)
     {
-        if (player == null || player.IsInSceneTransition || player.IsSittingOnBench) return false;
+        if (!CanSitNow || player == null || player.IsInSceneTransition || player.IsSittingOnBench) return false;
         if (player.health == null || player.health.IsDead) return false;
 
-        player.health.HealToFull();
+        SetPromptVisible(false);
+        player.EnterBench(this, respawnResting: false);
+        return true;
+    }
+
+    /// <summary>
+    /// Plays the bench rest audio cue on sit-down (falls back to Player_Audio.PlayBenchRest when unassigned).
+    /// </summary>
+    public void PlayRestAudio(Player player)
+    {
+        if (restSoundCue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.Play2D(restSoundCue);
+        }
+        else
+        {
+            player?.playerAudio?.PlayBenchRest();
+        }
+    }
+
+    /// <summary>
+    /// Executes the Rest Burst phase: heals player, lights bench, emits particles, saves respawn, and resets semi-persistent items.
+    /// </summary>
+    public void OnRestBurstTriggered(Player player)
+    {
+        if (player == null) return;
+
+        player.health?.HealToFull();
+        player.entityVfx?.PlayHealFlash();
+
+        if (litVisualObject != null)
+        {
+            litVisualObject.SetActive(true);
+        }
+
+        if (restBurstParticles != null)
+        {
+            restBurstParticles.Play();
+        }
+
+        if (ambientParticles != null)
+        {
+            var emission = ambientParticles.emission;
+            emission.enabled = true;
+            if (!ambientParticles.isPlaying) ambientParticles.Play();
+        }
+
+        if (restBurstVfxPrefab != null)
+        {
+            Vector3 vfxPos = player.transform.position;
+            if (PoolManager.HasInstance)
+            {
+                PoolManager.Instance.Spawn(restBurstVfxPrefab, vfxPos, Quaternion.identity);
+            }
+            else
+            {
+                Instantiate(restBurstVfxPrefab, vfxPos, Quaternion.identity);
+            }
+        }
 
         RoomSceneSettings settings = FindAnyObjectByType<RoomSceneSettings>(FindObjectsInactive.Exclude);
         MapZone zone = settings != null ? settings.mapZone : MapZone.GlowcapCaverns;
@@ -110,10 +194,20 @@ public class RestBench : MonoBehaviour
         SceneData.Instance.SetBenchRespawn(markerName, gameObject.scene.name, facingRight, zone);
         SceneData.Instance.ResetSemiPersistentItems();
         EventBus.Publish(new ResetSemiPersistentRequestedEvent());
+        EventBus.Publish(new BenchRestedEvent(this, player.transform.position));
+    }
 
-        SetPromptVisible(false);
-        player.EnterBench(this, respawnResting: false);
-        return true;
+    /// <summary>
+    /// Cleans up active bench ambient particles and starts the 0.50s re-sit cooldown on stand-up.
+    /// </summary>
+    public void OnRestEnded()
+    {
+        reSitCooldownTimer = reSitCooldownDuration;
+        if (ambientParticles != null)
+        {
+            var emission = ambientParticles.emission;
+            emission.enabled = false;
+        }
     }
 
     /// <summary>
@@ -122,6 +216,7 @@ public class RestBench : MonoBehaviour
     public void BeginRespawnAtBench(Player player)
     {
         if (player == null) return;
+        if (litVisualObject != null) litVisualObject.SetActive(true);
         player.EnterBench(this, respawnResting: true);
     }
 

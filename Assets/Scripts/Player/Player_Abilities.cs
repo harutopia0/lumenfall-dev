@@ -28,6 +28,12 @@ public class Player_Abilities : MonoBehaviour
     [SerializeField] private SpellTier starfallSlamTier = SpellTier.Base;
     [SerializeField] private SpellTier astralWailTier = SpellTier.Base;
 
+    [Header("Blade Arts (Nail Arts)")]
+    [SerializeField] private bool hasSunderSlash = true;
+    [SerializeField] private bool hasGaleRend = true;
+    [SerializeField] private bool hasTempestWhirl = true;
+    [SerializeField] private bool hasBlademasterGrace = false;
+
     /// <summary>Gets whether Gale Step (horizontal dash) is unlocked.</summary>
     public bool HasGaleStep => hasGaleStep;
 
@@ -51,6 +57,21 @@ public class Player_Abilities : MonoBehaviour
 
     /// <summary>Gets the unlocked tier for the upward spell (Astral Wail / Void Tempest).</summary>
     public SpellTier AstralWailTier => astralWailTier;
+
+    /// <summary>Gets whether Sunder Slash (Great Slash) is unlocked.</summary>
+    public bool HasSunderSlash => hasSunderSlash;
+
+    /// <summary>Gets whether Gale Rend (Dash Slash) is unlocked.</summary>
+    public bool HasGaleRend => hasGaleRend;
+
+    /// <summary>Gets whether Tempest Whirl (Cyclone Slash) is unlocked.</summary>
+    public bool HasTempestWhirl => hasTempestWhirl;
+
+    /// <summary>Gets whether Blademaster's Grace (faster Blade Art charge) is unlocked.</summary>
+    public bool HasBlademasterGrace => hasBlademasterGrace;
+
+    /// <summary>Gets whether at least one Blade Art is unlocked.</summary>
+    public bool HasAnyBladeArt => hasSunderSlash || hasGaleRend || hasTempestWhirl;
 
     /// <summary>Gets whether all 4 major upgrades (Umbral Veil + Tier 2 spells) are currently active.</summary>
     public bool AreAllUpgradesUnlocked =>
@@ -82,6 +103,18 @@ public class Player_Abilities : MonoBehaviour
 
     /// <summary>Sets the upward spell tier (Locked, Base, or Upgraded).</summary>
     public void SetAstralWailTier(SpellTier tier) => astralWailTier = tier;
+
+    /// <summary>Sets Sunder Slash unlock state.</summary>
+    public void SetSunderSlashUnlocked(bool unlocked) => hasSunderSlash = unlocked;
+
+    /// <summary>Sets Gale Rend unlock state.</summary>
+    public void SetGaleRendUnlocked(bool unlocked) => hasGaleRend = unlocked;
+
+    /// <summary>Sets Tempest Whirl unlock state.</summary>
+    public void SetTempestWhirlUnlocked(bool unlocked) => hasTempestWhirl = unlocked;
+
+    /// <summary>Sets Blademaster's Grace unlock state.</summary>
+    public void SetBlademasterGraceUnlocked(bool unlocked) => hasBlademasterGrace = unlocked;
 
     /// <summary>
     /// Enables or disables all 4 upgraded skills simultaneously (Umbral Veil + all 3 Tier 2 spells).

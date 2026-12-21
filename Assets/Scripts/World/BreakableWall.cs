@@ -92,7 +92,11 @@ public class BreakableWall : BreakableSurfaceBase
             return BreakHitResult.Rejected;
         }
 
-        if (oneShotBySpells && BreakRequirementUtility.IsSpellSource(hit.Source))
+        bool isNailArt = hit.Source == BreakAttackSource.NailArtGreat
+            || hit.Source == BreakAttackSource.NailArtDash
+            || hit.Source == BreakAttackSource.NailArtCyclone;
+
+        if ((oneShotBySpells && BreakRequirementUtility.IsSpellSource(hit.Source)) || isNailArt)
         {
             remainingHits = 0;
         }
