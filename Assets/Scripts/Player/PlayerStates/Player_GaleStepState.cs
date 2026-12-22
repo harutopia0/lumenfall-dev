@@ -94,6 +94,11 @@ public class Player_GaleStepState : PlayerState
 
         if (dashTimer <= 0f)
         {
+            if (player.bladeArts != null && player.bladeArts.TryConsumePendingGaleRend())
+            {
+                return;
+            }
+
             if (player.groundDetected)
             {
                 stateMachine.ChangeState(player.moveInput.x != 0

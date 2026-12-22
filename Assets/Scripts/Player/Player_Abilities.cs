@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Tracks unlocked movement abilities and offensive spell upgrade tiers for the player.
@@ -146,5 +147,136 @@ public class Player_Abilities : MonoBehaviour
         bool next = !AreAllUpgradesUnlocked;
         SetAllUpgradesUnlocked(next);
         Debug.Log($"[Player_Abilities] All ability upgrades {(next ? "ENABLED (Tier 2)" : "DISABLED (Tier 1)")}.");
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="id"/> is currently unlocked (Tier 2 satisfies Tier 1 checks).
+    /// </summary>
+    public bool HasAbility(AbilityId id)
+    {
+        switch (id)
+        {
+            case AbilityId.None: return true;
+            case AbilityId.GaleStep: return hasGaleStep;
+            case AbilityId.UmbralVeil: return hasUmbralVeil;
+            case AbilityId.BriarGrip: return hasBriarGrip;
+            case AbilityId.SeraphWings: return hasSeraphWings;
+            case AbilityId.AstralSurge: return hasAstralSurge;
+            case AbilityId.LumenBolt: return lumenBoltTier >= SpellTier.Base;
+            case AbilityId.EclipseLance: return lumenBoltTier >= SpellTier.Upgraded;
+            case AbilityId.StarfallSlam: return starfallSlamTier >= SpellTier.Base;
+            case AbilityId.AbyssalCataclysm: return starfallSlamTier >= SpellTier.Upgraded;
+            case AbilityId.AstralWail: return astralWailTier >= SpellTier.Base;
+            case AbilityId.VoidTempest: return astralWailTier >= SpellTier.Upgraded;
+            case AbilityId.SunderSlash: return hasSunderSlash;
+            case AbilityId.GaleRend: return hasGaleRend;
+            case AbilityId.TempestWhirl: return hasTempestWhirl;
+            default: return false;
+        }
+    }
+
+    /// <summary>
+    /// Returns the built-in or catalog-configured prerequisite for <paramref name="id"/>.
+    /// </summary>
+    public static AbilityId GetDefaultPrerequisite(AbilityId id)
+    {
+        switch (id)
+        {
+            case AbilityId.UmbralVeil: return AbilityId.GaleStep;
+            case AbilityId.EclipseLance: return AbilityId.LumenBolt;
+            case AbilityId.AbyssalCataclysm: return AbilityId.StarfallSlam;
+            case AbilityId.VoidTempest: return AbilityId.AstralWail;
+            default: return AbilityId.None;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether the player already satisfies the prerequisite to acquire <paramref name="id"/>.
+    /// </summary>
+    public bool MeetsPrerequisite(AbilityId id, AbilityCatalogSO catalog, out AbilityId missingPrereq)
+    {
+        AbilityId required = AbilityId.None;
+        if (catalog != null && catalog.TryGetEntry(id, out AbilityDisplayData data))
+        {
+            required = data.prerequisiteAbility;
+        }
+        if (required == AbilityId.None)
+        {
+            required = GetDefaultPrerequisite(id);
+        }
+
+        if (required != AbilityId.None && !HasAbility(required))
+        {
+            missingPrereq = required;
+            return false;
+        }
+
+        missingPrereq = AbilityId.None;
+        return true;
+    }
+
+    /// <summary>
+    /// Unlocks <paramref name="id"/> and publishes <see cref="AbilityUnlockedEvent"/>.
+    /// </summary>
+    public bool UnlockAbility(AbilityId id)
+    {
+        if (id == AbilityId.None) return false;
+
+        bool isUpgrade = false;
+        switch (id)
+        {
+            case AbilityId.GaleStep:
+                hasGaleStep = true;
+                break;
+            case AbilityId.UmbralVeil:
+                hasGaleStep = true;
+                hasUmbralVeil = true;
+                isUpgrade = true;
+                break;
+            case AbilityId.BriarGrip:
+                hasBriarGrip = true;
+                break;
+            case AbilityId.SeraphWings:
+                hasSeraphWings = true;
+                break;
+            case AbilityId.AstralSurge:
+                hasAstralSurge = true;
+                break;
+            case AbilityId.LumenBolt:
+                if (lumenBoltTier < SpellTier.Base) lumenBoltTier = SpellTier.Base;
+                break;
+            case AbilityId.EclipseLance:
+                lumenBoltTier = SpellTier.Upgraded;
+                isUpgrade = true;
+                break;
+            case AbilityId.StarfallSlam:
+                if (starfallSlamTier < SpellTier.Base) starfallSlamTier = SpellTier.Base;
+                break;
+            case AbilityId.AbyssalCataclysm:
+                starfallSlamTier = SpellTier.Upgraded;
+                isUpgrade = true;
+                break;
+            case AbilityId.AstralWail:
+                if (astralWailTier < SpellTier.Base) astralWailTier = SpellTier.Base;
+                break;
+            case AbilityId.VoidTempest:
+                astralWailTier = SpellTier.Upgraded;
+                isUpgrade = true;
+                break;
+            case AbilityId.SunderSlash:
+                hasSunderSlash = true;
+                break;
+            case AbilityId.GaleRend:
+                hasGaleRend = true;
+                break;
+            case AbilityId.TempestWhirl:
+                hasTempestWhirl = true;
+                break;
+            default:
+                return false;
+        }
+
+        EventBus.Publish(new AbilityUnlockedEvent(id, isUpgrade));
+        return true;
     }
 }

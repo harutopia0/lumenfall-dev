@@ -218,6 +218,17 @@ public abstract class Enemy : Entity
     }
 
     /// <summary>
+    /// Scales the active hit knockback impulse velocity by <paramref name="multiplier"/> (e.g., 1.5x for heavy Blade Arts).
+    /// </summary>
+    public void ScaleActiveHitKnockback(float multiplier)
+    {
+        if (multiplier > 0f && !Mathf.Approximately(multiplier, 1f))
+        {
+            hitImpulseVelocity *= multiplier;
+        }
+    }
+
+    /// <summary>
     /// Records the lethal hit source before transitioning to <see cref="deadState"/>.
     /// </summary>
     /// <param name="damageDealer">Source transform delivering the killing blow.</param>

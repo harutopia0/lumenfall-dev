@@ -671,4 +671,90 @@ namespace Lumenfall.Core
             Position = position;
         }
     }
+
+    /// <summary>
+    /// Published immediately when an ability or upgrade is unlocked on <see cref="Player_Abilities"/>.
+    /// </summary>
+    public readonly struct AbilityUnlockedEvent
+    {
+        public readonly AbilityId AbilityId;
+        public readonly bool IsUpgrade;
+
+        public AbilityUnlockedEvent(AbilityId abilityId, bool isUpgrade)
+        {
+            AbilityId = abilityId;
+            IsUpgrade = isUpgrade;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player finishes the orb absorption sequence and should view the unlock popup.
+    /// </summary>
+    public readonly struct AbilityAcquirePopupRequestedEvent
+    {
+        public readonly AbilityId AbilityId;
+        public readonly AbilityDisplayData DisplayData;
+
+        public AbilityAcquirePopupRequestedEvent(AbilityId abilityId, AbilityDisplayData displayData)
+        {
+            AbilityId = abilityId;
+            DisplayData = displayData;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player dismisses the ability acquire popup so <see cref="Player_AbilityAcquireState"/> can stand up.
+    /// </summary>
+    public readonly struct AbilityAcquirePopupClosedEvent
+    {
+        public readonly AbilityId AbilityId;
+
+        public AbilityAcquirePopupClosedEvent(AbilityId abilityId)
+        {
+            AbilityId = abilityId;
+        }
+    }
+
+    /// <summary>
+    /// Published to open the dialogue box UI for an NPC interaction.
+    /// </summary>
+    public readonly struct DialogueRequestedEvent
+    {
+        public readonly DialogueSequenceAsset Sequence;
+        public readonly string DialogueId;
+
+        public DialogueRequestedEvent(DialogueSequenceAsset sequence, string dialogueId)
+        {
+            Sequence = sequence;
+            DialogueId = dialogueId;
+        }
+    }
+
+    /// <summary>
+    /// Published when the dialogue box UI closes after the final page.
+    /// </summary>
+    public readonly struct DialogueEndedEvent
+    {
+        public readonly string DialogueId;
+
+        public DialogueEndedEvent(string dialogueId)
+        {
+            DialogueId = dialogueId;
+        }
+    }
+
+    /// <summary>
+    /// Published when a <see cref="FountainLockSwitch"/> toggles between State A and State B.
+    /// </summary>
+    public readonly struct FountainLockStateChangedEvent
+    {
+        public readonly string LockFlagKey;
+        public readonly bool IsStateB;
+
+        public FountainLockStateChangedEvent(string lockFlagKey, bool isStateB)
+        {
+            LockFlagKey = lockFlagKey;
+            IsStateB = isStateB;
+        }
+    }
 }

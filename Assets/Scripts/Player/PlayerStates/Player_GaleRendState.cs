@@ -3,7 +3,8 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Executes Gale Rend (Dash Slash): forward dash-momentum cleave with extended horizontal reach matching export_alt Dash Slash.
+/// Executes Gale Rend (Dash Slash): forward dash-momentum cleave with extended horizontal reach
+/// and detached world-pinned VFX matching export_alt Dash Slash.
 /// </summary>
 public class Player_GaleRendState : PlayerState
 {
@@ -11,7 +12,8 @@ public class Player_GaleRendState : PlayerState
     private readonly HashSet<IBreakable> hitBreakables = new HashSet<IBreakable>();
 
     private float elapsed;
-    private bool hitboxWindowActive;
+    private bool hitboxWindowEnded;
+    private bool shakePublished;
 
     public override bool CanGaleStepDuringState => false;
 
@@ -26,7 +28,8 @@ public class Player_GaleRendState : PlayerState
 
         player.ResetFallTimer();
         elapsed = 0f;
-        hitboxWindowActive = true;
+        hitboxWindowEnded = false;
+        shakePublished = false;
         hitEnemies.Clear();
         hitBreakables.Clear();
 
@@ -37,9 +40,10 @@ public class Player_GaleRendState : PlayerState
             rb.linearVelocity = new Vector2(player.facingDir * speed, 0f);
         }
 
-        player.bladeArts?.SetGaleRendVfx(true);
+        player.bladeSlash?.ClearAttackBuffer();
+        player.bladeArts?.PlayGaleRendVfx(player.facingDir);
+        player.bladeArts?.PlaySharpFlash();
         player.bladeArts?.PlaySunderSlashAudio();
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
 
         EvaluateStrike();
     }
@@ -48,29 +52,26 @@ public class Player_GaleRendState : PlayerState
     {
         base.PhysicsUpdate();
 
-        float burstDuration = player.bladeArts != null ? player.bladeArts.GaleRendBurstDuration : 0.10f;
         float decel = player.bladeArts != null ? player.bladeArts.GaleRendDecelX : 0.75f;
+        float hitboxEnd = player.bladeArts != null ? player.bladeArts.GaleRendHitboxEnd : 0.150f;
 
         if (rb != null)
         {
-            if (elapsed < burstDuration)
+            float nextX = rb.linearVelocity.x * decel;
+            if (Mathf.Abs(nextX) < 0.01f) nextX = 0f;
+            rb.linearVelocity = new Vector2(nextX, 0f);
+        }
+
+        if (!hitboxWindowEnded)
+        {
+            if (elapsed <= hitboxEnd)
             {
-                float speed = player.bladeArts != null ? player.bladeArts.GaleRendBurstSpeed : 20f;
-                rb.linearVelocity = new Vector2(player.facingDir * speed, 0f);
+                EvaluateStrike();
             }
             else
             {
-                rb.linearVelocity = new Vector2(rb.linearVelocity.x * decel, 0f);
+                hitboxWindowEnded = true;
             }
-        }
-
-        if (hitboxWindowActive && elapsed <= 0.18f)
-        {
-            EvaluateStrike();
-        }
-        else
-        {
-            hitboxWindowActive = false;
         }
     }
 
@@ -81,8 +82,15 @@ public class Player_GaleRendState : PlayerState
         if (stateMachine.currentState != this) return;
 
         elapsed += Time.deltaTime;
-        float totalDuration = player.bladeArts != null ? player.bladeArts.GaleRendDuration : 0.34f;
 
+        float shakeDelay = player.bladeArts != null ? player.bladeArts.GaleRendShakeDelay : 0.15f;
+        if (!shakePublished && elapsed >= shakeDelay)
+        {
+            shakePublished = true;
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+        }
+
+        float totalDuration = player.bladeArts != null ? player.bladeArts.GaleRendDuration : 0.25f;
         if (triggerCalled || elapsed >= totalDuration)
         {
             if (player.groundDetected)
@@ -102,10 +110,10 @@ public class Player_GaleRendState : PlayerState
     {
         base.Exit();
 
-        hitboxWindowActive = false;
+        hitboxWindowEnded = true;
         hitEnemies.Clear();
         hitBreakables.Clear();
-        player.bladeArts?.SetGaleRendVfx(false);
+        player.bladeSlash?.ClearAttackBuffer();
 
         if (rb != null)
         {
@@ -127,6 +135,7 @@ public class Player_GaleRendState : PlayerState
             BreakAttackSource.NailArtDash,
             new Vector2(player.facingDir, 0f),
             hitEnemies,
-            hitBreakables);
+            hitBreakables,
+            player.bladeArts.GaleRendKnockbackMult);
     }
 }

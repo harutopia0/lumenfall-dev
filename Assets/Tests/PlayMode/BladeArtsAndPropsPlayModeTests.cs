@@ -127,30 +127,81 @@ namespace Lumenfall.Tests.PlayMode
 
             yield return null;
 
-            // Sunder Slash breaks NailArtGreat
+            // Sunder Slash has 0.117s wind-up before hitbox activates (export_alt Great Slash frame 7..18) and zero lunge
+            MethodInfo canBufferMethod = typeof(Player).GetMethod("CanBufferAttackInCurrentState", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(canBufferMethod);
+
             player.SetFacing(FacingDirection.Right);
             player.EnterSunderSlash();
+            Assert.IsFalse((bool)canBufferMethod.Invoke(player, null), "CanBufferAttackInCurrentState must be false during SunderSlash.");
             yield return new WaitForFixedUpdate();
-            Assert.IsTrue(greatWall.IsBroken, "Sunder Slash must break NailArtGreat barrier.");
+            Assert.AreEqual(0f, player.transform.position.x, 0.05f, "Sunder Slash must NOT lunge horizontally (export_alt G Slash SetVelocity2d(0,0)).");
+            Assert.IsFalse(greatWall.IsBroken, "Sunder Slash must not break barrier before 0.117s wind-up.");
+            yield return new WaitForSeconds(0.14f);
+            Assert.IsTrue(greatWall.IsBroken, "Sunder Slash must break NailArtGreat barrier after wind-up.");
             Assert.IsFalse(dashWall.IsBroken);
+            yield return new WaitForSeconds(0.30f);
 
-            // Gale Rend breaks NailArtDash
+            // Gale Rend breaks NailArtDash and decelerates immediately (export_alt Dash Slash)
             player.transform.position = Vector3.zero;
             player.EnterGaleRend();
+            Assert.IsFalse((bool)canBufferMethod.Invoke(player, null), "CanBufferAttackInCurrentState must be false during GaleRend.");
             yield return new WaitForFixedUpdate();
             Assert.IsTrue(dashWall.IsBroken, "Gale Rend must break NailArtDash barrier.");
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.Less(Mathf.Abs(player.rb.linearVelocity.x), 15f, "Gale Rend must decelerate immediately from 20 u/s (DecelerateXY 0.75).");
+            yield return new WaitForSeconds(0.28f);
 
-            // Tempest Whirl breaks NailArtCyclone on left wing + extends duration on mash + clamps hover vy >= -4
+            // Tempest Whirl: 0.10s Starting -> Spinning -> ExtendSpinFromMash clamps vy >= -4 for 0.25s hover window
             player.transform.position = new Vector3(0f, 4f, 0f);
             player.rb.linearVelocity = new Vector2(0f, -15f);
             player.EnterTempestWhirl();
-            yield return new WaitForSeconds(0.10f); // enter Spinning phase
+            Assert.IsFalse((bool)canBufferMethod.Invoke(player, null), "CanBufferAttackInCurrentState must be false during TempestWhirl.");
+            yield return new WaitForSeconds(0.12f); // enter Spinning phase past 0.10s Starting
             float baseDur = player.tempestWhirlState.SpinTargetDuration;
             player.tempestWhirlState.ExtendSpinFromMash();
             Assert.Greater(player.tempestWhirlState.SpinTargetDuration, baseDur, "Mash must extend Tempest Whirl duration.");
+            Assert.IsTrue(player.tempestWhirlState.IsHovering, "Mash must activate 0.25s Cyclone Hover window.");
             yield return new WaitForFixedUpdate();
             Assert.GreaterOrEqual(player.rb.linearVelocity.y, -5.0f, "Tempest Whirl hover must clamp vy near -4 u/s (plus 1 FixedDeltaTime gravity tick).");
             Assert.IsTrue(cycWall.IsBroken, "Tempest Whirl must break NailArtCyclone barrier.");
+
+            yield return new WaitForSeconds(0.28f);
+            Assert.IsFalse(player.tempestWhirlState.IsHovering, "Cyclone Hover must expire after 0.25s if player stops mashing.");
+        }
+
+        [UnityTest]
+        public IEnumerator GaleRend_ReleasedMidDash_QueuesDashSlashReady_AndTriggersOnDashEnd()
+        {
+            Player player = SpawnGroundedPlayer(Vector3.zero);
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            player.abilities.SetGaleRendUnlocked(true);
+            StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(player);
+            sm.ChangeState(player.galeStepState);
+            yield return null;
+
+            SetField(player.bladeArts, "isCharging", true);
+            SetField(player.bladeArts, "chargeTimer", 1.5f);
+            player.bladeArts.TickCharge(0.016f, attackHeld: false, isDashing: true);
+
+            Assert.IsTrue(player.IsGaleStepping, "Releasing Attack mid-dash must NOT cancel active Gale Step (export_alt Dash Slash Ready).");
+            Assert.IsTrue(player.bladeArts.IsGaleRendPending, "Gale Rend must be queued until dash finishes.");
+
+            yield return new WaitForSeconds(0.30f);
+            Assert.IsTrue(player.IsUsingBladeArt, "Gale Rend must fire automatically when Gale Step ends.");
+            GameObject galeVfx = player.transform.Find("GaleRend_VFX").gameObject;
+            Assert.IsTrue(galeVfx.activeSelf, "GaleRend_VFX must be active.");
+
+            // After 0.25s player anim ends, detached 0.35s VFX must still be playing
+            yield return new WaitForSeconds(0.28f);
+            Assert.IsFalse(player.IsUsingBladeArt, "Player must exit GaleRendState after 0.25s.");
+            Assert.IsTrue(galeVfx.activeSelf, "Detached GaleRend_VFX must continue until 0.35s.");
+
+            yield return new WaitForSeconds(0.12f);
+            Assert.IsFalse(galeVfx.activeSelf, "Detached GaleRend_VFX must deactivate after 0.35s.");
         }
 
         [UnityTest]
@@ -441,6 +492,63 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsTrue(lift.IsAtBottom, "Bottom CallChain must summon lift back to bottom.");
+        }
+
+        [UnityTest]
+        public IEnumerator BladeArts_DamageAndMultiHitCadence_MatchExportAlt()
+        {
+            Player player = SpawnGroundedPlayer(Vector3.zero);
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Ashmite.prefab");
+            Assert.IsNotNull(enemyPrefab, "Missing Enemy_Ashmite.prefab for damage test.");
+            GameObject enemyGo = TrackGo(Object.Instantiate(enemyPrefab, new Vector3(2f, 0f, 0f), Quaternion.identity));
+            Enemy enemy = enemyGo.GetComponent<Enemy>();
+            Enemy_Health enemyHealth = enemyGo.GetComponent<Enemy_Health>();
+            Assert.IsNotNull(enemyHealth);
+            enemyHealth.InitializeDefaultHp(200f);
+            if (enemy != null && enemy.rb != null)
+            {
+                enemy.rb.bodyType = RigidbodyType2D.Kinematic;
+                enemy.rb.linearVelocity = Vector2.zero;
+            }
+            yield return null;
+
+            // 1. Sunder Slash: RoundToInt(5 * 2.5f) = 12 damage
+            player.SetFacing(FacingDirection.Right);
+            player.EnterSunderSlash();
+            yield return new WaitForSeconds(0.18f);
+            Assert.AreEqual(188f, enemyHealth.CurrentHp, 0.01f, "Sunder Slash must deal exactly 12 damage (RoundToInt(5 * 2.5)).");
+            yield return new WaitForSeconds(0.28f);
+
+            // 2. Gale Rend: RoundToInt(5 * 2.5f) = 12 damage
+            player.transform.position = Vector3.zero;
+            enemyGo.transform.position = new Vector3(2.5f, 0f, 0f);
+            player.EnterGaleRend();
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(176f, enemyHealth.CurrentHp, 0.01f, "Gale Rend must deal exactly 12 damage (RoundToInt(5 * 2.5)).");
+            yield return new WaitForSeconds(0.30f);
+
+            // 3. Base Tempest Whirl (0.45s spin, 0.20s Enemy_Health evasion): 3 hits * 6 = 18 damage & 33 Lumen
+            int lumenBefore = player.lumen.CurrentLumen;
+            player.transform.position = Vector3.zero;
+            enemyGo.transform.position = new Vector3(2f, 0f, 0f);
+            player.EnterTempestWhirl();
+            yield return new WaitForSeconds(0.72f); // 0.10s start + 0.45s spin + 0.10s end + margin
+            Assert.AreEqual(158f, enemyHealth.CurrentHp, 0.01f, "Base Tempest Whirl must land 3 hits * 6 = 18 damage.");
+            Assert.AreEqual(lumenBefore + 33, player.lumen.CurrentLumen, "Tempest Whirl must grant 3 * 11 = 33 Lumen (no phantom hits during evasion).");
+
+            // 4. Mid-dash release when HasGaleRend == false must cancel cleanly without firing TempestWhirl
+            player.abilities.SetGaleRendUnlocked(false);
+            StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(player);
+            sm.ChangeState(player.galeStepState);
+            yield return null;
+            SetField(player.bladeArts, "isCharging", true);
+            SetField(player.bladeArts, "chargeTimer", 1.5f);
+            player.bladeArts.TickCharge(0.016f, attackHeld: false, isDashing: true);
+            Assert.IsFalse(player.bladeArts.IsGaleRendPending, "Must not queue GaleRend when HasGaleRend is false.");
+            Assert.IsFalse(player.IsUsingBladeArt, "Must not fire TempestWhirl mid-dash when HasGaleRend is false.");
         }
 
         private static void SetField(object target, string fieldName, object value)

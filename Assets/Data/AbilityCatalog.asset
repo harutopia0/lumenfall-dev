@@ -1,0 +1,155 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28b842d9d361424438615f2e570407d0, type: 3}
+  m_Name: AbilityCatalog
+  m_EditorClassIdentifier: Lumenfall::AbilityCatalogSO
+  entries:
+  - id: 1
+    displayName: Gale Step
+    categoryLabel: MOVEMENT ABILITY
+    description: Channel a burst of condensed wind to dash swiftly across gaps and evade incoming strikes.
+    controlHint: Press DASH to surge forward
+    icon: {fileID: 21300000, guid: e46d3fbb128d3134a88cd77d94636352, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 0.38, g: 0.9, b: 1, a: 1}
+    flashColor: {r: 0.38, g: 0.9, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 2
+    displayName: Umbral Veil
+    categoryLabel: MOVEMENT UPGRADE
+    description: Cloak your dash in abyssal shadow, passing harmlessly through enemies, projectiles, and shadow barriers.
+    controlHint: DASH while Veil is charged to phase through hazards
+    icon: {fileID: 21300000, guid: 7a3cc19c276de14479569bd6287a9458, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    flashColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    prerequisiteAbility: 1
+  - id: 3
+    displayName: Briar Grip
+    categoryLabel: MOVEMENT ABILITY
+    description: Cling to vertical stone and bone surfaces, then kick off to scale towering shafts.
+    controlHint: Slide against a wall and press JUMP to leap
+    icon: {fileID: 21300000, guid: 32637e3f0e7104e4e9504ac6f4c9b649, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 0.35, g: 0.9, b: 0.56, a: 1}
+    flashColor: {r: 0.35, g: 0.9, b: 0.56, a: 1}
+    prerequisiteAbility: 0
+  - id: 4
+    displayName: Seraph Wings
+    categoryLabel: MOVEMENT ABILITY
+    description: Unfurl ethereal wings mid-air to perform a second upward leap above perilous chasms.
+    controlHint: Press JUMP again while airborne
+    icon: {fileID: 21300000, guid: d63cafdd04c4a8b4890e64049e9c6b77, type: 3}
+    acquireStyle: 2
+    orbTintColor: {r: 0.75, g: 0.97, b: 1, a: 1}
+    flashColor: {r: 0.75, g: 0.97, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 5
+    displayName: Astral Surge
+    categoryLabel: MOVEMENT ABILITY
+    description: Focus crystalline energy to rocket horizontally across vast caverns until impact or manual brake.
+    controlHint: Hold SUPER DASH on ground or wall, then release
+    icon: {fileID: 21300000, guid: 6c0fc557ff8c8084f931c091e1ff1f77, type: 3}
+    acquireStyle: 3
+    orbTintColor: {r: 0.92, g: 0.45, b: 1, a: 1}
+    flashColor: {r: 0.92, g: 0.45, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 6
+    displayName: Lumen Bolt
+    categoryLabel: ARCANE SPELL
+    description: Project a concentrated sphere of pure Lumen forward, piercing foes from afar.
+    controlHint: Press CAST to fire (costs 33 Lumen)
+    icon: {fileID: 21300000, guid: b01e6303d209d764eb5d3668412f6ebb, type: 3}
+    acquireStyle: 1
+    orbTintColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    flashColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 9
+    displayName: Eclipse Lance
+    categoryLabel: SPELL UPGRADE
+    description: Condense shadow into a ferocious void lance that tears through multiple foes with heightened force.
+    controlHint: Press CAST to unleash Eclipse Lance
+    icon: {fileID: 21300000, guid: a8265e4ce3f85014fb2d52e51c2a1ac2, type: 3}
+    acquireStyle: 1
+    orbTintColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    flashColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    prerequisiteAbility: 6
+  - id: 7
+    displayName: Starfall Slam
+    categoryLabel: ARCANE SPELL
+    description: Plunge downward with crushing force, shattering fragile floors and erupting on impact.
+    controlHint: Hold DOWN + press CAST
+    icon: {fileID: 21300000, guid: 77fab3bad53744e458b1b4ad2b4d9754, type: 3}
+    acquireStyle: 1
+    orbTintColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    flashColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 10
+    displayName: Abyssal Cataclysm
+    categoryLabel: SPELL UPGRADE
+    description: Descend in an abyssal vortex that unleashes twin void shockwaves upon striking the earth.
+    controlHint: Hold DOWN + press CAST
+    icon: {fileID: 21300000, guid: 3e3cc614b5d2ad54a9d61a8dd0b75342, type: 3}
+    acquireStyle: 1
+    orbTintColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    flashColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    prerequisiteAbility: 7
+  - id: 8
+    displayName: Astral Wail
+    categoryLabel: ARCANE SPELL
+    description: Release a resonant upward cry of Lumen that blasts airborne enemies and cracked ceilings above.
+    controlHint: Hold UP + press CAST
+    icon: {fileID: 21300000, guid: b282a150889ce2a438340f3e8c8fee01, type: 3}
+    acquireStyle: 1
+    orbTintColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    flashColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+    prerequisiteAbility: 0
+  - id: 11
+    displayName: Void Tempest
+    categoryLabel: SPELL UPGRADE
+    description: Summon a howling abyssal maelstrom overhead, striking relentlessly with darkened fury.
+    controlHint: Hold UP + press CAST
+    icon: {fileID: 21300000, guid: 127548a7befdc0d48a4687deb6c265b1, type: 3}
+    acquireStyle: 4
+    orbTintColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    flashColor: {r: 0.88, g: 0.25, b: 0.45, a: 1}
+    prerequisiteAbility: 8
+  - id: 12
+    displayName: Sunder Slash
+    categoryLabel: BLADE ART
+    description: Focus your blade's edge into a single devastating arc that cleaves through armored foes.
+    controlHint: Hold ATTACK until charged, then release
+    icon: {fileID: 21300000, guid: cd95df48b319fb04e9c198fdb433908f, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    flashColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    prerequisiteAbility: 0
+  - id: 13
+    displayName: Gale Rend
+    categoryLabel: BLADE ART
+    description: Unleash a lunging crescent strike at the end of a dash, extending your reach across the arena.
+    controlHint: Hold ATTACK until charged, DASH, then release
+    icon: {fileID: 21300000, guid: e9ab894b56ca18745841574bc9595eed, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    flashColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    prerequisiteAbility: 0
+  - id: 14
+    displayName: Tempest Whirl
+    categoryLabel: BLADE ART
+    description: Spin in a relentless whirlwind of steel; tap Attack repeatedly to extend the tempest.
+    controlHint: Hold UP/DOWN + release charged ATTACK; tap ATTACK to extend
+    icon: {fileID: 21300000, guid: 41a37850867524a479941693a9fc24a5, type: 3}
+    acquireStyle: 0
+    orbTintColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    flashColor: {r: 1, g: 0.82, b: 0.38, a: 1}
+    prerequisiteAbility: 0

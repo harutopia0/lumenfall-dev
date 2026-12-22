@@ -113,7 +113,7 @@ public class Player_Health : Entity_Health, IHealable
         || isUmbralVeilInvincible
         || postSpellInvulnTimer > 0f
         || externalInvincible
-        || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+        || (ownerPlayer != null && (ownerPlayer.IsInSceneTransition || ownerPlayer.IsAcquiringAbility || ownerPlayer.IsInDialogue));
 
     /// <summary>Gets whether Umbral Veil shadow-dash invincibility is currently active.</summary>
     public bool IsUmbralVeilInvincible => isUmbralVeilInvincible;

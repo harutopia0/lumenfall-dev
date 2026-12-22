@@ -3,7 +3,8 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Executes Sunder Slash (Great Slash): heavy forward lunge burst + wide 2.5x damage arc matching export_alt G Slash.
+/// Executes Sunder Slash (Great Slash): heavy forward lunge burst + wind-up + wide 2.5x damage arc
+/// matching export_alt G Slash & Great Slash Control Collider.
 /// </summary>
 public class Player_SunderSlashState : PlayerState
 {
@@ -11,7 +12,8 @@ public class Player_SunderSlashState : PlayerState
     private readonly HashSet<IBreakable> hitBreakables = new HashSet<IBreakable>();
 
     private float elapsed;
-    private bool hitboxWindowActive;
+    private bool hitboxWindowEnded;
+    private bool shakePublished;
 
     public override bool CanGaleStepDuringState => false;
 
@@ -26,49 +28,45 @@ public class Player_SunderSlashState : PlayerState
 
         player.ResetFallTimer();
         elapsed = 0f;
-        hitboxWindowActive = true;
+        hitboxWindowEnded = false;
+        shakePublished = false;
         hitEnemies.Clear();
         hitBreakables.Clear();
 
         if (rb != null)
         {
             rb.gravityScale = 0f;
-            float speed = player.bladeArts != null ? player.bladeArts.SunderSlashBurstSpeed : 25f;
-            rb.linearVelocity = new Vector2(player.facingDir * speed, 0f);
+            rb.linearVelocity = Vector2.zero;
         }
 
-        player.bladeArts?.SetSunderSlashVfx(true);
+        player.bladeSlash?.ClearAttackBuffer();
+        player.bladeArts?.PlaySunderSlashVfx(player.facingDir);
+        player.bladeArts?.PlaySharpFlash();
         player.bladeArts?.PlaySunderSlashAudio();
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
-
-        EvaluateStrike();
     }
 
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
 
-        float burstDuration = player.bladeArts != null ? player.bladeArts.SunderSlashBurstDuration : 0.075f;
+        float hitboxDelay = player.bladeArts != null ? player.bladeArts.SunderSlashHitboxDelay : 0.117f;
+        float hitboxEnd = player.bladeArts != null ? player.bladeArts.SunderSlashHitboxEnd : 0.300f;
+
         if (rb != null)
         {
-            if (elapsed < burstDuration)
-            {
-                float speed = player.bladeArts != null ? player.bladeArts.SunderSlashBurstSpeed : 25f;
-                rb.linearVelocity = new Vector2(player.facingDir * speed, 0f);
-            }
-            else
-            {
-                rb.linearVelocity = Vector2.zero;
-            }
+            rb.linearVelocity = Vector2.zero;
         }
 
-        if (hitboxWindowActive && elapsed <= 0.16f)
+        if (!hitboxWindowEnded)
         {
-            EvaluateStrike();
-        }
-        else
-        {
-            hitboxWindowActive = false;
+            if (elapsed >= hitboxDelay && elapsed <= hitboxEnd)
+            {
+                EvaluateStrike();
+            }
+            else if (elapsed > hitboxEnd)
+            {
+                hitboxWindowEnded = true;
+            }
         }
     }
 
@@ -79,8 +77,15 @@ public class Player_SunderSlashState : PlayerState
         if (stateMachine.currentState != this) return;
 
         elapsed += Time.deltaTime;
-        float totalDuration = player.bladeArts != null ? player.bladeArts.SunderSlashDuration : 0.36f;
 
+        float shakeDelay = player.bladeArts != null ? player.bladeArts.SunderSlashShakeDelay : 0.15f;
+        if (!shakePublished && elapsed >= shakeDelay)
+        {
+            shakePublished = true;
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+        }
+
+        float totalDuration = player.bladeArts != null ? player.bladeArts.SunderSlashDuration : 0.40f;
         if (triggerCalled || elapsed >= totalDuration)
         {
             if (player.groundDetected)
@@ -100,10 +105,10 @@ public class Player_SunderSlashState : PlayerState
     {
         base.Exit();
 
-        hitboxWindowActive = false;
+        hitboxWindowEnded = true;
         hitEnemies.Clear();
         hitBreakables.Clear();
-        player.bladeArts?.SetSunderSlashVfx(false);
+        player.bladeSlash?.ClearAttackBuffer();
 
         if (rb != null)
         {
@@ -125,6 +130,7 @@ public class Player_SunderSlashState : PlayerState
             BreakAttackSource.NailArtGreat,
             new Vector2(player.facingDir, 0f),
             hitEnemies,
-            hitBreakables);
+            hitBreakables,
+            player.bladeArts.SunderSlashKnockbackMult);
     }
 }

@@ -149,8 +149,16 @@ public class Player : Entity
     /// <summary>Temporary input lock during main boss encounter roars.</summary>
     public Player_RoarLockState roarLockState { get; private set; }
 
+    /// <summary>Ability acquire sequence state playing modded animations and orb absorption.</summary>
+    public Player_AbilityAcquireState abilityAcquireState { get; private set; }
+
+    /// <summary>NPC conversation lock state waiting for dialogue dismissal.</summary>
+    public Player_DialogueLockState dialogueLockState { get; private set; }
+
     public bool IsInSceneTransition => stateMachine != null && stateMachine.currentState == sceneTransitionState;
     public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
+    public bool IsAcquiringAbility => stateMachine != null && stateMachine.currentState == abilityAcquireState;
+    public bool IsInDialogue => stateMachine != null && stateMachine.currentState == dialogueLockState;
     public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
     public bool IsDead => stateMachine != null && stateMachine.currentState == deadState;
     public bool IsGaleStepping => stateMachine != null && stateMachine.currentState == galeStepState;
@@ -173,6 +181,24 @@ public class Player : Entity
     public bool NearBench { get; private set; }
     public RestBench CurrentBench { get; private set; }
     public TransitionPoint CurrentDoor { get; private set; }
+    public IWorldInteractable CurrentInteractable { get; private set; }
+
+    [Header("Ability Acquire & Dialogue")]
+    [SerializeField] private AbilityCatalogSO abilityCatalog;
+    [SerializeField] private GameObject spellGetOrbVfxPrefab;
+    [SerializeField] private SoundCue acquireNormalStartCue;
+    [SerializeField] private SoundCue acquireSpellStartCue;
+    [SerializeField] private SoundCue acquireShadowStartCue;
+    [SerializeField] private SoundCue acquireOrbPickupCue;
+    [SerializeField] private SoundCue acquireFinalBoomCue;
+
+    public AbilityCatalogSO AbilityCatalog => abilityCatalog;
+    public GameObject SpellGetOrbVfxPrefab => spellGetOrbVfxPrefab;
+    public SoundCue AcquireNormalStartCue => acquireNormalStartCue;
+    public SoundCue AcquireSpellStartCue => acquireSpellStartCue;
+    public SoundCue AcquireShadowStartCue => acquireShadowStartCue;
+    public SoundCue AcquireOrbPickupCue => acquireOrbPickupCue;
+    public SoundCue AcquireFinalBoomCue => acquireFinalBoomCue;
 
     /// <summary>
     /// Maximum horizontal walking speed.
@@ -642,6 +668,8 @@ public class Player : Entity
         sceneTransitionState = new Player_SceneTransitionState(this, stateMachine, string.Empty);
         restBenchState = new Player_RestBenchState(this, stateMachine, string.Empty);
         roarLockState = new Player_RoarLockState(this, stateMachine, "idle");
+        abilityAcquireState = new Player_AbilityAcquireState(this, stateMachine, string.Empty);
+        dialogueLockState = new Player_DialogueLockState(this, stateMachine, "idle");
     }
 
     /// <summary>
@@ -789,7 +817,12 @@ public class Player : Entity
             && current != hurtState
             && current != hazardRespawnState
             && current != hardLandState
-            && current != roarLockState;
+            && current != roarLockState
+            && current != abilityAcquireState
+            && current != dialogueLockState
+            && current != sunderSlashState
+            && current != galeRendState
+            && current != tempestWhirlState;
     }
 
     /// <summary>Returns <c>true</c> when the blade attack cooldown has elapsed.</summary>
@@ -950,6 +983,54 @@ public class Player : Entity
         }
     }
 
+    public void SetNearInteractable(bool isNear, IWorldInteractable interactable)
+    {
+        if (isNear)
+        {
+            if (CurrentInteractable == null || (interactable != null && interactable.InteractionPriority >= CurrentInteractable.InteractionPriority))
+            {
+                CurrentInteractable = interactable;
+            }
+        }
+        else if (CurrentInteractable == interactable)
+        {
+            CurrentInteractable = null;
+        }
+    }
+
+    /// <summary>
+    /// Starts the modded ability-acquire animation, orb burst, unlock, and popup sequence.
+    /// </summary>
+    public bool BeginAbilityAcquire(
+        AbilityId abilityId,
+        AbilityDisplayData displayData,
+        Vector3 pickupOrigin,
+        System.Action onUnlocked = null,
+        bool skipPopupForTest = false,
+        float playbackSpeedMultiplier = 1f)
+    {
+        if (abilityAcquireState == null || stateMachine == null || IsDead || IsInSceneTransition) return false;
+        if (abilityId == AbilityId.None) return false;
+
+        abilityAcquireState.Configure(abilityId, displayData, pickupOrigin, onUnlocked, skipPopupForTest, playbackSpeedMultiplier);
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(abilityAcquireState);
+        return true;
+    }
+
+    /// <summary>
+    /// Locks the player in <see cref="dialogueLockState"/> until <see cref="DialogueEndedEvent"/> fires.
+    /// </summary>
+    public bool BeginDialogueLock(Vector3 speakerPosition, string dialogueId, System.Action onDialogueFinished = null)
+    {
+        if (dialogueLockState == null || stateMachine == null || IsDead || IsInSceneTransition) return false;
+
+        dialogueLockState.Configure(speakerPosition, dialogueId, onDialogueFinished);
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(dialogueLockState);
+        return true;
+    }
+
     /// <summary>
     /// Ignores player ability/jump/dash inputs without disabling the input asset,
     /// allowing held directional movement to remain readable across scene transitions.
@@ -1083,18 +1164,21 @@ public class Player : Entity
     public void EnterSunderSlash()
     {
         if (stateMachine == null || sunderSlashState == null) return;
+        bladeSlash?.ClearAttackBuffer();
         stateMachine.ChangeState(sunderSlashState);
     }
 
     public void EnterGaleRend()
     {
         if (stateMachine == null || galeRendState == null) return;
+        bladeSlash?.ClearAttackBuffer();
         stateMachine.ChangeState(galeRendState);
     }
 
     public void EnterTempestWhirl()
     {
         if (stateMachine == null || tempestWhirlState == null) return;
+        bladeSlash?.ClearAttackBuffer();
         stateMachine.ChangeState(tempestWhirlState);
     }
 
@@ -1144,6 +1228,7 @@ public class Player : Entity
         NearBench = false;
         CurrentBench = null;
         CurrentDoor = null;
+        CurrentInteractable = null;
 
         umbralVeilTimer = 0f;
         galeStepState?.RestoreCollisionSafety();

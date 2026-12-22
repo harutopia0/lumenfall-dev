@@ -57,6 +57,11 @@ public class Player_GroundedState : PlayerState
                 return;
             }
 
+            if (player.CurrentInteractable != null && player.CurrentInteractable.TryInteract(player))
+            {
+                return;
+            }
+
             if (player.NearBench && player.CurrentBench != null && player.CurrentBench.TrySit(player))
             {
                 return;
