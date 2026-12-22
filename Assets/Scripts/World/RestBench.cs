@@ -43,6 +43,10 @@ public class RestBench : MonoBehaviour
 
     private void Start()
     {
+        if (restBurstParticles != null)
+        {
+            restBurstParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         if (ambientParticles != null)
         {
             var emission = ambientParticles.emission;
@@ -161,6 +165,7 @@ public class RestBench : MonoBehaviour
 
         if (restBurstParticles != null)
         {
+            restBurstParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             restBurstParticles.Play();
         }
 
@@ -203,6 +208,10 @@ public class RestBench : MonoBehaviour
     public void OnRestEnded()
     {
         reSitCooldownTimer = reSitCooldownDuration;
+        if (restBurstParticles != null)
+        {
+            restBurstParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         if (ambientParticles != null)
         {
             var emission = ambientParticles.emission;
@@ -217,6 +226,12 @@ public class RestBench : MonoBehaviour
     {
         if (player == null) return;
         if (litVisualObject != null) litVisualObject.SetActive(true);
+        if (ambientParticles != null)
+        {
+            var emission = ambientParticles.emission;
+            emission.enabled = true;
+            if (!ambientParticles.isPlaying) ambientParticles.Play();
+        }
         player.EnterBench(this, respawnResting: true);
     }
 

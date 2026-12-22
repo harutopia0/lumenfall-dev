@@ -417,7 +417,7 @@ public class Player : Entity
     /// </summary>
     [Header("Astral Surge Details")]
     [FormerlySerializedAs("superDashSpeed")]
-    public float astralSurgeSpeed = 24f;
+    public float astralSurgeSpeed = 30f;
 
     /// <summary>Required hold duration in seconds to complete Astral Surge charge.</summary>
     [FormerlySerializedAs("superDashChargeTime")]
@@ -429,11 +429,11 @@ public class Player : Entity
 
     /// <summary>Overlap hitbox size for Astral Surge contact damage.</summary>
     [FormerlySerializedAs("superDashHitboxSize")]
-    public Vector2 astralSurgeHitboxSize = new Vector2(1.5f, 1.17f);
+    public Vector2 astralSurgeHitboxSize = new Vector2(2.1f, 2.0f);
 
     /// <summary>Overlap hitbox offset relative to player center (X flipped by launch direction).</summary>
     [FormerlySerializedAs("superDashHitboxOffset")]
-    public Vector2 astralSurgeHitboxOffset = new Vector2(0f, -0.35f);
+    public Vector2 astralSurgeHitboxOffset = new Vector2(0.45f, -0.27f);
 
     /// <summary>Enemy layer mask damaged during Astral Surge flight.</summary>
     [FormerlySerializedAs("superDashWhatIsEnemy")]

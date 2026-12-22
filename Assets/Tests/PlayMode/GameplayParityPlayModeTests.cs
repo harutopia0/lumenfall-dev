@@ -1464,6 +1464,70 @@ namespace Lumenfall.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator SuperDash_KillsWeakEnemyWithoutInterrupt_AndToughEnemyTriggersHurtState()
+        {
+            CreateGroundFloor(new Vector2(20f, -2f), new Vector2(80f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            Assert.AreEqual(30f, player.astralSurgeSpeed, 0.01f, "SuperDash speed must match export_alt 30 u/s.");
+            Assert.AreEqual(10f, player.astralSurgeDamage, 0.01f);
+
+            GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
+            Assert.IsNotNull(turfPrefab, "Enemy_Turfback.prefab must exist.");
+
+            // Part A: Weak enemy (8 HP <= 10 SuperDash damage) must die on contact without hurting or interrupting SuperDash.
+            GameObject weakGo = Object.Instantiate(turfPrefab, new Vector3(4.5f, 0f, 0f), Quaternion.identity);
+            spawnedObjects.Add(weakGo);
+            Enemy_Health weakHp = weakGo.GetComponent<Enemy_Health>();
+            Assert.IsNotNull(weakHp);
+            Assert.AreEqual(8f, weakHp.MaxHp, 0.01f);
+
+            player.SetFacing(FacingDirection.Right);
+            player.FinishedEnteringScene(player.astralSurgeState, setHazardRespawn: false);
+            Assert.AreSame(player.astralSurgeState, player.CurrentState);
+
+            yield return new WaitForSeconds(0.22f);
+
+            Assert.IsTrue(weakHp.IsDead, "SuperDash (10 dmg) must kill 8 HP Turfback cleanly.");
+            Assert.AreEqual(player.health.MaxMasks, player.health.CurrentMasks, "Killing weak enemy via SuperDash must deal 0 contact damage to Player.");
+            Assert.AreSame(player.astralSurgeState, player.CurrentState, "Killing weak enemy must not interrupt SuperDash flight.");
+
+            // Part B: Tough enemy (25 HP > 10 SuperDash damage) takes 10 damage, survives, and interrupts SuperDash into HurtState.
+            GameObject toughGo = Object.Instantiate(turfPrefab, new Vector3(player.transform.position.x + 4.5f, 0f, 0f), Quaternion.identity);
+            spawnedObjects.Add(toughGo);
+            Enemy_Health toughHp = toughGo.GetComponent<Enemy_Health>();
+            toughHp.InitializeDefaultHp(25f);
+
+            yield return new WaitForSeconds(0.25f);
+
+            Assert.IsFalse(toughHp.IsDead, "25 HP enemy must survive 10 SuperDash damage.");
+            Assert.AreEqual(15f, toughHp.CurrentHp, 0.01f, "Tough enemy must still take 10 SuperDash damage.");
+            Assert.AreEqual(player.health.MaxMasks - 1, player.health.CurrentMasks, "Surviving enemy must deal contact damage to Player.");
+            Assert.AreSame(player.hurtState, player.CurrentState, "Contact damage during SuperDash must transition Player to hurtState.");
+        }
+
+        [UnityTest]
+        public IEnumerator GaleStep_And_BladeArts_RestoreDefaultGravityScaleOnExit()
+        {
+            CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            player.rb.gravityScale = 0f;
+            player.FinishedEnteringScene(player.galeStepState, setHazardRespawn: false);
+            yield return new WaitForSeconds(player.galeStepDuration + 0.08f);
+            Assert.AreEqual(player.defaultGravityScale, player.rb.gravityScale, 0.001f,
+                "GaleStep must restore defaultGravityScale even if entered from a zero-gravity state.");
+
+            player.rb.gravityScale = 0f;
+            player.FinishedEnteringScene(player.sunderSlashState, setHazardRespawn: false);
+            yield return new WaitForSeconds(0.45f);
+            Assert.AreEqual(player.defaultGravityScale, player.rb.gravityScale, 0.001f,
+                "SunderSlash must restore defaultGravityScale on exit.");
+        }
+
         private void PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player)
         {
             Assert.IsTrue(SceneTransitionManager.HasInstance, "Core_Persistent SceneTransitionManager must be active.");

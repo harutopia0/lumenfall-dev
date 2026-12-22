@@ -5,6 +5,8 @@ using Lumenfall.Core;
 /// </summary>
 public class Player_AstralSurgeImpactState : PlayerState
 {
+    private const float MaxDuration = 0.45f;
+
     public override bool CanGaleStepDuringState => false;
 
     public Player_AstralSurgeImpactState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
@@ -15,6 +17,7 @@ public class Player_AstralSurgeImpactState : PlayerState
     {
         base.Enter();
 
+        stateTimer = MaxDuration;
         rb.gravityScale = 0;
         player.SetVelocity(0, 0);
 
@@ -35,7 +38,7 @@ public class Player_AstralSurgeImpactState : PlayerState
     {
         base.Update();
 
-        if (triggerCalled)
+        if (triggerCalled || stateTimer <= 0f)
         {
             stateMachine.ChangeState((player.abilities == null || player.abilities.HasBriarGrip)
                 ? (EntityState)player.briarClingState

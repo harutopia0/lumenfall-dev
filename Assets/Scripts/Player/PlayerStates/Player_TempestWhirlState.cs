@@ -39,6 +39,7 @@ public class Player_TempestWhirlState : PlayerState
 
     public override void Enter()
     {
+        player.ResetFallTimer();
         triggerCalled = false;
         phase = WhirlPhase.Starting;
         phaseTimer = StartDuration;

@@ -31,11 +31,6 @@ public class Player_AstralSurgeChargeState : PlayerState
         player.playerVfx.SetAstralSurgeCharging(true, isFromWall);
         player.playerAudio?.SetAstralSurgeChargeLoop(true);
         EventBus.Publish(new CameraRumbleEvent(true, 0.015f));
-
-        if (player.health != null)
-        {
-            player.health.OnDamaged += HandleDamagedWhileCharging;
-        }
     }
 
     /// <summary>
@@ -94,21 +89,11 @@ public class Player_AstralSurgeChargeState : PlayerState
     public override void Exit()
     {
         base.Exit();
-        if (player.health != null)
-        {
-            player.health.OnDamaged -= HandleDamagedWhileCharging;
-        }
         anim.SetBool("isWallCharge", false);
         player.vfx?.SetAstralSurgeFlashing(false);
         player.playerVfx.SetAstralSurgeCharging(false);
         player.playerAudio?.SetAstralSurgeChargeLoop(false);
         EventBus.Publish(new CameraRumbleEvent(false, 0f));
         rb.gravityScale = player.defaultGravityScale;
-    }
-
-    private void HandleDamagedWhileCharging()
-    {
-        if (stateMachine.currentState != this) return;
-        stateMachine.ChangeState(player.groundDetected ? (EntityState)player.idleState : player.fallState);
     }
 }

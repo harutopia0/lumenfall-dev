@@ -11,7 +11,6 @@ public class Player_SunderSlashState : PlayerState
     private readonly HashSet<IBreakable> hitBreakables = new HashSet<IBreakable>();
 
     private float elapsed;
-    private float originalGravityScale;
     private bool hitboxWindowActive;
 
     public override bool CanGaleStepDuringState => false;
@@ -25,12 +24,12 @@ public class Player_SunderSlashState : PlayerState
     {
         base.Enter();
 
+        player.ResetFallTimer();
         elapsed = 0f;
         hitboxWindowActive = true;
         hitEnemies.Clear();
         hitBreakables.Clear();
 
-        originalGravityScale = rb != null ? rb.gravityScale : player.defaultGravityScale;
         if (rb != null)
         {
             rb.gravityScale = 0f;
@@ -108,7 +107,7 @@ public class Player_SunderSlashState : PlayerState
 
         if (rb != null)
         {
-            rb.gravityScale = originalGravityScale;
+            rb.gravityScale = player.defaultGravityScale;
             rb.linearVelocity = Vector2.zero;
         }
     }
