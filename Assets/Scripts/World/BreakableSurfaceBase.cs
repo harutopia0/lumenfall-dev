@@ -19,6 +19,10 @@ public abstract class BreakableSurfaceBase : MonoBehaviour, IBreakable
     [SerializeField] protected SecretRoomMask[] linkedMasks;
     [SerializeField] protected GameObject[] cameraLocksToDisable;
 
+    [Header("Cross-Scene Persistence (Optional)")]
+    [Tooltip("Optional shared global flag ID (e.g. ts07_ts04_exit_broken) so breaking this surface also unlocks linked ShortcutGates or Breakables in another scene.")]
+    [SerializeField] protected string sharedGlobalFlagKey = "";
+
     [Header("Break Feedback")]
     [SerializeField] protected CameraShakeCue breakCameraShake = CameraShakeCue.Average;
     [SerializeField] protected SoundCue breakSoundCue;
@@ -33,6 +37,7 @@ public abstract class BreakableSurfaceBase : MonoBehaviour, IBreakable
 
     public bool IsBroken => isBroken;
     public BreakRequirement Requirement => breakRequirement;
+    public string SharedGlobalFlagKey => sharedGlobalFlagKey;
 
     protected virtual void Awake()
     {
@@ -59,6 +64,14 @@ public abstract class BreakableSurfaceBase : MonoBehaviour, IBreakable
         }
     }
 
+    protected virtual void Start()
+    {
+        if (!isBroken && !string.IsNullOrEmpty(sharedGlobalFlagKey) && SceneData.Instance.GetGlobalBool(sharedGlobalFlagKey))
+        {
+            ApplyBrokenStateImmediate();
+        }
+    }
+
     public abstract BreakHitResult TryHit(in BreakHitInfo hit);
 
     public void Break(Vector2 hitPoint, Vector2 hitDirection)
@@ -73,6 +86,10 @@ public abstract class BreakableSurfaceBase : MonoBehaviour, IBreakable
     public void ApplyBrokenStateImmediate()
     {
         isBroken = true;
+        if (!string.IsNullOrEmpty(sharedGlobalFlagKey))
+        {
+            SceneData.Instance.SetGlobalBool(sharedGlobalFlagKey, true);
+        }
         SetSolidCollidersEnabled(false);
 
         if (activeVisualRoot != null) activeVisualRoot.SetActive(false);
@@ -90,6 +107,10 @@ public abstract class BreakableSurfaceBase : MonoBehaviour, IBreakable
     {
         if (isBroken) return;
         isBroken = true;
+        if (!string.IsNullOrEmpty(sharedGlobalFlagKey))
+        {
+            SceneData.Instance.SetGlobalBool(sharedGlobalFlagKey, true);
+        }
 
         Vector3 effectOrigin = GetEffectOrigin(hitPoint);
 

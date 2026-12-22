@@ -290,7 +290,7 @@ public class Entity_Combat : MonoBehaviour
 
         ContactFilter2D filter = new ContactFilter2D
         {
-            useTriggers = false,
+            useTriggers = true,
             useLayerMask = true
         };
         filter.SetLayerMask(whatIsBreakable);

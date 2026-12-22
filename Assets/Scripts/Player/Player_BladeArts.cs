@@ -285,7 +285,7 @@ public class Player_BladeArts : MonoBehaviour
         {
             ContactFilter2D breakFilter = new ContactFilter2D
             {
-                useTriggers = false,
+                useTriggers = true,
                 useLayerMask = true
             };
             breakFilter.SetLayerMask(whatIsBreakable);

@@ -87,5 +87,57 @@ namespace Lumenfall.Tests.EditMode
             SceneData.Instance.Reset();
             Assert.IsFalse(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
         }
+
+        [Test]
+        public void BoneLiftAndCallChainPrefabs_ExistWithExpectedComponentsAndAudio()
+        {
+            GameObject liftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab");
+            Assert.IsNotNull(liftPrefab, "Missing BoneLift.prefab");
+            Assert.AreEqual(LayerMask.NameToLayer("Ground"), liftPrefab.layer);
+
+            Rigidbody2D rb = liftPrefab.GetComponent<Rigidbody2D>();
+            Assert.IsNotNull(rb);
+            Assert.AreEqual(RigidbodyType2D.Kinematic, rb.bodyType);
+            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, rb.interpolation);
+
+            BoxCollider2D deckCol = liftPrefab.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(deckCol);
+            Assert.IsFalse(deckCol.isTrigger);
+            Assert.IsNotNull(liftPrefab.GetComponent<PersistentBoolItem>());
+
+            BoneLift lift = liftPrefab.GetComponent<BoneLift>();
+            Assert.IsNotNull(lift);
+            Assert.AreEqual(24f, lift.RideSpeed, 0.01f);
+            Assert.AreEqual(36f, lift.CallSpeed, 0.01f);
+
+            SerializedObject liftSo = new SerializedObject(lift);
+            Assert.Greater(liftSo.FindProperty("activateCue").FindPropertyRelative("clips").arraySize, 0,
+                "BoneLift.activateCue must have BoneLift_Activate wired.");
+            Assert.Greater(liftSo.FindProperty("arriveCue").FindPropertyRelative("clips").arraySize, 0,
+                "BoneLift.arriveCue must have BoneLift_Arrive wired.");
+
+            AudioSource loopSrc = liftPrefab.GetComponent<AudioSource>();
+            Assert.IsNotNull(loopSrc);
+            Assert.IsNotNull(loopSrc.clip, "BoneLift AudioSource must have BoneLift_MovingLoop wired.");
+
+            Transform cabinChainTr = liftPrefab.transform.Find("CabinChain");
+            Assert.IsNotNull(cabinChainTr, "BoneLift.prefab must include CabinChain child.");
+            Assert.AreEqual(LayerMask.NameToLayer("Breakable"), cabinChainTr.gameObject.layer);
+            BoxCollider2D cabinChainCol = cabinChainTr.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(cabinChainCol);
+            Assert.IsTrue(cabinChainCol.isTrigger, "CabinChain collider must be trigger so player walks past freely.");
+            BoneLiftChain cabinChain = cabinChainTr.GetComponent<BoneLiftChain>();
+            Assert.IsNotNull(cabinChain);
+            Assert.AreEqual(BoneLiftChain.ChainAction.ToggleCabin, cabinChain.Action);
+            Assert.AreEqual(lift, cabinChain.TargetLift);
+
+            GameObject callChainPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift_CallChain.prefab");
+            Assert.IsNotNull(callChainPrefab, "Missing BoneLift_CallChain.prefab");
+            Assert.AreEqual(LayerMask.NameToLayer("Breakable"), callChainPrefab.layer);
+            BoxCollider2D callCol = callChainPrefab.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(callCol);
+            Assert.IsTrue(callCol.isTrigger);
+            Assert.IsNotNull(callChainPrefab.GetComponent<BoneLiftChain>());
+        }
     }
 }

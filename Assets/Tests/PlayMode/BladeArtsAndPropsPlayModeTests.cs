@@ -279,6 +279,170 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(veilGate.IsBlockingColliderEnabled, "Lv2 Umbral Veil dash MUST disable VeilGate blocking collider.");
         }
 
+        [UnityTest]
+        public IEnumerator BreakableSurfaceBase_SharedGlobalFlag_UnlocksLinkedGateAndOtherBreakableCrossScene()
+        {
+            const string flagKey = "test_ts07_ts04_exit_broken";
+            GameObject wallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableWall_Standard.prefab");
+
+            GameObject wall1Go = TrackGo(Object.Instantiate(wallPrefab, new Vector3(0f, 0f, 0f), Quaternion.identity));
+            wall1Go.name = "Test_Breakable_Source";
+            BreakableWall wall1 = wall1Go.GetComponent<BreakableWall>();
+            SetField(wall1, "sharedGlobalFlagKey", flagKey);
+            SetField(wall1, "hitsToBreak", 1);
+            SetField(wall1, "remainingHits", 1);
+            yield return null;
+
+            Assert.AreEqual(BreakHitResult.Broken, wall1.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, wall1Go.transform.position, Vector2.right)));
+            Assert.IsTrue(wall1.IsBroken);
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(flagKey));
+
+            GameObject gatePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_Vertical.prefab");
+            GameObject gateGo = TrackGo(Object.Instantiate(gatePrefab, new Vector3(12f, 0f, 0f), Quaternion.identity));
+            gateGo.name = "Test_LinkedGate_OtherScene";
+            ShortcutGate gate = gateGo.GetComponent<ShortcutGate>();
+            SetField(gate, "sharedGlobalFlagKey", flagKey);
+
+            GameObject wall2Go = TrackGo(Object.Instantiate(wallPrefab, new Vector3(16f, 0f, 0f), Quaternion.identity));
+            wall2Go.name = "Test_LinkedBreakable_OtherScene";
+            BreakableWall wall2 = wall2Go.GetComponent<BreakableWall>();
+            SetField(wall2, "sharedGlobalFlagKey", flagKey);
+
+            yield return null;
+            Assert.IsTrue(gate.IsOpen, "Linked ShortcutGate in another scene must start open when breakable global flag is set.");
+            Assert.IsTrue(wall2.IsBroken, "Linked BreakableWall sharing global flag must also start broken.");
+        }
+
+        [UnityTest]
+        public IEnumerator BoneLift_CabinAndCallChains_CarryPlayerUpDownWithoutReparenting_AndUnlockTopGate()
+        {
+            const string topFlag = "test_rh03_gc03_lift_grate";
+
+            GameObject liftGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab"),
+                new Vector3(0f, 0f, 0f), Quaternion.identity));
+            liftGo.name = "Test_BoneLift_Main";
+            BoneLift lift = liftGo.GetComponent<BoneLift>();
+            SetField(lift, "travelDistance", 12f);
+            SetField(lift, "rideSpeed", 24f);
+            SetField(lift, "callSpeed", 36f);
+            SetField(lift, "easeDuration", 0.06f);
+            SetField(lift, "startDelay", 0.02f);
+            SetField(lift, "arrivalPauseDuration", 0.03f);
+            SetField(lift, "onReachTopGlobalFlagKey", topFlag);
+
+            GameObject gateGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/OneWayHatch_Horizontal.prefab"),
+                new Vector3(-12f, 15f, 0f), Quaternion.identity));
+            gateGo.name = "Test_RH03_Grate_T";
+            ShortcutGate topGate = gateGo.GetComponent<ShortcutGate>();
+            SetField(topGate, "sharedGlobalFlagKey", topFlag);
+            SetField(lift, "linkedGatesOnReachTop", new[] { topGate });
+
+            GameObject topCallGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift_CallChain.prefab"),
+                new Vector3(-10f, 12f, 0f), Quaternion.identity));
+            topCallGo.name = "Test_CallChain_Top";
+            BoneLiftChain topCall = topCallGo.GetComponent<BoneLiftChain>();
+            SetField(topCall, "targetLift", lift);
+            SetField(topCall, "action", BoneLiftChain.ChainAction.CallToTop);
+            SetField(topCall, "hitCooldown", 0f);
+
+            GameObject botCallGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift_CallChain.prefab"),
+                new Vector3(10f, 0f, 0f), Quaternion.identity));
+            botCallGo.name = "Test_CallChain_Bottom";
+            BoneLiftChain botCall = botCallGo.GetComponent<BoneLiftChain>();
+            SetField(botCall, "targetLift", lift);
+            SetField(botCall, "action", BoneLiftChain.ChainAction.CallToBottom);
+            SetField(botCall, "hitCooldown", 0f);
+
+            GameObject pGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath),
+                new Vector3(0f, 1.3f, 0f), Quaternion.identity));
+            Player player = pGo.GetComponent<Player>();
+            Transform originalParent = player.transform.parent;
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.IsTrue(lift.IsAtBottom);
+            Assert.IsFalse(topGate.IsOpen);
+
+            // 1. Player nail combat overlap must hit trigger-based CabinChain on Layer 12 and ride UP
+            BoneLiftChain cabinChain = liftGo.transform.Find("CabinChain").GetComponent<BoneLiftChain>();
+            SetField(cabinChain, "hitCooldown", 0f);
+            player.SetFacing(FacingDirection.Right);
+            Entity_Combat combat = player.GetComponent<Entity_Combat>();
+            SetField(combat, "currentAttackDir", Entity_Combat.AttackDirection.Up);
+            combat.PerformAttack();
+
+            float timeout = 3f;
+            while (!lift.IsAtTop && timeout > 0f)
+            {
+                Assert.AreEqual(originalParent, player.transform.parent, "BoneLift must NEVER reparent DontDestroyOnLoad Player.");
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtTop, "Lift must reach top stop after slashing CabinChain.");
+            Assert.Greater(player.transform.position.y, 11.5f, "Player must be carried smoothly to the top stop.");
+            Assert.AreEqual(originalParent, player.transform.parent);
+            Assert.IsTrue(topGate.IsOpen, "Reaching top must open linked RH03 Grate T.");
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag), "Reaching top must set global flag for GC03 B.");
+
+            // Wait past arrival pause, then slash CabinChain again to ride DOWN
+            yield return new WaitForSeconds(0.06f);
+            Assert.AreEqual(BreakHitResult.Damaged, cabinChain.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, cabinChain.transform.position, Vector2.right, player.gameObject)));
+
+            timeout = 3f;
+            while (!lift.IsAtBottom && timeout > 0f)
+            {
+                Assert.AreEqual(originalParent, player.transform.parent);
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtBottom, "Lift must return to bottom stop.");
+            Assert.Less(player.transform.position.y, 2.5f, "Player must be carried smoothly down to bottom stop.");
+
+            // 2. Move player off cabin and test Top & Bottom CallChains
+            player.rb.position = new Vector2(-12f, 1.3f);
+            yield return new WaitForSeconds(0.06f);
+
+            Assert.AreEqual(BreakHitResult.Damaged, topCall.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, topCall.transform.position, Vector2.right, player.gameObject)));
+            timeout = 3f;
+            while (!lift.IsAtTop && timeout > 0f)
+            {
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtTop, "Top CallChain must summon lift to top.");
+
+            // 3. Persist Top state via PersistentBoolItem and verify fresh instance restores at Top
+            EventBus.Publish(new SaveLevelStateRequestedEvent());
+            GameObject liftRestoredGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab"),
+                new Vector3(30f, 0f, 0f), Quaternion.identity));
+            liftRestoredGo.name = "Test_BoneLift_Main";
+            BoneLift liftRestored = liftRestoredGo.GetComponent<BoneLift>();
+            SetField(liftRestored, "travelDistance", 12f);
+            yield return null;
+            Assert.IsTrue(liftRestored.IsAtTop, "Reloaded BoneLift must restore saved Top stop position.");
+
+            yield return new WaitForSeconds(0.06f);
+            Assert.AreEqual(BreakHitResult.Damaged, botCall.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, botCall.transform.position, Vector2.right, player.gameObject)));
+            timeout = 3f;
+            while (!lift.IsAtBottom && timeout > 0f)
+            {
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtBottom, "Bottom CallChain must summon lift back to bottom.");
+        }
+
         private static void SetField(object target, string fieldName, object value)
         {
             FieldInfo fi = null;
