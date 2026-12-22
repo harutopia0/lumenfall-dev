@@ -89,7 +89,7 @@ namespace Lumenfall.Tests.EditMode
         }
 
         [Test]
-        public void All15NewPrefabs_ExistWithExpectedComponentsAndExplicitPooledObject()
+        public void All14NewPrefabs_ExistWithExpectedComponentsAndExplicitPooledObject()
         {
             GameObject spellOrb = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/SpellGetOrb_VFX.prefab");
             Assert.IsNotNull(spellOrb);
@@ -116,7 +116,6 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNull(hedge.GetComponent<Enemy_Health>());
 
             AssertWorldPrefab<WorldChest>("WorldChest.prefab");
-            AssertWorldPrefab<NpcInteractable>("NpcInteractable.prefab");
         }
 
         [Test]
@@ -144,10 +143,9 @@ namespace Lumenfall.Tests.EditMode
                     .FirstOrDefault(c => c != null);
                 Assert.IsNotNull(popup, "Core_Persistent missing AbilityAcquirePopupController");
 
-                DialogueBoxController dialogue = coreScene.GetRootGameObjects()
-                    .Select(g => g.GetComponentInChildren<DialogueBoxController>(true))
-                    .FirstOrDefault(c => c != null);
-                Assert.IsNotNull(dialogue, "Core_Persistent missing DialogueBoxController");
+                GameObject oldDialogue = coreScene.GetRootGameObjects()
+                    .FirstOrDefault(g => g.name == "Canvas_Dialogue");
+                Assert.IsNull(oldDialogue, "Core_Persistent should not contain Canvas_Dialogue");
             }
             finally
             {

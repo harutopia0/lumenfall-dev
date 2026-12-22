@@ -716,34 +716,6 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Published to open the dialogue box UI for an NPC interaction.
-    /// </summary>
-    public readonly struct DialogueRequestedEvent
-    {
-        public readonly DialogueSequenceAsset Sequence;
-        public readonly string DialogueId;
-
-        public DialogueRequestedEvent(DialogueSequenceAsset sequence, string dialogueId)
-        {
-            Sequence = sequence;
-            DialogueId = dialogueId;
-        }
-    }
-
-    /// <summary>
-    /// Published when the dialogue box UI closes after the final page.
-    /// </summary>
-    public readonly struct DialogueEndedEvent
-    {
-        public readonly string DialogueId;
-
-        public DialogueEndedEvent(string dialogueId)
-        {
-            DialogueId = dialogueId;
-        }
-    }
-
-    /// <summary>
     /// Published when a <see cref="FountainLockSwitch"/> toggles between State A and State B.
     /// </summary>
     public readonly struct FountainLockStateChangedEvent

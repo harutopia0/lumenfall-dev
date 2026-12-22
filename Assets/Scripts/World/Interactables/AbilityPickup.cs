@@ -117,7 +117,7 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
 
     public bool CanInteract(Player player)
     {
-        return !isCollected && player != null && !player.IsAcquiringAbility && !player.IsInDialogue;
+        return !isCollected && player != null && !player.IsAcquiringAbility;
     }
 
     public bool TryInteract(Player player)

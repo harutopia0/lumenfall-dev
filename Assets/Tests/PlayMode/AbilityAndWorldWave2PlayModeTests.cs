@@ -81,20 +81,6 @@ namespace Lumenfall.Tests.PlayMode
             return ctrl;
         }
 
-        private DialogueBoxController EnsureDialogueController()
-        {
-            DialogueBoxController existing = Object.FindAnyObjectByType<DialogueBoxController>(FindObjectsInactive.Include);
-            if (existing != null) return existing;
-
-            GameObject go = TrackGo(new GameObject("Test_DialogueBox"));
-            CanvasGroup cg = go.AddComponent<CanvasGroup>();
-            GameObject box = new GameObject("Box");
-            box.transform.SetParent(go.transform, false);
-            DialogueBoxController ctrl = go.AddComponent<DialogueBoxController>();
-            ctrl.ConfigureBasicForTest(cg, box);
-            return ctrl;
-        }
-
         [UnityTest]
         public IEnumerator AbilityPickup_EnforcesPrerequisite_ThenAcquiresAndOpensAbilityGate()
         {
@@ -312,53 +298,6 @@ namespace Lumenfall.Tests.PlayMode
             Assert.AreEqual(BreakHitResult.Broken, res);
             Assert.IsTrue(chest.IsOpened);
             Assert.AreEqual(5, player.health.CurrentMasks, "WorldChest should heal 1 mask if player is damaged");
-            yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator NpcInteractable_RunsDialogueAndCantorGrantsAstralWail()
-        {
-            AbilityAcquirePopupController popup = EnsurePopupController();
-            DialogueBoxController dialogueBox = EnsureDialogueController();
-            Player player = SpawnGroundedPlayer(Vector3.zero);
-            yield return null;
-
-            player.abilities.SetAstralWailTier(Player_Abilities.SpellTier.Locked);
-
-            DialogueSequenceAsset cantorSeq = AssetDatabase.LoadAssetAtPath<DialogueSequenceAsset>("Assets/Data/Dialogues/Dialogue_RibhavenCantor.asset");
-            Assert.IsNotNull(cantorSeq);
-
-            GameObject npcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/NpcInteractable.prefab");
-            GameObject npcGo = TrackGo(Object.Instantiate(npcPrefab, new Vector3(1.5f, 0f, 0f), Quaternion.identity));
-            NpcInteractable npc = npcGo.GetComponent<NpcInteractable>();
-            npc.Configure("test_cantor", cantorSeq, cantorSeq, AbilityId.AstralWail);
-
-            Assert.IsTrue(npc.TryInteract(player));
-            Assert.IsTrue(player.IsInDialogue);
-            Assert.IsTrue(dialogueBox.IsOpen);
-
-            int safety = 12;
-            while (dialogueBox.IsOpen && safety-- > 0)
-            {
-                dialogueBox.AdvanceOrClose();
-                yield return null;
-            }
-            Assert.IsFalse(dialogueBox.IsOpen);
-            Assert.IsTrue(npc.HasTalkedBefore);
-            Assert.IsTrue(player.IsAcquiringAbility, "Cantor should chain into AstralWail acquire state");
-
-            float timeout = 5f;
-            while (timeout > 0f && player.abilities.AstralWailTier < Player_Abilities.SpellTier.Base)
-            {
-                timeout -= Time.deltaTime;
-                yield return null;
-            }
-            Assert.AreEqual(Player_Abilities.SpellTier.Base, player.abilities.AstralWailTier);
-
-            if (popup != null && popup.IsOpen)
-            {
-                popup.Dismiss(forceImmediate: true);
-            }
             yield return null;
         }
     }

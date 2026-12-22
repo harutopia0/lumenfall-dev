@@ -152,13 +152,9 @@ public class Player : Entity
     /// <summary>Ability acquire sequence state playing modded animations and orb absorption.</summary>
     public Player_AbilityAcquireState abilityAcquireState { get; private set; }
 
-    /// <summary>NPC conversation lock state waiting for dialogue dismissal.</summary>
-    public Player_DialogueLockState dialogueLockState { get; private set; }
-
     public bool IsInSceneTransition => stateMachine != null && stateMachine.currentState == sceneTransitionState;
     public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
     public bool IsAcquiringAbility => stateMachine != null && stateMachine.currentState == abilityAcquireState;
-    public bool IsInDialogue => stateMachine != null && stateMachine.currentState == dialogueLockState;
     public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
     public bool IsDead => stateMachine != null && stateMachine.currentState == deadState;
     public bool IsGaleStepping => stateMachine != null && stateMachine.currentState == galeStepState;
@@ -183,7 +179,7 @@ public class Player : Entity
     public TransitionPoint CurrentDoor { get; private set; }
     public IWorldInteractable CurrentInteractable { get; private set; }
 
-    [Header("Ability Acquire & Dialogue")]
+    [Header("Ability Acquire")]
     [SerializeField] private AbilityCatalogSO abilityCatalog;
     [SerializeField] private GameObject spellGetOrbVfxPrefab;
     [SerializeField] private SoundCue acquireNormalStartCue;
@@ -669,7 +665,6 @@ public class Player : Entity
         restBenchState = new Player_RestBenchState(this, stateMachine, string.Empty);
         roarLockState = new Player_RoarLockState(this, stateMachine, "idle");
         abilityAcquireState = new Player_AbilityAcquireState(this, stateMachine, string.Empty);
-        dialogueLockState = new Player_DialogueLockState(this, stateMachine, "idle");
     }
 
     /// <summary>
@@ -819,7 +814,6 @@ public class Player : Entity
             && current != hardLandState
             && current != roarLockState
             && current != abilityAcquireState
-            && current != dialogueLockState
             && current != sunderSlashState
             && current != galeRendState
             && current != tempestWhirlState;
@@ -1015,19 +1009,6 @@ public class Player : Entity
         abilityAcquireState.Configure(abilityId, displayData, pickupOrigin, onUnlocked, skipPopupForTest, playbackSpeedMultiplier);
         stateMachine.canChangeState = true;
         stateMachine.ChangeState(abilityAcquireState);
-        return true;
-    }
-
-    /// <summary>
-    /// Locks the player in <see cref="dialogueLockState"/> until <see cref="DialogueEndedEvent"/> fires.
-    /// </summary>
-    public bool BeginDialogueLock(Vector3 speakerPosition, string dialogueId, System.Action onDialogueFinished = null)
-    {
-        if (dialogueLockState == null || stateMachine == null || IsDead || IsInSceneTransition) return false;
-
-        dialogueLockState.Configure(speakerPosition, dialogueId, onDialogueFinished);
-        stateMachine.canChangeState = true;
-        stateMachine.ChangeState(dialogueLockState);
         return true;
     }
 

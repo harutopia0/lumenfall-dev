@@ -14,14 +14,13 @@ using Lumenfall.Core;
 /// <summary>
 /// Batchmode-capable Editor builder that generates and wires all Wave A &amp; Wave B assets:
 /// 14 fantasy icons, <see cref="AbilityCatalogSO"/>, 16 modded Player collect clips,
-/// <c>Player.controller</c> states, <c>Player.prefab</c> refs, <c>Core_Persistent.unity</c> UI canvases,
-/// starter dialogue assets, and all 15 new VFX/World Prefabs.
+/// <c>Player.controller</c> states, <c>Player.prefab</c> refs, <c>Core_Persistent.unity</c> UI canvas,
+/// and all 14 new VFX/World Prefabs.
 /// </summary>
 public static class WaveABAssetBuilder
 {
     private const string IconsDir = "Assets/Graphics/UI/AbilityIcons";
     private const string CatalogPath = "Assets/Data/AbilityCatalog.asset";
-    private const string DialoguesDir = "Assets/Data/Dialogues";
     private const string PlayerAnimDir = "Assets/Animations/Player";
     private const string PlayerControllerPath = "Assets/Animations/AnimatorControllers/Player.controller";
     private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
@@ -61,14 +60,12 @@ public static class WaveABAssetBuilder
     private static void BuildAllInternal()
     {
         EnsureFolder("Assets/Data");
-        EnsureFolder(DialoguesDir);
         EnsureFolder(PlayerAnimDir);
         EnsureFolder(VfxPrefabsDir);
         EnsureFolder(WorldPrefabsDir);
 
         ConfigureCustomIcons();
         AbilityCatalogSO catalog = BuildAbilityCatalog();
-        BuildStarterDialogues();
 
         BuildCollectAnimationsAndController();
 
@@ -242,39 +239,6 @@ public static class WaveABAssetBuilder
             flashColor = flashTint,
             prerequisiteAbility = prereq
         };
-    }
-
-    private static void BuildStarterDialogues()
-    {
-        CreateOrUpdateDialogue(
-            $"{DialoguesDir}/Dialogue_RibhavenElder.asset",
-            "Elder of Ribhaven",
-            new[]
-            {
-                "Mind the great bone lift beside me, traveler. Its chains still answer a sharp strike of your blade.",
-                "Below these ribs lie echoes of those who guarded the sanctum long before the stillness fell."
-            });
-
-        CreateOrUpdateDialogue(
-            $"{DialoguesDir}/Dialogue_RibhavenCantor.asset",
-            "Cantor of the Nave",
-            new[]
-            {
-                "Your footsteps carry the faint hum of Lumen... yet your voice has not learned to rise.",
-                "Take this resonance. Let your cry shatter the brittle vaults above when you strike skyward."
-            });
-    }
-
-    private static void CreateOrUpdateDialogue(string path, string speaker, string[] pages)
-    {
-        DialogueSequenceAsset asset = AssetDatabase.LoadAssetAtPath<DialogueSequenceAsset>(path);
-        if (asset == null)
-        {
-            asset = ScriptableObject.CreateInstance<DialogueSequenceAsset>();
-            AssetDatabase.CreateAsset(asset, path);
-        }
-        asset.Configure(speaker, pages);
-        EditorUtility.SetDirty(asset);
     }
 
     private static void BuildCollectAnimationsAndController()
@@ -456,7 +420,8 @@ public static class WaveABAssetBuilder
         TMP_FontAsset semiboldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SemiboldFontPath);
 
         BuildOrReplaceAbilityAcquireCanvas(scene, boldFont, semiboldFont);
-        BuildOrReplaceDialogueCanvas(scene, boldFont, semiboldFont);
+        GameObject oldDialogue = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Canvas_Dialogue");
+        if (oldDialogue != null) UnityEngine.Object.DestroyImmediate(oldDialogue);
 
         EditorSceneManager.SaveScene(scene);
     }
@@ -510,38 +475,6 @@ public static class WaveABAssetBuilder
         ctrl.ConfigureAudio(openCue, confirmCue);
     }
 
-    private static void BuildOrReplaceDialogueCanvas(Scene scene, TMP_FontAsset boldFont, TMP_FontAsset semiboldFont)
-    {
-        GameObject existing = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Canvas_Dialogue");
-        if (existing != null) UnityEngine.Object.DestroyImmediate(existing);
-
-        GameObject canvasGo = new GameObject("Canvas_Dialogue");
-        Canvas canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 90;
-        CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        canvasGo.AddComponent<GraphicRaycaster>();
-
-        CanvasGroup cg = canvasGo.AddComponent<CanvasGroup>();
-        DialogueBoxController ctrl = canvasGo.AddComponent<DialogueBoxController>();
-
-        GameObject boxRoot = CreatePanel("DialogueBox", canvasGo.transform, new Color(0.05f, 0.07f, 0.11f, 0.92f),
-            new Vector2(0.16f, 0.06f), new Vector2(0.84f, 0.30f), Vector2.zero, Vector2.zero);
-
-        TMP_Text speakerText = CreateTmp("SpeakerName", boxRoot.transform, boldFont, 30f, new Color(1f, 0.88f, 0.56f, 1f),
-            new Vector2(0.04f, 0.72f), new Vector2(0.96f, 0.92f), TextAlignmentOptions.Left);
-        TMP_Text bodyText = CreateTmp("BodyText", boxRoot.transform, semiboldFont, 27f, Color.white,
-            new Vector2(0.04f, 0.18f), new Vector2(0.96f, 0.70f), TextAlignmentOptions.TopLeft);
-        TMP_Text hintText = CreateTmp("ContinueHint", boxRoot.transform, semiboldFont, 19f, new Color(0.78f, 0.88f, 1f, 0.85f),
-            new Vector2(0.55f, 0.04f), new Vector2(0.96f, 0.18f), TextAlignmentOptions.Right);
-        hintText.text = "PRESS ATTACK / ENTER TO CONTINUE";
-
-        ctrl.ConfigureReferences(cg, boxRoot, speakerText, bodyText, hintText);
-        ctrl.ConfigureAudio(MakeSoundCue("Assets/Audio/SFX/UI/ui_button_confirm.ogg", 0.75f, 1f, false));
-    }
-
     private static void BuildWorldInteractablePrefabs(AbilityCatalogSO catalog, GameObject turretProjPrefab)
     {
         TMP_FontAsset boldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BoldFontPath);
@@ -560,7 +493,6 @@ public static class WaveABAssetBuilder
         BuildPracticeTurretPrefab(turretProjPrefab);
         BuildVeilHedgePrefab();
         BuildWorldChestPrefab(lumenOrbPrefab);
-        BuildNpcInteractablePrefab(catalog, promptPrefab);
     }
 
     private static void BuildAbilityPickupPrefab(AbilityCatalogSO catalog, GameObject promptPrefab, TMP_FontAsset boldFont, Material addMat)
@@ -830,35 +762,6 @@ public static class WaveABAssetBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
 
         SavePrefab(root, $"{WorldPrefabsDir}/WorldChest.prefab");
-    }
-
-    private static void BuildNpcInteractablePrefab(AbilityCatalogSO catalog, GameObject promptPrefab)
-    {
-        GameObject root = new GameObject("NpcInteractable");
-        root.layer = LayerMask.NameToLayer("Interactive");
-        BoxCollider2D col = root.AddComponent<BoxCollider2D>();
-        col.isTrigger = true;
-        col.size = new Vector2(2.6f, 2.6f);
-
-        root.AddComponent<PersistentBoolItem>();
-        GameObject visual = CreateSpriteVisual("NpcVisual", root.transform, new Vector2(1.1f, 1.8f), new Color(0.75f, 0.80f, 0.88f, 1f));
-
-        PromptMarker marker = null;
-        if (promptPrefab != null)
-        {
-            GameObject pmGo = (GameObject)PrefabUtility.InstantiatePrefab(promptPrefab, root.transform);
-            pmGo.transform.localPosition = new Vector3(0f, 2.1f, 0f);
-            marker = pmGo.GetComponent<PromptMarker>();
-        }
-
-        NpcInteractable npc = root.AddComponent<NpcInteractable>();
-        SerializedObject so = new SerializedObject(npc);
-        so.FindProperty("abilityCatalog").objectReferenceValue = catalog;
-        so.FindProperty("promptMarker").objectReferenceValue = marker;
-        so.FindProperty("visualToFlip").objectReferenceValue = visual.transform;
-        so.ApplyModifiedPropertiesWithoutUndo();
-
-        SavePrefab(root, $"{WorldPrefabsDir}/NpcInteractable.prefab");
     }
 
     private static GameObject CreateSpriteVisual(string name, Transform parent, Vector2 size, Color color)
