@@ -35,12 +35,21 @@ public class PrismBeamEmitter : MonoBehaviour
 
     [Header("Visuals")]
     [SerializeField] private LineRenderer lineRenderer;
+    [SerializeField] private LineRenderer glowLineRenderer;
     [SerializeField] private Transform emitterVisualRoot;
     [SerializeField] private Transform muzzleFlareVisual;
     [SerializeField] private Transform impactFlareVisual;
+    [SerializeField] private Transform chargeGlowVisual;
+    [SerializeField] private ParticleSystem impactParticles;
     [SerializeField] private float puzzleBeamWidth = 0.22f;
     [SerializeField] private float chargeBeamWidth = 0.08f;
     [SerializeField] private float fireBeamWidth = 0.45f;
+    [SerializeField] private float glowWidthMultiplier = 2.6f;
+    [SerializeField] private float corePulseAmplitude = 0.14f;
+    [SerializeField] private float corePulseFrequency = 42f;
+    [SerializeField] private float coreBeamZ = -0.002f;
+    [SerializeField] private float glowBeamZ = -0.001f;
+    [SerializeField] private float flareZ = -0.003f;
     [SerializeField] private Color puzzleBeamColor = new Color(0.75f, 0.96f, 1f, 0.95f);
     [SerializeField] private Color chargeBeamColor = new Color(1f, 0.85f, 0.45f, 0.55f);
     [SerializeField] private Color fireBeamColor = new Color(1f, 0.95f, 0.75f, 1f);
@@ -55,6 +64,8 @@ public class PrismBeamEmitter : MonoBehaviour
     [SerializeField] private SoundCue fireCue;
 
     private readonly List<Vector3> beamPoints = new List<Vector3>(12);
+    private Vector3[] corePositions = new Vector3[12];
+    private Vector3[] glowPositions = new Vector3[12];
     private float cycleTimer;
     private HazardPhase currentHazardPhase = HazardPhase.Cooldown;
     private float hitCooldownTimer;
@@ -148,18 +159,48 @@ public class PrismBeamEmitter : MonoBehaviour
 
         if (currentHazardPhase == HazardPhase.Cooldown)
         {
-            if (lineRenderer != null) lineRenderer.enabled = false;
-            if (muzzleFlareVisual != null) muzzleFlareVisual.gameObject.SetActive(false);
-            if (impactFlareVisual != null) impactFlareVisual.gameObject.SetActive(false);
+            HideBeam();
+            if (chargeGlowVisual != null)
+            {
+                float s = 0.22f + 0.04f * Mathf.Sin(Time.time * 3f);
+                chargeGlowVisual.localScale = new Vector3(s, s, 1f);
+            }
         }
         else if (currentHazardPhase == HazardPhase.Charge)
         {
-            float flicker = 0.7f + 0.3f * Mathf.Sin(Time.time * 40f);
-            TraceAndRenderBeam(applyHazardDamage: false, chargeBeamWidth * flicker, chargeBeamColor);
+            float total = Mathf.Max(0.1f, chargeDuration + fireDuration + cooldownDuration);
+            float t = cycleTimer % total;
+            float phaseProgress = chargeDuration > 0.001f ? Mathf.Clamp01(t / chargeDuration) : 1f;
+            float flicker = 0.75f + 0.45f * phaseProgress + 0.12f * Mathf.Sin(Time.time * 40f);
+            TraceAndRenderBeam(applyHazardDamage: false, chargeBeamWidth * flicker, chargeBeamColor, isCharging: true);
+            if (chargeGlowVisual != null)
+            {
+                float tremble = phaseProgress > 0.6f ? 0.08f * Mathf.Sin(Time.time * 55f) : 0f;
+                float s = Mathf.Lerp(0.45f, 1.25f, phaseProgress) + tremble;
+                chargeGlowVisual.localScale = new Vector3(s, s, 1f);
+            }
         }
         else
         {
-            TraceAndRenderBeam(applyHazardDamage: true, fireBeamWidth, fireBeamColor);
+            float pulse = 1f + corePulseAmplitude * Mathf.Sin(Time.time * corePulseFrequency);
+            TraceAndRenderBeam(applyHazardDamage: true, fireBeamWidth * pulse, fireBeamColor, isCharging: false);
+            if (chargeGlowVisual != null)
+            {
+                float s = 1.45f + 0.15f * Mathf.Sin(Time.time * 50f);
+                chargeGlowVisual.localScale = new Vector3(s, s, 1f);
+            }
+        }
+    }
+
+    private void HideBeam()
+    {
+        if (lineRenderer != null) lineRenderer.enabled = false;
+        if (glowLineRenderer != null) glowLineRenderer.enabled = false;
+        if (muzzleFlareVisual != null) muzzleFlareVisual.gameObject.SetActive(false);
+        if (impactFlareVisual != null) impactFlareVisual.gameObject.SetActive(false);
+        if (impactParticles != null && impactParticles.isPlaying)
+        {
+            impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
 
@@ -181,7 +222,7 @@ public class PrismBeamEmitter : MonoBehaviour
         }
     }
 
-    private void TraceAndRenderBeam(bool applyHazardDamage, float width, Color color)
+    private void TraceAndRenderBeam(bool applyHazardDamage, float width, Color color, bool isCharging = false)
     {
         beamPoints.Clear();
         Vector2 origin = beamOrigin != null ? (Vector2)beamOrigin.position : (Vector2)transform.position;
@@ -247,23 +288,49 @@ public class PrismBeamEmitter : MonoBehaviour
             break;
         }
 
+        int count = beamPoints.Count;
+        if (corePositions.Length < count)
+        {
+            corePositions = new Vector3[count];
+            glowPositions = new Vector3[count];
+        }
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 p = beamPoints[i];
+            corePositions[i] = new Vector3(p.x, p.y, coreBeamZ);
+            glowPositions[i] = new Vector3(p.x, p.y, glowBeamZ);
+        }
+
         if (lineRenderer != null)
         {
             lineRenderer.enabled = true;
-            lineRenderer.positionCount = beamPoints.Count;
-            lineRenderer.SetPositions(beamPoints.ToArray());
+            lineRenderer.positionCount = count;
+            lineRenderer.SetPositions(corePositions);
             lineRenderer.startWidth = width;
             lineRenderer.endWidth = width;
             lineRenderer.startColor = color;
             lineRenderer.endColor = color;
         }
 
-        if (beamPoints.Count >= 2)
+        if (glowLineRenderer != null)
+        {
+            glowLineRenderer.enabled = true;
+            glowLineRenderer.positionCount = count;
+            glowLineRenderer.SetPositions(glowPositions);
+            float glowW = width * glowWidthMultiplier;
+            glowLineRenderer.startWidth = glowW;
+            glowLineRenderer.endWidth = glowW;
+            Color glowColor = new Color(color.r, color.g, color.b, color.a * (isCharging ? 0.35f : 0.6f));
+            glowLineRenderer.startColor = glowColor;
+            glowLineRenderer.endColor = glowColor;
+        }
+
+        if (count >= 2)
         {
             if (muzzleFlareVisual != null)
             {
                 muzzleFlareVisual.gameObject.SetActive(true);
-                muzzleFlareVisual.position = beamPoints[0];
+                muzzleFlareVisual.position = new Vector3(beamPoints[0].x, beamPoints[0].y, flareZ);
                 Vector2 segDir = ((Vector2)beamPoints[1] - (Vector2)beamPoints[0]).normalized;
                 if (segDir.sqrMagnitude > 0.001f)
                 {
@@ -272,12 +339,30 @@ public class PrismBeamEmitter : MonoBehaviour
                 float flareScale = Mathf.Max(0.35f, width * 2.2f);
                 muzzleFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
             }
-            if (impactFlareVisual != null)
+
+            Vector3 endPt = beamPoints[count - 1];
+            if (!isCharging)
             {
-                impactFlareVisual.gameObject.SetActive(true);
-                impactFlareVisual.position = beamPoints[beamPoints.Count - 1];
-                float flareScale = Mathf.Max(0.35f, width * 2.4f);
-                impactFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
+                if (impactFlareVisual != null)
+                {
+                    impactFlareVisual.gameObject.SetActive(true);
+                    impactFlareVisual.position = new Vector3(endPt.x, endPt.y, flareZ);
+                    float flareScale = Mathf.Max(0.35f, width * 2.4f);
+                    impactFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
+                }
+                if (impactParticles != null)
+                {
+                    impactParticles.transform.position = new Vector3(endPt.x, endPt.y, flareZ);
+                    if (!impactParticles.isPlaying) impactParticles.Play();
+                }
+            }
+            else
+            {
+                if (impactFlareVisual != null) impactFlareVisual.gameObject.SetActive(false);
+                if (impactParticles != null && impactParticles.isPlaying)
+                {
+                    impactParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
             }
         }
     }

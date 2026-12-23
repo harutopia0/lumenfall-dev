@@ -272,6 +272,22 @@ namespace Lumenfall.Tests.EditMode
             Assert.Greater(closedVis.localPosition.z, 0f, "WorldChest ClosedVisual must use positive Z-depth behind Player/map foreground.");
             Assert.Greater(openedVis.localPosition.z, 0f, "WorldChest OpenedVisual must use positive Z-depth behind Player/map foreground.");
 
+            GameObject prismHazard = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
+            Assert.IsNotNull(prismHazard, "Missing PrismBeam_TimedHazard.prefab");
+            Transform emitterVis = prismHazard.transform.Find("EmitterVisual");
+            Assert.IsNotNull(emitterVis, "PrismBeam_TimedHazard must have EmitterVisual child.");
+            SpriteRenderer emitterSr = emitterVis.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(emitterSr.sprite);
+            Assert.IsTrue(AssetDatabase.GetAssetPath(emitterSr.sprite).Contains("PrismEmitter_Turret"), "PrismBeam_TimedHazard must use PrismEmitter_Turret sprite.");
+            Assert.IsNotNull(emitterVis.Find("BeamOrigin"), "PrismBeam_TimedHazard EmitterVisual must have BeamOrigin child.");
+            Assert.IsNotNull(emitterVis.Find("ChargeGlow"), "PrismBeam_TimedHazard EmitterVisual must have ChargeGlow child.");
+            Transform glowBeam = prismHazard.transform.Find("GlowBeam");
+            Assert.IsNotNull(glowBeam, "PrismBeam_TimedHazard must have GlowBeam child.");
+            Assert.IsNotNull(glowBeam.GetComponent<LineRenderer>(), "GlowBeam must have LineRenderer.");
+            Transform impactPs = prismHazard.transform.Find("ImpactParticles");
+            Assert.IsNotNull(impactPs, "PrismBeam_TimedHazard must have ImpactParticles child.");
+            Assert.IsNotNull(impactPs.GetComponent<ParticleSystemRenderer>().sharedMaterial, "ImpactParticles must have a valid material.");
+
             string[] breakableFloors =
             {
                 "Assets/Prefabs/World/Breakables/BreakableFloor_Glass_T1.prefab",
