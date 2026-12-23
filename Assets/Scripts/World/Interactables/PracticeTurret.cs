@@ -23,14 +23,24 @@ public class PracticeTurret : MonoBehaviour
     [SerializeField] private float maxTravelDistance = 26f;
     [SerializeField] private int damage = 0;
 
-    [Header("Audio")]
+    [Header("Visuals & Audio")]
+    [SerializeField] private Transform visualRoot;
+    [SerializeField] private Animator turretAnimator;
+    [SerializeField] private bool autoOrientVisual = true;
     [SerializeField] private SoundCue shootCue;
 
     private float fireTimer;
+    private float recoilTimer;
+    private Vector3 visualBaseScale = Vector3.one;
 
     private void Awake()
     {
         if (muzzlePoint == null) muzzlePoint = transform;
+        if (visualRoot != null)
+        {
+            visualBaseScale = visualRoot.localScale;
+            OrientVisual();
+        }
     }
 
     private void Start()
@@ -61,10 +71,32 @@ public class PracticeTurret : MonoBehaviour
         fireInterval = Mathf.Max(0.05f, interval);
         maxTravelDistance = travelLimit;
         damage = hitDamage;
+        OrientVisual();
+    }
+
+    private void OrientVisual()
+    {
+        if (!autoOrientVisual || visualRoot == null) return;
+        Vector2 dir = mode == TurretMode.FallingCurtain
+            ? Vector2.down
+            : (fireDirection.sqrMagnitude > 0.001f ? fireDirection.normalized : Vector2.right);
+        // PlantTurret sprite faces +Y (up) by default, so -90 deg from Atan2 aligns +Y with dir
+        float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;
+        visualRoot.localRotation = Quaternion.Euler(0f, 0f, angle);
     }
 
     private void Update()
     {
+        if (recoilTimer > 0f && visualRoot != null)
+        {
+            recoilTimer = Mathf.Max(0f, recoilTimer - Time.deltaTime);
+            float t = recoilTimer / 0.14f;
+            visualRoot.localScale = new Vector3(
+                visualBaseScale.x * (1f + t * 0.14f),
+                visualBaseScale.y * (1f - t * 0.12f),
+                visualBaseScale.z);
+        }
+
         if (projectilePrefab == null) return;
 
         fireTimer -= Time.deltaTime;
@@ -94,6 +126,11 @@ public class PracticeTurret : MonoBehaviour
         if (go != null && go.TryGetComponent(out PracticeTurretProjectile proj))
         {
             proj.Launch(dir, projectileSpeed, maxTravelDistance, damage);
+            if (turretAnimator != null)
+            {
+                turretAnimator.Play("Shoot", 0, 0f);
+            }
+            recoilTimer = 0.14f;
             if (shootCue.IsValid && AudioManager.HasInstance && mode == TurretMode.ProjectileStream)
             {
                 AudioManager.Instance.PlayAtPosition(shootCue, spawnPos);

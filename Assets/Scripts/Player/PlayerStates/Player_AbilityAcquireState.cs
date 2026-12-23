@@ -1,12 +1,13 @@
 using System;
-using System.Collections;
 using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Full modded ability-acquire sequence matching export_alt's collect flows:
-/// locks input/physics, plays modded collect animations, spawns converging <see cref="SpellGetOrbVFX"/> orbs,
-/// unlocks the ability on <see cref="Player_Abilities"/>, presents the popup, and stands up cleanly.
+/// Full modded ability-acquire sequence matching export_alt's exact <c>Ruins1_24</c> (<c>Get Quake</c>)
+/// and <c>Fungus1_04</c> (<c>Shiny Control</c>) flows:
+/// - Spell/Wings/Crystal/Void: bursts all 136 <see cref="SpellGetOrbVFX"/> at t=0 (<c>idleTime 2.5..4.5s</c>),
+///   levitates smoothly during <c>Start (3.0s)</c> + <c>Rumble (2.0s)</c>, plays climax + upright fall + kneel + popup + <c>CollectNormal3</c>.
+/// - NormalItem: kneels (<c>CollectNormal1</c>), crisp white flash (<c>CollectNormal2</c>), popup, stands via <c>CollectNormal3</c>.
 /// </summary>
 public class Player_AbilityAcquireState : PlayerState
 {
@@ -24,18 +25,17 @@ public class Player_AbilityAcquireState : PlayerState
     private static readonly int AnimCollectNormal1 = Animator.StringToHash("CollectNormal1");
     private static readonly int AnimCollectNormal2 = Animator.StringToHash("CollectNormal2");
     private static readonly int AnimCollectNormal3 = Animator.StringToHash("CollectNormal3");
-    private static readonly int AnimCollectStandToIdle = Animator.StringToHash("CollectStandToIdle");
     private static readonly int AnimCollectMagical1 = Animator.StringToHash("CollectMagical1");
+    private static readonly int AnimCollectMagical2Intro = Animator.StringToHash("CollectMagical2Intro");
     private static readonly int AnimCollectMagical2 = Animator.StringToHash("CollectMagical2");
-    private static readonly int AnimCollectMagical3 = Animator.StringToHash("CollectMagical3");
-    private static readonly int AnimCollectMagicalFall = Animator.StringToHash("CollectMagicalFall");
-    private static readonly int AnimCollectMagicalLand = Animator.StringToHash("CollectMagicalLand");
+    private static readonly int AnimCollectMagical3b = Animator.StringToHash("CollectMagical3b");
     private static readonly int AnimCollectSeraphLand = Animator.StringToHash("CollectSeraphLand");
     private static readonly int AnimCollectSurge1 = Animator.StringToHash("CollectSurge1");
     private static readonly int AnimCollectSurge2 = Animator.StringToHash("CollectSurge2");
     private static readonly int AnimCollectSurge3 = Animator.StringToHash("CollectSurge3");
     private static readonly int AnimCollectSurge4 = Animator.StringToHash("CollectSurge4");
     private static readonly int AnimCollectVoidTempest = Animator.StringToHash("CollectVoidTempest");
+    private static readonly int AnimJumpFall = Animator.StringToHash("jump/fall");
 
     private AbilityId targetAbilityId;
     private AbilityDisplayData displayData;
@@ -46,13 +46,14 @@ public class Player_AbilityAcquireState : PlayerState
 
     private Phase currentPhase;
     private float phaseTimer;
+    private float subLoopTimer;
+    private bool subLoopSwitched;
     private float savedGravityScale;
     private Vector3 startPosition;
-    private float targetLevitateY;
+    private float rumbleStartY;
     private bool popupClosedReceived;
     private bool subscribedPopupClosed;
-    private int orbsSpawned;
-    private float orbSpawnIntervalTimer;
+    private bool isVoidUpgrade;
 
     public override bool CanGaleStepDuringState => false;
 
@@ -78,28 +79,26 @@ public class Player_AbilityAcquireState : PlayerState
         onUnlockedCallback = onUnlocked;
         skipPopupForTest = skipPopup;
         speedMultiplier = Mathf.Max(0.25f, playbackSpeedMultiplier);
+        isVoidUpgrade = abilityId == AbilityId.UmbralVeil
+            || abilityId == AbilityId.EclipseLance
+            || abilityId == AbilityId.AbyssalCataclysm
+            || abilityId == AbilityId.VoidTempest;
     }
 
     public override void Enter()
     {
         base.Enter();
 
-        player.bladeArts?.CancelCharge();
+        player.SetInputIgnored(true);
+        player.ResyncMovementInputAndClearBuffers();
         player.ResetLook();
         player.ResetFallTimer();
         player.SetVelocity(0f, 0f);
 
         savedGravityScale = rb != null ? rb.gravityScale : 4.5f;
         startPosition = player.transform.position;
-        targetLevitateY = startPosition.y + 1.35f;
+        rumbleStartY = startPosition.y + 1.5f;
         popupClosedReceived = false;
-        orbsSpawned = 0;
-        orbSpawnIntervalTimer = 0f;
-
-        if (Mathf.Abs(pickupOrigin.x - player.transform.position.x) > 0.08f)
-        {
-            player.HandleFlip(pickupOrigin.x - player.transform.position.x);
-        }
 
         EventBus.Subscribe<AbilityAcquirePopupClosedEvent>(OnPopupClosed);
         subscribedPopupClosed = true;
@@ -126,7 +125,11 @@ public class Player_AbilityAcquireState : PlayerState
         if (anim != null)
         {
             anim.speed = 1f;
+            anim.SetBool("isMidAir", false);
         }
+
+        player.SetInputIgnored(false);
+        player.ResyncMovementInputAndClearBuffers();
     }
 
     public override void Update()
@@ -135,6 +138,7 @@ public class Player_AbilityAcquireState : PlayerState
 
         float dt = Time.deltaTime * speedMultiplier;
         phaseTimer -= dt;
+        subLoopTimer -= dt;
 
         switch (currentPhase)
         {
@@ -143,20 +147,45 @@ public class Player_AbilityAcquireState : PlayerState
                 {
                     rb.gravityScale = 0f;
                     rb.linearVelocity = Vector2.zero;
-                    float t = 1f - Mathf.Clamp01(phaseTimer / 0.48f);
+                    float t = 1f - Mathf.Clamp01(phaseTimer / 3.0f);
                     Vector3 p = player.transform.position;
-                    p.y = Mathf.Lerp(startPosition.y, targetLevitateY, t * t * (3f - 2f * t));
+                    p.y = Mathf.Lerp(startPosition.y, rumbleStartY, t * t * (3f - 2f * t));
                     player.transform.position = p;
                 }
 
                 if (phaseTimer <= 0f)
                 {
-                    EnterAbsorbOrbsPhase();
+                    if (displayData.acquireStyle == AbilityAcquireStyle.NormalItem
+                        || displayData.acquireStyle == AbilityAcquireStyle.CrystalSurge)
+                    {
+                        EnterClimaxPhase();
+                    }
+                    else
+                    {
+                        EnterAbsorbOrbsPhase();
+                    }
                 }
                 break;
 
             case Phase.AbsorbOrbs:
-                UpdateOrbSpawning(dt);
+                if (IsLevitatingStyle())
+                {
+                    if (!subLoopSwitched && subLoopTimer <= 0f)
+                    {
+                        subLoopSwitched = true;
+                        PlayClip(AnimCollectMagical2);
+                    }
+                    if (rb != null)
+                    {
+                        rb.gravityScale = 0f;
+                        rb.linearVelocity = Vector2.zero;
+                        float t = 1f - Mathf.Clamp01(phaseTimer / 2.0f);
+                        Vector3 p = player.transform.position;
+                        p.y = Mathf.Lerp(rumbleStartY, rumbleStartY + 0.5f, t);
+                        player.transform.position = p;
+                    }
+                }
+
                 if (phaseTimer <= 0f)
                 {
                     EnterClimaxPhase();
@@ -166,7 +195,11 @@ public class Player_AbilityAcquireState : PlayerState
             case Phase.ClimaxClip:
                 if (phaseTimer <= 0f)
                 {
-                    if (IsLevitatingStyle())
+                    if (displayData.acquireStyle == AbilityAcquireStyle.CrystalSurge)
+                    {
+                        EnterLandPhase();
+                    }
+                    else if (IsLevitatingStyle())
                     {
                         EnterFallToGroundPhase();
                     }
@@ -178,6 +211,10 @@ public class Player_AbilityAcquireState : PlayerState
                 break;
 
             case Phase.FallToGround:
+                if (anim != null && rb != null)
+                {
+                    anim.SetFloat("yVelocity", rb.linearVelocity.y);
+                }
                 if (player.groundDetected || phaseTimer <= 0f)
                 {
                     EnterLandPhase();
@@ -220,7 +257,8 @@ public class Player_AbilityAcquireState : PlayerState
     private bool IsLevitatingStyle()
     {
         return displayData.acquireStyle == AbilityAcquireStyle.MagicalSpell
-            || displayData.acquireStyle == AbilityAcquireStyle.SeraphWings;
+            || displayData.acquireStyle == AbilityAcquireStyle.SeraphWings
+            || displayData.acquireStyle == AbilityAcquireStyle.VoidScream;
     }
 
     private void PlayStartPhase()
@@ -230,7 +268,7 @@ public class Player_AbilityAcquireState : PlayerState
         if (anim != null) anim.speed = speedMultiplier;
 
         SoundCue startCue = player.AcquireNormalStartCue;
-        if (targetAbilityId == AbilityId.UmbralVeil && player.AcquireShadowStartCue.IsValid)
+        if (isVoidUpgrade && player.AcquireShadowStartCue.IsValid)
         {
             startCue = player.AcquireShadowStartCue;
         }
@@ -244,38 +282,46 @@ public class Player_AbilityAcquireState : PlayerState
             AudioManager.Instance.Play2D(startCue);
         }
 
-        switch (displayData.acquireStyle)
+        if (displayData.acquireStyle == AbilityAcquireStyle.NormalItem)
         {
-            case AbilityAcquireStyle.MagicalSpell:
-            case AbilityAcquireStyle.SeraphWings:
-                if (rb != null) rb.gravityScale = 0f;
-                PlayClip(AnimCollectMagical1);
-                phaseTimer = 0.48f;
-                break;
-
-            case AbilityAcquireStyle.CrystalSurge:
-                PlayClip(AnimCollectSurge1);
-                phaseTimer = 0.35f;
-                break;
-
-            case AbilityAcquireStyle.VoidScream:
-                PlayClip(AnimCollectVoidTempest);
-                phaseTimer = 0.45f;
-                break;
-
-            default:
-                PlayClip(AnimCollectNormal1);
-                phaseTimer = 0.55f;
-                break;
+            PlayClip(AnimCollectNormal1);
+            phaseTimer = 0.667f; // 8f @ 12 FPS
+            return;
         }
+
+        if (displayData.acquireStyle == AbilityAcquireStyle.CrystalSurge)
+        {
+            // Mines_31 Inspect: Collect SD 1 (4f) -> direct to Blast/Collect SD 2
+            PlayClip(AnimCollectSurge1);
+            phaseTimer = 0.65f;
+            return;
+        }
+
+        if (displayData.acquireStyle == AbilityAcquireStyle.ShadowCloak)
+        {
+            // Abyss_10 Get Shadow Dash: burst void particles while kneeling
+            SpawnConvergingOrbs(90, 1.0f, 2.2f, forceVoid: true);
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
+            PlayClip(AnimCollectNormal1);
+            phaseTimer = 0.667f;
+            return;
+        }
+
+        // Ruins1_24 Get Quake parity: burst ALL 136 orbs at t=0 with idleTime 2.5..4.5s
+        SpawnConvergingOrbs(136, 2.5f, 4.5f, forceVoid: isVoidUpgrade);
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
+
+        if (rb != null) rb.gravityScale = 0f;
+        PlayClip(AnimCollectMagical1);
+        phaseTimer = 3.0f; // Ruins1_24 Start Wait = 3.0s
     }
 
     private void EnterAbsorbOrbsPhase()
     {
         currentPhase = Phase.AbsorbOrbs;
-        phaseTimer = 1.05f;
-        orbsSpawned = 0;
-        orbSpawnIntervalTimer = 0f;
+        phaseTimer = 2.0f; // Ruins1_24 Rumble Wait = 2.0s (total 5.0s for 2.5..4.5s orbs to converge)
+        subLoopSwitched = false;
+        subLoopTimer = 0f;
 
         EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
 
@@ -283,55 +329,48 @@ public class Player_AbilityAcquireState : PlayerState
         {
             case AbilityAcquireStyle.MagicalSpell:
             case AbilityAcquireStyle.SeraphWings:
-                PlayClip(AnimCollectMagical2);
-                break;
-            case AbilityAcquireStyle.CrystalSurge:
-                PlayClip(AnimCollectSurge2);
+                PlayClip(AnimCollectMagical2Intro); // f0..3 @ 12 FPS -> loop f4..10
+                subLoopTimer = 0.333f;
                 break;
             case AbilityAcquireStyle.VoidScream:
-                // Void tempest uses single 11-frame sequence; let climax hold naturally.
+                // Abyss_12: keep smooth continuous levitation pose without excessive clip switching
+                subLoopSwitched = true;
+                break;
+            case AbilityAcquireStyle.ShadowCloak:
+                phaseTimer = 2.2f;
+                subLoopSwitched = true;
+                PlayClip(AnimCollectNormal2);
                 break;
             default:
+                subLoopSwitched = true;
                 PlayClip(AnimCollectNormal2);
                 break;
         }
     }
 
-    private void UpdateOrbSpawning(float dt)
-    {
-        const int totalOrbs = 18;
-        if (orbsSpawned >= totalOrbs) return;
-
-        orbSpawnIntervalTimer -= dt;
-        if (orbSpawnIntervalTimer > 0f) return;
-
-        orbSpawnIntervalTimer = 0.042f;
-        SpawnConvergingOrb();
-        orbsSpawned++;
-
-        if (displayData.acquireStyle == AbilityAcquireStyle.CrystalSurge && orbsSpawned == 10)
-        {
-            PlayClip(AnimCollectSurge3);
-        }
-    }
-
-    private void SpawnConvergingOrb()
+    private void SpawnConvergingOrbs(int totalOrbs, float minIdleTime, float maxIdleTime, bool forceVoid)
     {
         GameObject orbPrefab = player.SpellGetOrbVfxPrefab;
-        if (orbPrefab == null) return;
+        if (orbPrefab == null || !PoolManager.HasInstance) return;
 
-        Vector3 spawnPos = pickupOrigin == Vector3.zero ? player.transform.position : pickupOrigin;
-        spawnPos += new Vector3(UnityEngine.Random.Range(-0.2f, 0.2f), UnityEngine.Random.Range(-0.2f, 0.2f), 0f);
+        PoolManager.Instance.Prewarm(orbPrefab, totalOrbs + 8);
 
-        GameObject instance = PoolManager.HasInstance
-            ? PoolManager.Instance.Spawn(orbPrefab, spawnPos, Quaternion.identity)
-            : UnityEngine.Object.Instantiate(orbPrefab, spawnPos, Quaternion.identity);
+        Vector3 origin = player.transform.position;
+        Color tint = displayData.orbTintColor.a > 0.01f ? displayData.orbTintColor : Color.white;
 
-        if (instance != null && instance.TryGetComponent(out SpellGetOrbVFX orb))
+        for (int i = 0; i < totalOrbs; i++)
         {
-            Color tint = displayData.orbTintColor.a > 0.01f ? displayData.orbTintColor : Color.white;
-            float floatDuration = UnityEngine.Random.Range(0.25f, 0.55f) / speedMultiplier;
-            orb.Configure(player.transform, tint, floatDuration, player.AcquireOrbPickupCue, allowAudio: true);
+            Vector3 spawnPos = origin + new Vector3(
+                UnityEngine.Random.Range(-0.1f, 0.1f),
+                UnityEngine.Random.Range(-0.2f, 0.2f),
+                0f);
+
+            GameObject instance = PoolManager.Instance.Spawn(orbPrefab, spawnPos, Quaternion.identity);
+            if (instance != null && instance.TryGetComponent(out SpellGetOrbVFX orb))
+            {
+                float idleTime = UnityEngine.Random.Range(minIdleTime, maxIdleTime) / speedMultiplier;
+                orb.Configure(player.transform, tint, idleTime, forceVoid, player.AcquireOrbPickupCue, allowAudio: true);
+            }
         }
     }
 
@@ -343,28 +382,42 @@ public class Player_AbilityAcquireState : PlayerState
         {
             AudioManager.Instance.Play2D(player.AcquireFinalBoomCue);
         }
+
+        Color flash = isVoidUpgrade
+            ? new Color(0.95f, 0.35f, 0.45f, 1f)
+            : (displayData.flashColor.a > 0.01f ? displayData.flashColor : Color.white);
+        EventBus.Publish(new AbilityAcquireFlashEvent(flash, isVoidUpgrade ? 0.56f : 0.78f, 0.45f));
         EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
 
         switch (displayData.acquireStyle)
         {
             case AbilityAcquireStyle.MagicalSpell:
             case AbilityAcquireStyle.SeraphWings:
-                PlayClip(AnimCollectMagical3);
-                phaseTimer = 0.58f;
+                PlayClip(AnimCollectMagical3b);
+                phaseTimer = 0.50f; // 6f @ 12 FPS
                 break;
 
             case AbilityAcquireStyle.CrystalSurge:
-                PlayClip(AnimCollectSurge4);
-                phaseTimer = 1.15f;
+                SpawnConvergingOrbs(60, 0.35f, 0.85f, forceVoid: false);
+                PlayClip(AnimCollectSurge2);
+                phaseTimer = 0.583f; // 7f @ 12 FPS (Hero Back)
                 break;
 
             case AbilityAcquireStyle.VoidScream:
-                phaseTimer = 0.50f;
+                PlayClip(AnimCollectVoidTempest);
+                phaseTimer = 0.917f; // 11f @ 12 FPS
                 break;
 
             default:
-                PlayClip(AnimCollectNormal3);
-                phaseTimer = 0.42f;
+                // NormalItem / ShadowCloak Flash: kneel in CollectNormal2 briefly before popup
+                if (displayData.acquireStyle == AbilityAcquireStyle.NormalItem
+                    && player.ItemGetBurstVfxPrefab != null
+                    && PoolManager.HasInstance)
+                {
+                    PoolManager.Instance.Spawn(player.ItemGetBurstVfxPrefab, player.transform.position, Quaternion.identity);
+                }
+                PlayClip(AnimCollectNormal2);
+                phaseTimer = 0.55f;
                 break;
         }
     }
@@ -372,29 +425,45 @@ public class Player_AbilityAcquireState : PlayerState
     private void EnterFallToGroundPhase()
     {
         currentPhase = Phase.FallToGround;
-        phaseTimer = 1.1f;
+        phaseTimer = 1.25f;
         if (rb != null)
         {
             rb.gravityScale = savedGravityScale;
             rb.linearVelocity = new Vector2(0f, -2f);
         }
-        PlayClip(AnimCollectMagicalFall);
+        if (anim != null)
+        {
+            anim.SetBool("isMidAir", true);
+            anim.SetFloat("yVelocity", -2f);
+            anim.Play(AnimJumpFall, 0, 0f);
+        }
     }
 
     private void EnterLandPhase()
     {
         currentPhase = Phase.LandClip;
         if (rb != null) rb.linearVelocity = Vector2.zero;
+        if (anim != null) anim.SetBool("isMidAir", false);
 
         if (displayData.acquireStyle == AbilityAcquireStyle.SeraphWings)
         {
             PlayClip(AnimCollectSeraphLand);
-            phaseTimer = 0.50f;
+            phaseTimer = 0.583f; // 7f @ 12 FPS
+        }
+        else if (displayData.acquireStyle == AbilityAcquireStyle.CrystalSurge)
+        {
+            PlayClip(AnimCollectSurge4);
+            phaseTimer = 2.083f; // 25f @ 12 FPS (Land kneel)
+        }
+        else if (displayData.acquireStyle == AbilityAcquireStyle.VoidScream)
+        {
+            PlayClip(AnimCollectNormal2);
+            phaseTimer = 0.35f;
         }
         else
         {
-            PlayClip(AnimCollectMagicalLand);
-            phaseTimer = 0.25f;
+            PlayClip(AnimCollectNormal2);
+            phaseTimer = 0.08f;
         }
     }
 
@@ -428,15 +497,8 @@ public class Player_AbilityAcquireState : PlayerState
     private void EnterStandUpPhase()
     {
         currentPhase = Phase.StandUpClip;
-        if (displayData.acquireStyle == AbilityAcquireStyle.NormalItem)
-        {
-            PlayClip(AnimCollectStandToIdle);
-            phaseTimer = 0.48f;
-        }
-        else
-        {
-            phaseTimer = 0.15f;
-        }
+        PlayClip(AnimCollectNormal3);
+        phaseTimer = 0.417f;
     }
 
     private void PlayClip(int stateHash)

@@ -2,56 +2,77 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Pooled light-orb VFX ported from export_alt <c>SpellGetOrb</c>.
-/// Bursts outward around the pickup/player, floats briefly, then accelerates with a glowing trail
-/// directly into the player's center and returns to <see cref="PoolManager"/>.
+/// Pooled orb VFX matching export_alt <c>SpellGetOrb.cs</c> and <c>Ruins1_24</c>
+/// (<c>Spell Get Orb New</c> / <c>Spell Get Orb Black</c>):
+/// bursts outward with <c>Rigidbody2D</c> damping 1.5, hovers for <c>2.5..4.5s</c>,
+/// enables <c>Trail</c> while accelerating into <c>(hero.x, hero.y - 0.5)</c>,
+/// and triggers <c>Orb Get</c> burst on arrival.
 /// </summary>
 [RequireComponent(typeof(PooledObject))]
+[RequireComponent(typeof(Rigidbody2D))]
 public class SpellGetOrbVFX : MonoBehaviour, IPoolable
 {
+    [Header("Renderers & Children (export_alt SpellGetOrb)")]
     [SerializeField] private SpriteRenderer spriteRenderer;
+    [SerializeField] private Rigidbody2D rb2d;
+    [SerializeField] private GameObject trailObject;
     [SerializeField] private TrailRenderer trailRenderer;
-    [SerializeField] private ParticleSystem burstParticles;
-    [SerializeField] private float accelStart = 0.8f;
+    [SerializeField] private GameObject orbGetObject;
+    [SerializeField] private ParticleSystem orbGetParticles;
+    [SerializeField] private ParticleSystem ptIdle;
+    [SerializeField] private ParticleSystem ptZoom;
+
+    [Header("Mode Visuals")]
+    [SerializeField] private Sprite lightOrbSprite;
+    [SerializeField] private Sprite voidOrbSprite;
+    [SerializeField] private Material lightSpriteMaterial;
+    [SerializeField] private Material voidSpriteMaterial;
+    [SerializeField] private Material lightTrailMaterial;
+    [SerializeField] private Material voidTrailMaterial;
+
+    [Header("Motion (export_alt SpellGetOrb)")]
+    [SerializeField] private float accelStart = 0.5f;
     [SerializeField] private float accelMultiplier = 12f;
-    [SerializeField] private float floatDrag = 3.6f;
 
     private PooledObject pooledObject;
     private Transform targetTransform;
     private Vector3 zoomStartPosition;
-    private Vector2 velocity;
+    private Vector3 zoomTargetPosition;
+    private float baseScale = 0.5f;
     private SoundCue arriveCue;
     private bool playArriveCue;
-    private float floatTimer;
-    private float floatDuration;
+    private float idleTimer;
+    private float idleDuration;
     private float lerpTimer;
     private float currentAccel;
     private float despawnDelayTimer;
-    private int phase; // 0 = burst/float, 1 = zoom to player, 2 = arrived burst wait
+    private int phase; // 0 = burst/hover, 1 = zoom to hero, 2 = arrival burst
 
     private static float lastArriveAudioTime = -10f;
 
     private void Awake()
     {
         pooledObject = GetComponent<PooledObject>();
+        if (rb2d == null) rb2d = GetComponent<Rigidbody2D>();
         if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
-        if (trailRenderer == null) trailRenderer = GetComponentInChildren<TrailRenderer>(true);
-        if (burstParticles == null) burstParticles = GetComponentInChildren<ParticleSystem>(true);
+        if (trailRenderer == null && trailObject != null) trailRenderer = trailObject.GetComponent<TrailRenderer>();
+        if (orbGetParticles == null && orbGetObject != null) orbGetParticles = orbGetObject.GetComponent<ParticleSystem>();
     }
 
     /// <summary>
-    /// Launches this orb outward and targets <paramref name="target"/> after <paramref name="floatTime"/> seconds.
+    /// Launches the orb outward with export_alt <c>SpellGetOrb</c> velocity &amp; damping before zooming into target.
     /// </summary>
     public void Configure(
         Transform target,
         Color tintColor,
         float floatTime,
+        bool isVoidUpgrade = false,
         SoundCue onArriveCue = default,
         bool allowAudio = true)
     {
         targetTransform = target;
-        floatDuration = Mathf.Max(0.12f, floatTime);
-        floatTimer = 0f;
+        idleDuration = Mathf.Max(0.15f, floatTime);
+        idleTimer = 0f;
         lerpTimer = 0f;
         currentAccel = accelStart;
         despawnDelayTimer = 0f;
@@ -60,36 +81,62 @@ public class SpellGetOrbVFX : MonoBehaviour, IPoolable
         arriveCue = onArriveCue;
         playArriveCue = allowAudio;
 
-        float scale = Random.Range(0.28f, 0.62f);
-        transform.localScale = new Vector3(scale, scale, 1f);
+        baseScale = Random.Range(0.3f, 0.7f);
+        transform.localScale = new Vector3(baseScale, baseScale, 1f);
+        transform.localEulerAngles = Vector3.zero;
 
-        float speed = Random.Range(4f, 14f);
+        float speed = Random.Range(3f, 20f);
         float angleRad = Random.Range(0f, 360f) * Mathf.Deg2Rad;
-        velocity = new Vector2(Mathf.Cos(angleRad) * 1.25f, Mathf.Sin(angleRad)) * speed;
+        Vector2 launchVel = new Vector2(Mathf.Cos(angleRad) * 1.25f, Mathf.Sin(angleRad)) * speed;
+
+        if (rb2d != null)
+        {
+            rb2d.gravityScale = 0f;
+            rb2d.linearDamping = 1.5f;
+            rb2d.linearVelocity = launchVel;
+        }
 
         if (spriteRenderer != null)
         {
             spriteRenderer.enabled = true;
-            spriteRenderer.color = tintColor;
+            spriteRenderer.color = Color.white;
+            if (isVoidUpgrade && voidOrbSprite != null)
+            {
+                spriteRenderer.sprite = voidOrbSprite;
+                if (voidSpriteMaterial != null) spriteRenderer.sharedMaterial = voidSpriteMaterial;
+            }
+            else
+            {
+                if (lightOrbSprite != null) spriteRenderer.sprite = lightOrbSprite;
+                if (lightSpriteMaterial != null) spriteRenderer.sharedMaterial = lightSpriteMaterial;
+            }
         }
 
+        if (trailObject != null) trailObject.SetActive(false);
         if (trailRenderer != null)
         {
             trailRenderer.Clear();
             trailRenderer.emitting = false;
-            trailRenderer.startColor = tintColor;
-            Color endCol = tintColor;
-            endCol.a = 0f;
-            trailRenderer.endColor = endCol;
-            trailRenderer.startWidth = scale * 0.65f;
+            trailRenderer.startWidth = baseScale;
+            if (isVoidUpgrade && voidTrailMaterial != null)
+            {
+                trailRenderer.sharedMaterial = voidTrailMaterial;
+            }
+            else if (lightTrailMaterial != null)
+            {
+                trailRenderer.sharedMaterial = lightTrailMaterial;
+            }
         }
 
-        if (burstParticles != null)
+        if (orbGetObject != null) orbGetObject.SetActive(false);
+        if (orbGetParticles != null)
         {
-            var main = burstParticles.main;
-            main.startColor = tintColor;
-            burstParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            orbGetParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
+
+        // export_alt Ruins1_24 parity: Pt Idle and Pt Zoom remain inactive on Spell Get Orb New
+        if (ptIdle != null) ptIdle.gameObject.SetActive(false);
+        if (ptZoom != null) ptZoom.gameObject.SetActive(false);
     }
 
     private void Update()
@@ -99,34 +146,36 @@ public class SpellGetOrbVFX : MonoBehaviour, IPoolable
 
         if (phase == 0)
         {
-            floatTimer += dt;
-            velocity = Vector2.Lerp(velocity, Vector2.zero, dt * floatDrag);
-            transform.position += (Vector3)(velocity * dt);
-
-            if (floatTimer >= floatDuration)
+            idleTimer += dt;
+            if (idleTimer >= idleDuration)
             {
                 phase = 1;
+                if (rb2d != null) rb2d.linearVelocity = Vector2.zero;
                 zoomStartPosition = transform.position;
+                zoomTargetPosition = targetTransform != null
+                    ? new Vector3(targetTransform.position.x, targetTransform.position.y - 0.5f, targetTransform.position.z)
+                    : zoomStartPosition;
+
+                if (trailObject != null) trailObject.SetActive(true);
                 if (trailRenderer != null)
                 {
                     trailRenderer.Clear();
                     trailRenderer.emitting = true;
+                    trailRenderer.startWidth = baseScale;
                 }
             }
         }
         else if (phase == 1)
         {
-            Vector3 targetPos = targetTransform != null
-                ? targetTransform.position + new Vector3(0f, 0.1f, 0f)
-                : zoomStartPosition;
+            if (trailRenderer != null) trailRenderer.startWidth = baseScale;
 
+            transform.position = Vector3.Lerp(zoomStartPosition, zoomTargetPosition, Mathf.Clamp01(lerpTimer));
             lerpTimer += dt * currentAccel;
             currentAccel += dt * accelMultiplier;
-            transform.position = Vector3.Lerp(zoomStartPosition, targetPos, Mathf.Clamp01(lerpTimer));
 
             if (lerpTimer >= 1f)
             {
-                OnArrived();
+                Collect();
             }
         }
         else if (phase == 2)
@@ -134,32 +183,36 @@ public class SpellGetOrbVFX : MonoBehaviour, IPoolable
             despawnDelayTimer -= dt;
             if (despawnDelayTimer <= 0f)
             {
-                ReturnToPoolOrDestroy();
+                ReturnToPool();
             }
         }
     }
 
-    private void OnArrived()
+    private void Collect()
     {
         phase = 2;
-        despawnDelayTimer = 0.18f;
+        despawnDelayTimer = 0.30f;
 
+        if (rb2d != null) rb2d.linearVelocity = Vector2.zero;
         if (spriteRenderer != null) spriteRenderer.enabled = false;
         if (trailRenderer != null) trailRenderer.emitting = false;
+        if (trailObject != null) trailObject.SetActive(false);
 
-        if (burstParticles != null)
+        if (orbGetObject != null) orbGetObject.SetActive(true);
+        if (orbGetParticles != null)
         {
-            burstParticles.Play();
+            orbGetParticles.Clear(true);
+            orbGetParticles.Play(true);
         }
 
-        if (playArriveCue && arriveCue.IsValid && AudioManager.HasInstance && Time.unscaledTime - lastArriveAudioTime >= 0.07f)
+        if (playArriveCue && arriveCue.IsValid && AudioManager.HasInstance && Time.unscaledTime - lastArriveAudioTime >= 0.055f)
         {
             lastArriveAudioTime = Time.unscaledTime;
             AudioManager.Instance.PlayAtPosition(arriveCue, transform.position);
         }
     }
 
-    private void ReturnToPoolOrDestroy()
+    private void ReturnToPool()
     {
         if (pooledObject == null) pooledObject = GetComponent<PooledObject>();
         if (pooledObject != null && PoolManager.HasInstance)
@@ -168,37 +221,42 @@ public class SpellGetOrbVFX : MonoBehaviour, IPoolable
         }
         else
         {
-            Destroy(gameObject);
+            gameObject.SetActive(false);
         }
     }
 
     public void OnSpawnFromPool()
     {
         phase = 0;
-        floatTimer = 0f;
+        idleTimer = 0f;
         lerpTimer = 0f;
         currentAccel = accelStart;
-        velocity = Vector2.zero;
+        if (rb2d != null) rb2d.linearVelocity = Vector2.zero;
+        if (spriteRenderer != null) spriteRenderer.enabled = true;
+        if (trailObject != null) trailObject.SetActive(false);
         if (trailRenderer != null)
         {
             trailRenderer.Clear();
             trailRenderer.emitting = false;
         }
+        if (orbGetObject != null) orbGetObject.SetActive(false);
+        if (ptIdle != null) ptIdle.gameObject.SetActive(false);
+        if (ptZoom != null) ptZoom.gameObject.SetActive(false);
     }
 
     public void OnReturnToPool()
     {
         phase = 0;
         targetTransform = null;
-        velocity = Vector2.zero;
+        if (rb2d != null) rb2d.linearVelocity = Vector2.zero;
+        transform.localEulerAngles = Vector3.zero;
         if (trailRenderer != null)
         {
             trailRenderer.Clear();
             trailRenderer.emitting = false;
         }
-        if (burstParticles != null)
-        {
-            burstParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
+        if (trailObject != null) trailObject.SetActive(false);
+        if (orbGetParticles != null) orbGetParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (orbGetObject != null) orbGetObject.SetActive(false);
     }
 }

@@ -35,6 +35,9 @@ public class PrismBeamEmitter : MonoBehaviour
 
     [Header("Visuals")]
     [SerializeField] private LineRenderer lineRenderer;
+    [SerializeField] private Transform emitterVisualRoot;
+    [SerializeField] private Transform muzzleFlareVisual;
+    [SerializeField] private Transform impactFlareVisual;
     [SerializeField] private float puzzleBeamWidth = 0.22f;
     [SerializeField] private float chargeBeamWidth = 0.08f;
     [SerializeField] private float fireBeamWidth = 0.45f;
@@ -81,6 +84,15 @@ public class PrismBeamEmitter : MonoBehaviour
 
         cycleTimer = Mathf.Max(0f, initialPhaseOffset);
         UpdateHazardPhase();
+        OrientEmitterVisual();
+    }
+
+    private void OrientEmitterVisual()
+    {
+        if (emitterVisualRoot == null) return;
+        Vector2 dir = initialDirection.sqrMagnitude > 0.001f ? initialDirection.normalized : Vector2.right;
+        float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+        emitterVisualRoot.localRotation = Quaternion.Euler(0f, 0f, angle);
     }
 
     /// <summary>
@@ -106,6 +118,7 @@ public class PrismBeamEmitter : MonoBehaviour
         initialPhaseOffset = phaseOffset;
         cycleTimer = Mathf.Max(0f, phaseOffset);
         UpdateHazardPhase();
+        OrientEmitterVisual();
     }
 
     private void FixedUpdate()
@@ -136,6 +149,8 @@ public class PrismBeamEmitter : MonoBehaviour
         if (currentHazardPhase == HazardPhase.Cooldown)
         {
             if (lineRenderer != null) lineRenderer.enabled = false;
+            if (muzzleFlareVisual != null) muzzleFlareVisual.gameObject.SetActive(false);
+            if (impactFlareVisual != null) impactFlareVisual.gameObject.SetActive(false);
         }
         else if (currentHazardPhase == HazardPhase.Charge)
         {
@@ -241,6 +256,29 @@ public class PrismBeamEmitter : MonoBehaviour
             lineRenderer.endWidth = width;
             lineRenderer.startColor = color;
             lineRenderer.endColor = color;
+        }
+
+        if (beamPoints.Count >= 2)
+        {
+            if (muzzleFlareVisual != null)
+            {
+                muzzleFlareVisual.gameObject.SetActive(true);
+                muzzleFlareVisual.position = beamPoints[0];
+                Vector2 segDir = ((Vector2)beamPoints[1] - (Vector2)beamPoints[0]).normalized;
+                if (segDir.sqrMagnitude > 0.001f)
+                {
+                    muzzleFlareVisual.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(segDir.y, segDir.x) * Mathf.Rad2Deg);
+                }
+                float flareScale = Mathf.Max(0.35f, width * 2.2f);
+                muzzleFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
+            }
+            if (impactFlareVisual != null)
+            {
+                impactFlareVisual.gameObject.SetActive(true);
+                impactFlareVisual.position = beamPoints[beamPoints.Count - 1];
+                float flareScale = Mathf.Max(0.35f, width * 2.4f);
+                impactFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
+            }
         }
     }
 

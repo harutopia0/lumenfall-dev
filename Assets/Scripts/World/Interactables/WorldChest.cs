@@ -11,6 +11,8 @@ public class WorldChest : MonoBehaviour, IBreakable
     [Header("Visuals")]
     [SerializeField] private GameObject closedVisual;
     [SerializeField] private GameObject openedVisual;
+    [SerializeField] private Animator chestAnimator;
+    [SerializeField] private GameObject openBurstVisual;
     [SerializeField] private Collider2D chestCollider;
 
     [Header("Rewards (No Geo Currency)")]
@@ -26,6 +28,7 @@ public class WorldChest : MonoBehaviour, IBreakable
 
     private bool isOpened;
     private float popTimer;
+    private float burstTimer;
     private Vector3 openedBaseScale = Vector3.one;
 
     public bool IsOpened => isOpened;
@@ -64,6 +67,15 @@ public class WorldChest : MonoBehaviour, IBreakable
             float scaleMult = 1f + Mathf.Sin(t * Mathf.PI) * 0.14f;
             openedVisual.transform.localScale = openedBaseScale * scaleMult;
         }
+
+        if (burstTimer > 0f && openBurstVisual != null)
+        {
+            burstTimer = Mathf.Max(0f, burstTimer - Time.deltaTime);
+            if (burstTimer <= 0f)
+            {
+                openBurstVisual.SetActive(false);
+            }
+        }
     }
 
     public void Configure(GameObject orbPrefab, int orbCount = 12, bool healMask = true, GameObject containedPickup = null)
@@ -93,8 +105,13 @@ public class WorldChest : MonoBehaviour, IBreakable
     {
         if (isOpened) return;
         isOpened = true;
-        ApplyOpenedVisualsImmediate();
+        ApplyOpenedVisualsImmediate(playOpenAnimation: true);
         popTimer = 0.18f;
+        if (openBurstVisual != null)
+        {
+            openBurstVisual.SetActive(true);
+            burstTimer = 0.40f;
+        }
 
         if (openSoundCue.IsValid && AudioManager.HasInstance)
         {
@@ -146,11 +163,15 @@ public class WorldChest : MonoBehaviour, IBreakable
         }
     }
 
-    private void ApplyOpenedVisualsImmediate()
+    private void ApplyOpenedVisualsImmediate(bool playOpenAnimation = false)
     {
         isOpened = true;
         if (closedVisual != null) closedVisual.SetActive(false);
         if (openedVisual != null) openedVisual.SetActive(true);
         if (chestCollider != null) chestCollider.enabled = false;
+        if (chestAnimator != null)
+        {
+            chestAnimator.Play(playOpenAnimation ? "Open" : "Opened", 0, 0f);
+        }
     }
 }

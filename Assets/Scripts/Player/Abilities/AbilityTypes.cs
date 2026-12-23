@@ -32,7 +32,8 @@ public enum AbilityAcquireStyle
     MagicalSpell = 1,
     SeraphWings = 2,
     CrystalSurge = 3,
-    VoidScream = 4
+    VoidScream = 4,
+    ShadowCloak = 5
 }
 
 /// <summary>
@@ -47,6 +48,9 @@ public struct AbilityDisplayData
     [TextArea(2, 4)]
     public string description;
     public string controlHint;
+    public string pressLabel;
+    public string keycapLabel;
+    public string actionLine;
     public Sprite icon;
     public AbilityAcquireStyle acquireStyle;
     public Color orbTintColor;

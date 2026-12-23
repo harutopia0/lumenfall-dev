@@ -11,6 +11,7 @@ public class ShortcutGate : MonoBehaviour
     [SerializeField] private Vector3 openOffset = new Vector3(0f, 4f, 0f);
     [SerializeField] private float openDuration = 0.6f;
     [SerializeField] private Transform gateVisualRoot;
+    [SerializeField] private SpriteRenderer gateSpriteRenderer;
     [SerializeField] private Collider2D[] gateColliders;
 
     [Header("Cross-Scene Persistence (Optional)")]
@@ -41,6 +42,10 @@ public class ShortcutGate : MonoBehaviour
         if (gateColliders == null || gateColliders.Length == 0)
         {
             gateColliders = GetComponents<Collider2D>();
+        }
+        if (gateSpriteRenderer != null && gateSpriteRenderer.drawMode == SpriteDrawMode.Tiled && gateColliders != null && gateColliders.Length > 0 && gateColliders[0] is BoxCollider2D box)
+        {
+            gateSpriteRenderer.size = box.size;
         }
 
         if (TryGetComponent<PersistentBoolItem>(out var persistentItem))

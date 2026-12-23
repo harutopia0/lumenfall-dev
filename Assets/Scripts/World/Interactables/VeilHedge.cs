@@ -19,6 +19,12 @@ public class VeilHedge : MonoBehaviour, IBreakable
     [SerializeField] private float repelDuration = 0.14f;
     [SerializeField] private string onPassGlobalFlagKey = "";
 
+    [Header("Visuals")]
+    [SerializeField] private SpriteRenderer coreTendrilRenderer;
+    [SerializeField] private Transform topCapVisual;
+    [SerializeField] private Transform bottomCapVisual;
+    [SerializeField] private ParticleSystem ambientWisps;
+
     private Player cachedPlayer;
     private float repelCooldownTimer;
     private bool passAudioPlayedThisDash;
@@ -39,6 +45,34 @@ public class VeilHedge : MonoBehaviour, IBreakable
                     break;
                 }
             }
+        }
+        FitVisualsToCollider();
+    }
+
+    private void FitVisualsToCollider()
+    {
+        if (!(blockingCollider is BoxCollider2D box)) return;
+        float height = Mathf.Max(1f, box.size.y);
+        float halfH = height * 0.5f;
+        float centerY = box.offset.y;
+
+        if (coreTendrilRenderer != null)
+        {
+            if (coreTendrilRenderer.drawMode == SpriteDrawMode.Tiled || coreTendrilRenderer.drawMode == SpriteDrawMode.Sliced)
+            {
+                coreTendrilRenderer.size = new Vector2(coreTendrilRenderer.size.x, height);
+            }
+            coreTendrilRenderer.transform.localPosition = new Vector3(box.offset.x, centerY, 0f);
+        }
+        if (topCapVisual != null) topCapVisual.localPosition = new Vector3(box.offset.x, centerY + halfH, 0f);
+        if (bottomCapVisual != null) bottomCapVisual.localPosition = new Vector3(box.offset.x, centerY - halfH, 0f);
+        if (ambientWisps != null)
+        {
+            var shape = ambientWisps.shape;
+            Vector3 sc = shape.scale;
+            sc.y = height;
+            shape.scale = sc;
+            ambientWisps.transform.localPosition = new Vector3(box.offset.x, centerY, 0f);
         }
     }
 

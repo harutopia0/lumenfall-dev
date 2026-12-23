@@ -182,6 +182,7 @@ public class Player : Entity
     [Header("Ability Acquire")]
     [SerializeField] private AbilityCatalogSO abilityCatalog;
     [SerializeField] private GameObject spellGetOrbVfxPrefab;
+    [SerializeField] private GameObject itemGetBurstVfxPrefab;
     [SerializeField] private SoundCue acquireNormalStartCue;
     [SerializeField] private SoundCue acquireSpellStartCue;
     [SerializeField] private SoundCue acquireShadowStartCue;
@@ -190,6 +191,7 @@ public class Player : Entity
 
     public AbilityCatalogSO AbilityCatalog => abilityCatalog;
     public GameObject SpellGetOrbVfxPrefab => spellGetOrbVfxPrefab;
+    public GameObject ItemGetBurstVfxPrefab => itemGetBurstVfxPrefab;
     public SoundCue AcquireNormalStartCue => acquireNormalStartCue;
     public SoundCue AcquireSpellStartCue => acquireSpellStartCue;
     public SoundCue AcquireShadowStartCue => acquireShadowStartCue;
@@ -1019,6 +1021,21 @@ public class Player : Entity
     public void SetInputIgnored(bool ignored)
     {
         IsInputIgnored = ignored;
+    }
+
+    /// <summary>
+    /// Clears buffered jump/dash/attack inputs and re-reads current directional movement
+    /// so post-popup or post-cutscene transitions never suffer stuck or leaked keys.
+    /// </summary>
+    public void ResyncMovementInputAndClearBuffers()
+    {
+        jumpBufferTimer = 0f;
+        dashBufferTimer = 0f;
+        bladeSlash?.TickAttackBuffer(10f);
+        bladeArts?.CancelCharge();
+        moveInput = (input != null && input.Player.enabled)
+            ? input.Player.Movement.ReadValue<Vector2>()
+            : Vector2.zero;
     }
 
     /// <summary>

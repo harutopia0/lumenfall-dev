@@ -716,6 +716,23 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
+    /// Published at the climax of an ability acquire sequence to trigger a full-screen flash overlay.
+    /// </summary>
+    public readonly struct AbilityAcquireFlashEvent
+    {
+        public readonly Color FlashColor;
+        public readonly float PeakAlpha;
+        public readonly float Duration;
+
+        public AbilityAcquireFlashEvent(Color flashColor, float peakAlpha = 0.78f, float duration = 0.45f)
+        {
+            FlashColor = flashColor;
+            PeakAlpha = peakAlpha;
+            Duration = duration;
+        }
+    }
+
+    /// <summary>
     /// Published when a <see cref="FountainLockSwitch"/> toggles between State A and State B.
     /// </summary>
     public readonly struct FountainLockStateChangedEvent
