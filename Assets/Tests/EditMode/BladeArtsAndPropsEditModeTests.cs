@@ -319,9 +319,11 @@ namespace Lumenfall.Tests.EditMode
 
             GameObject orb = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/LumenOrb_VFX.prefab");
             Assert.IsNotNull(orb.GetComponent<Rigidbody2D>(), "LumenOrb_VFX must have Rigidbody2D for export_alt SoulOrb drag.");
-            SpriteRenderer orbSr = orb.GetComponent<SpriteRenderer>();
+            SpriteRenderer orbSr = orb.GetComponentInChildren<SpriteRenderer>();
+            Assert.IsNotNull(orbSr, "LumenOrb_VFX must have a SpriteRenderer.");
             Assert.IsNotNull(orbSr.sprite);
             Assert.IsTrue(AssetDatabase.GetAssetPath(orbSr.sprite).Contains("soul_orb"), "LumenOrb_VFX must use soul_orb sprite.");
+            Assert.Less(orbSr.transform.localPosition.z, 0f, "LumenOrb_VFX visual child must use negative Z-depth in front of Player.");
             Transform orbGet = orb.transform.Find("OrbGetParticles");
             Assert.IsNotNull(orbGet, "LumenOrb_VFX must have OrbGetParticles child.");
             Assert.IsNotNull(orbGet.GetComponent<ParticleSystemRenderer>().sharedMaterial);

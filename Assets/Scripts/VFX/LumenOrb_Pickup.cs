@@ -50,7 +50,7 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
     {
         pooledObject = GetComponent<PooledObject>();
         rb = GetComponent<Rigidbody2D>();
-        if (orbSprite == null) orbSprite = GetComponent<SpriteRenderer>();
+        if (orbSprite == null) orbSprite = GetComponentInChildren<SpriteRenderer>();
     }
 
     /// <summary>
@@ -59,11 +59,7 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
     public void Launch(Vector2 initialVelocity, int amount, Player targetPlayer)
     {
         if (rb == null) rb = GetComponent<Rigidbody2D>();
-        if (orbSprite == null) orbSprite = GetComponent<SpriteRenderer>();
-
-        Vector3 pos = transform.position;
-        pos.z = Random.Range(-0.01f, -0.05f);
-        transform.position = pos;
+        if (orbSprite == null) orbSprite = GetComponentInChildren<SpriteRenderer>();
 
         lumenAmount = Mathf.Max(0, amount);
         cachedPlayer = targetPlayer;
