@@ -267,8 +267,10 @@ namespace Lumenfall.Tests.EditMode
             Transform closedVis = chest.transform.Find("ClosedVisual");
             Transform openedVis = chest.transform.Find("OpenedVisual");
             Assert.LessOrEqual(closedVis.localPosition.y, -0.8f, "WorldChest ClosedVisual must sit flush on floor.");
-            Assert.Less(closedVis.GetComponent<SpriteRenderer>().sortingOrder, 0, "WorldChest ClosedVisual must render behind Player/map foreground.");
-            Assert.Less(openedVis.GetComponent<SpriteRenderer>().sortingOrder, 0, "WorldChest OpenedVisual must render behind Player/map foreground.");
+            Assert.AreEqual(0, closedVis.GetComponent<SpriteRenderer>().sortingOrder, "WorldChest ClosedVisual must use SortingOrder 0 (Z-depth sorting).");
+            Assert.AreEqual(0, openedVis.GetComponent<SpriteRenderer>().sortingOrder, "WorldChest OpenedVisual must use SortingOrder 0 (Z-depth sorting).");
+            Assert.Greater(closedVis.localPosition.z, 0f, "WorldChest ClosedVisual must use positive Z-depth behind Player/map foreground.");
+            Assert.Greater(openedVis.localPosition.z, 0f, "WorldChest OpenedVisual must use positive Z-depth behind Player/map foreground.");
 
             string[] breakableFloors =
             {
@@ -376,6 +378,34 @@ namespace Lumenfall.Tests.EditMode
                         Assert.AreNotEqual("Particles/Standard Unlit", mat.shader.name,
                             $"{r.GetType().Name} on {path} -> {r.gameObject.name} must use URP particle material");
                     }
+                }
+            }
+        }
+
+        [Test]
+        public void AllWorldPrefabs_UseGameplayLayerZeroOrder_ForZDepthSorting()
+        {
+            var paths = new System.Collections.Generic.List<string>();
+            string[] worldGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/World" });
+            foreach (string guid in worldGuids)
+            {
+                paths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            }
+            paths.Add("Assets/Prefabs/VFX/LumenOrb_VFX.prefab");
+            paths.Add("Assets/Prefabs/VFX/SpellGetOrb_VFX.prefab");
+
+            foreach (string path in paths)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, $"Missing prefab at {path}");
+                foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    Object src = PrefabUtility.GetCorrespondingObjectFromSource(r);
+                    if (src != null && AssetDatabase.GetAssetPath(src) == "Assets/Prefabs/UI/WorldPromptMarker.prefab")
+                        continue;
+
+                    Assert.AreEqual("Gameplay", r.sortingLayerName, $"{path} renderer {r.name} must be on Gameplay sorting layer.");
+                    Assert.AreEqual(0, r.sortingOrder, $"{path} renderer {r.name} must use sortingOrder 0 (Z-depth sorting).");
                 }
             }
         }

@@ -61,6 +61,10 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
         if (rb == null) rb = GetComponent<Rigidbody2D>();
         if (orbSprite == null) orbSprite = GetComponent<SpriteRenderer>();
 
+        Vector3 pos = transform.position;
+        pos.z = Random.Range(-0.01f, -0.05f);
+        transform.position = pos;
+
         lumenAmount = Mathf.Max(0, amount);
         cachedPlayer = targetPlayer;
         targetTransform = targetPlayer != null ? targetPlayer.transform : null;
