@@ -27,7 +27,7 @@ Transform:
   m_GameObject: {fileID: 1330345329215408562}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -0.001}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2244,7 +2244,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 80a3d969eeed4c43ac928ad892ace485, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2263,8 +2263,8 @@ ParticleSystemRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
+  m_SortingLayerID: 822795231
+  m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_RenderMode: 0
@@ -2452,8 +2452,8 @@ SpriteRenderer:
   m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: b9205849948517e42b8a274af53f8804, type: 3}
-  m_Color: {r: 0.9, g: 0.9, b: 0.95, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 2539ee12a8cd4a1588315433f3f9abf3, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -2481,6 +2481,9 @@ MonoBehaviour:
   orbsMin: 6
   orbsMax: 8
   hitCooldown: 0.25
+  bodyRenderer: {fileID: 5572157534977062938}
+  idleSprite: {fileID: 21300000, guid: 2539ee12a8cd4a1588315433f3f9abf3, type: 3}
+  depletedSprite: {fileID: 21300000, guid: b27488b922cc4d328d275024935568ec, type: 3}
   wakeDistance: 6
   sleepDistance: 7
   glowFadeDuration: 1
@@ -2529,7 +2532,7 @@ Transform:
   m_GameObject: {fileID: 7044175753154184844}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -0.0005}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2561,7 +2564,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ab09cd11fad6bd84ab0d09dcc0731d70, type: 2}
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2582,10 +2585,10 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 822795231
   m_SortingLayer: -1
-  m_SortingOrder: 1
+  m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: fc30b59c0edfc6c4c834ce7b5545935e, type: 3}
-  m_Color: {r: 0.75, g: 0.95, b: 1, a: 0}
+  m_Sprite: {fileID: 21300000, guid: 0fdcab7730384c01ab496b87921597ef, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

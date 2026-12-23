@@ -139,12 +139,21 @@ public class Entity_VFX : MonoBehaviour
     }
 
     /// <summary>
+    /// Plays a subtle white flash pulse when absorbing a Lumen orb (<c>export_alt</c> <c>SpriteFlash.flashSoulGet</c>).
+    /// </summary>
+    public void PlaySoulGetFlash()
+    {
+        if (sr == null || isSuperDashFlashing) return;
+        PlayFlash(Color.white, 0.5f, 0.01f, 0.01f, 0.25f);
+    }
+
+    /// <summary>
     /// Plays a smooth 3-phase <c>SpriteFlash</c> pulse via <see cref="MaterialPropertyBlock"/>
     /// when <c>_FlashAmount</c> is supported, falling back to <see cref="onDamageMaterial"/> otherwise.
     /// </summary>
     public void PlayFlash(Color flashColor, float peakAmount, float timeUp, float stayTime, float timeDown)
     {
-        if (sr == null) return;
+        if (sr == null || !isActiveAndEnabled) return;
 
         StopAstralSurgeFlash();
         StopActiveFlashCoroutine();

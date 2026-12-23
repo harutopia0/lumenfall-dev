@@ -220,6 +220,23 @@ public class SceneData
     }
 
     /// <summary>
+    /// Attempts to read a cross-scene global boolean flag, distinguishing unset flags from explicit <c>false</c>.
+    /// </summary>
+    public bool TryGetGlobalBool(string flagId, out bool value)
+    {
+        value = false;
+        if (string.IsNullOrEmpty(flagId)) return false;
+        PersistentBoolData saved = FindMyState(new PersistentBoolData
+        {
+            id = flagId,
+            sceneName = "GLOBAL"
+        });
+        if (saved == null) return false;
+        value = saved.activated;
+        return true;
+    }
+
+    /// <summary>
     /// Writes a cross-scene global boolean flag into <see cref="SceneData"/>.
     /// </summary>
     public void SetGlobalBool(string flagId, bool value, bool semiPersistent = false)

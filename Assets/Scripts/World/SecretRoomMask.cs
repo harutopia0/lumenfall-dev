@@ -207,13 +207,14 @@ public class SecretRoomMask : MonoBehaviour
     private void ApplyAlpha(float normalizedAlpha)
     {
         float clamped = Mathf.Clamp01(normalizedAlpha);
+        float smooth = clamped * clamped * (3f - 2f * clamped);
 
         for (int i = 0; i < spriteEntries.Count; i++)
         {
             SpriteRenderer sr = spriteEntries[i].renderer;
             if (sr == null) continue;
             Color c = sr.color;
-            c.a = spriteEntries[i].baseAlpha * clamped;
+            c.a = spriteEntries[i].baseAlpha * smooth;
             sr.color = c;
         }
 
@@ -222,7 +223,7 @@ public class SecretRoomMask : MonoBehaviour
             Tilemap tm = tilemapEntries[i].tilemap;
             if (tm == null) continue;
             Color c = tm.color;
-            c.a = tilemapEntries[i].baseAlpha * clamped;
+            c.a = tilemapEntries[i].baseAlpha * smooth;
             tm.color = c;
         }
     }

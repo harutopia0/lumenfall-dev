@@ -192,7 +192,6 @@ public class Player_DebugTools : MonoBehaviour
     /// <summary>
     /// Replays the active room's opening intro when present, or falls back to replaying the HUD appear sequence.
     /// </summary>
-    [ContextMenu("Complete / Replay Opening Intro")]
     public void CompleteHudIntro()
     {
         if (EventBus.HasSubscribers<OpeningIntroReplayRequestedEvent>())

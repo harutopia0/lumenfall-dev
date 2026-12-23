@@ -7,6 +7,7 @@ using Lumenfall.Core;
 /// carries the DontDestroyOnLoad player smoothly without SetParent, supports cabin toggle + top/bottom call chains,
 /// optional progressive shaft-chain hiding, persistent stop state, and unlocking linked gates on reaching the top.
 /// </summary>
+[DefaultExecutionOrder(20)]
 [RequireComponent(typeof(Rigidbody2D))]
 public class BoneLift : MonoBehaviour
 {
@@ -18,6 +19,8 @@ public class BoneLift : MonoBehaviour
     [SerializeField] private float topStopY = 191f;
     [SerializeField] private bool startAtTop = false;
     [SerializeField] private bool rememberStopPosition = true;
+    [Tooltip("Optional cross-scene global flag storing whether the cabin is at Top (true) or Bottom (false), allowing a BoneLiftChain in another scene (e.g. RH02) to summon this lift.")]
+    [SerializeField] private string liftStateGlobalFlagKey = "";
 
     [Header("Motion & Feel")]
     [SerializeField] private float rideSpeed = 24f;
@@ -70,6 +73,9 @@ public class BoneLift : MonoBehaviour
     private bool isDippingUp;
     private float dipTimer;
     private bool stateRestoredFromSave;
+    private bool isCarryingPassenger;
+    private float lastAppliedLiftVelY;
+    private Player carriedPassenger;
 
     public bool IsMoving => isMoving || isWaitingStartDelay;
     public bool IsAtTop => isAtTop;
@@ -80,6 +86,7 @@ public class BoneLift : MonoBehaviour
     public float RideSpeed => rideSpeed;
     public float CallSpeed => callSpeed;
     public string OnReachTopGlobalFlagKey => onReachTopGlobalFlagKey;
+    public string LiftStateGlobalFlagKey => liftStateGlobalFlagKey;
 
     private void Awake()
     {
@@ -111,7 +118,11 @@ public class BoneLift : MonoBehaviour
             persistentItem.OnSetSaveState += (bool val) =>
             {
                 stateRestoredFromSave = true;
-                SetStopImmediate(val);
+                bool targetAtTop = !string.IsNullOrEmpty(liftStateGlobalFlagKey)
+                    && SceneData.Instance.TryGetGlobalBool(liftStateGlobalFlagKey, out bool globalAtTop)
+                    ? globalAtTop
+                    : val;
+                SetStopImmediate(targetAtTop);
             };
         }
     }
@@ -121,13 +132,25 @@ public class BoneLift : MonoBehaviour
         ResolveStopBounds();
         CollectShaftChains();
 
-        if (!stateRestoredFromSave)
+        if (!string.IsNullOrEmpty(liftStateGlobalFlagKey)
+            && SceneData.Instance.TryGetGlobalBool(liftStateGlobalFlagKey, out bool globalStopAtTop))
+        {
+            stateRestoredFromSave = true;
+            SetStopImmediate(globalStopAtTop);
+        }
+        else if (!stateRestoredFromSave)
         {
             SetStopImmediate(startAtTop);
         }
         else
         {
             SetStopImmediate(isAtTop);
+        }
+
+        if (!string.IsNullOrEmpty(liftStateGlobalFlagKey)
+            && !SceneData.Instance.TryGetGlobalBool(liftStateGlobalFlagKey, out _))
+        {
+            SceneData.Instance.SetGlobalBool(liftStateGlobalFlagKey, isAtTop);
         }
 
         if (isAtTop || (!string.IsNullOrEmpty(onReachTopGlobalFlagKey) && SceneData.Instance.GetGlobalBool(onReachTopGlobalFlagKey)))
@@ -138,6 +161,13 @@ public class BoneLift : MonoBehaviour
 
     private void OnDisable()
     {
+        if (IsMoving && !string.IsNullOrEmpty(liftStateGlobalFlagKey))
+        {
+            SceneData.Instance.SetGlobalBool(liftStateGlobalFlagKey, movingToTop);
+        }
+        isCarryingPassenger = false;
+        lastAppliedLiftVelY = 0f;
+        carriedPassenger = null;
         StopMovingAudio();
     }
 
@@ -186,7 +216,7 @@ public class BoneLift : MonoBehaviour
         float deltaY = nextY - currentY;
 
         rb.MovePosition(new Vector2(fixedX, nextY));
-        CarryPassenger(passenger, deltaY, currentSpeed);
+        CarryPassenger(passenger, currentY, deltaY);
         UpdateShaftChains(nextY);
 
         if (Mathf.Abs(targetY - nextY) <= 0.001f)
@@ -235,6 +265,9 @@ public class BoneLift : MonoBehaviour
         isWaitingStartDelay = false;
         isAtTop = atTop;
         movingToTop = atTop;
+        isCarryingPassenger = false;
+        lastAppliedLiftVelY = 0f;
+        carriedPassenger = null;
         StopMovingAudio();
 
         float targetY = atTop ? topStopY : bottomStopY;
@@ -308,10 +341,27 @@ public class BoneLift : MonoBehaviour
             EventBus.Publish(new CameraShakeEvent(arriveShake));
         }
 
+        if (isCarryingPassenger && carriedPassenger != null && carriedPassenger.rb != null && !IsPassengerActivelyLeaving(carriedPassenger))
+        {
+            carriedPassenger.rb.linearVelocity = new Vector2(carriedPassenger.rb.linearVelocity.x, 0f);
+            float expectedY = targetY + carriedPassenger.GetColliderFeetOffset();
+            if (Mathf.Abs(expectedY - carriedPassenger.rb.position.y) <= 0.35f)
+            {
+                carriedPassenger.rb.position = new Vector2(carriedPassenger.rb.position.x, expectedY);
+            }
+        }
+        isCarryingPassenger = false;
+        lastAppliedLiftVelY = 0f;
+        carriedPassenger = null;
+
         isAtTop = movingToTop;
         isMoving = false;
         isWaitingStartDelay = false;
         arrivalPauseTimer = arrivalPauseDuration;
+        if (!string.IsNullOrEmpty(liftStateGlobalFlagKey))
+        {
+            SceneData.Instance.SetGlobalBool(liftStateGlobalFlagKey, isAtTop);
+        }
         UpdateShaftChains(targetY);
 
         if (isAtTop)
@@ -320,24 +370,50 @@ public class BoneLift : MonoBehaviour
         }
     }
 
-    private void CarryPassenger(Player passenger, float deltaY, float currentSpeed)
+    private void CarryPassenger(Player passenger, float currentY, float deltaY)
     {
-        if (passenger == null || passenger.rb == null || passenger.IsSittingOnBench) return;
+        if (passenger == null || passenger.rb == null || passenger.IsSittingOnBench || IsPassengerActivelyLeaving(passenger))
+        {
+            isCarryingPassenger = false;
+            lastAppliedLiftVelY = 0f;
+            carriedPassenger = null;
+            return;
+        }
         if (Mathf.Abs(deltaY) <= 0.00001f) return;
 
-        if (deltaY < 0f)
+        isCarryingPassenger = true;
+        carriedPassenger = passenger;
+
+        float dt = Time.fixedDeltaTime;
+        float liftVelY = deltaY / dt;
+        float gravityStep = Physics2D.gravity.y * passenger.rb.gravityScale * dt;
+        float expectedY = currentY + passenger.GetColliderFeetOffset();
+        float posError = expectedY - passenger.rb.position.y;
+        float correctionVel = Mathf.Abs(posError) <= 0.6f ? Mathf.Clamp(posError / dt, -8f, 8f) : 0f;
+        float targetVelY = liftVelY + correctionVel - gravityStep;
+
+        passenger.rb.linearVelocity = new Vector2(passenger.rb.linearVelocity.x, targetVelY);
+        lastAppliedLiftVelY = liftVelY;
+    }
+
+    private bool IsPassengerActivelyLeaving(Player passenger)
+    {
+        if (passenger == null || passenger.rb == null) return true;
+
+        EntityState st = passenger.CurrentState;
+        if (st != null &&
+            (st == passenger.jumpState ||
+             st == passenger.seraphJumpState ||
+             st == passenger.briarLeapState ||
+             st == passenger.galeStepState ||
+             st == passenger.astralSurgeState ||
+             st == passenger.starfallAnticState ||
+             st == passenger.starfallPlungeState))
         {
-            if (passenger.rb.linearVelocity.y <= 1.0f)
-            {
-                passenger.rb.position = new Vector2(passenger.rb.position.x, passenger.rb.position.y + deltaY);
-                passenger.rb.linearVelocity = new Vector2(passenger.rb.linearVelocity.x, Mathf.Min(passenger.rb.linearVelocity.y, 0f));
-            }
+            return true;
         }
-        else if (passenger.groundDetected)
-        {
-            // Prevent Kinematic MovePosition from imparting upward launch velocity during deceleration/arrival.
-            passenger.rb.linearVelocity = new Vector2(passenger.rb.linearVelocity.x, Mathf.Min(passenger.rb.linearVelocity.y, 0f));
-        }
+
+        return passenger.rb.linearVelocity.y > Mathf.Max(1.5f, lastAppliedLiftVelY + 3.0f);
     }
 
     private Player DetectPassenger()
@@ -351,8 +427,16 @@ public class BoneLift : MonoBehaviour
         };
         filter.SetLayerMask(passengerLayerMask);
 
-        Vector2 checkCenter = rb.position + passengerCheckOffset;
-        int hitCount = Physics2D.OverlapBox(checkCenter, passengerCheckSize, 0f, filter, passengerBuffer);
+        Vector2 checkOffset = passengerCheckOffset;
+        Vector2 checkSize = passengerCheckSize;
+        if (isCarryingPassenger)
+        {
+            checkSize.y += 0.6f;
+            checkOffset.y -= 0.1f;
+        }
+
+        Vector2 checkCenter = rb.position + checkOffset;
+        int hitCount = Physics2D.OverlapBox(checkCenter, checkSize, 0f, filter, passengerBuffer);
         for (int i = 0; i < hitCount; i++)
         {
             Collider2D col = passengerBuffer[i];

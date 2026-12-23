@@ -15,6 +15,11 @@ public class LumenTotem : MonoBehaviour, IBreakable
     [SerializeField] private int orbsMax = 8;
     [SerializeField] private float hitCooldown = 0.25f;
 
+    [Header("Visuals & Sprites")]
+    [SerializeField] private SpriteRenderer bodyRenderer;
+    [SerializeField] private Sprite idleSprite;
+    [SerializeField] private Sprite depletedSprite;
+
     [Header("Proximity Glow (export_alt 6u / 7u)")]
     [SerializeField] private float wakeDistance = 6f;
     [SerializeField] private float sleepDistance = 7f;
@@ -32,6 +37,8 @@ public class LumenTotem : MonoBehaviour, IBreakable
     private float hitCooldownTimer;
     private float glowAlpha;
     private float targetGlowAlpha;
+    private float hitFlashTimer;
+    private Color bodyBaseColor = Color.white;
     private bool isAwake;
     private bool isDepleted;
 
@@ -42,6 +49,12 @@ public class LumenTotem : MonoBehaviour, IBreakable
 
     private void Awake()
     {
+        if (bodyRenderer == null) bodyRenderer = GetComponent<SpriteRenderer>();
+        if (bodyRenderer != null)
+        {
+            bodyBaseColor = bodyRenderer.color;
+            if (idleSprite != null) bodyRenderer.sprite = idleSprite;
+        }
         remainingHits = Mathf.Max(1, maxHits);
         glowAlpha = 0f;
         targetGlowAlpha = 0f;
@@ -81,6 +94,13 @@ public class LumenTotem : MonoBehaviour, IBreakable
         if (hitCooldownTimer > 0f)
         {
             hitCooldownTimer = Mathf.Max(0f, hitCooldownTimer - Time.deltaTime);
+        }
+
+        if (hitFlashTimer > 0f && bodyRenderer != null)
+        {
+            hitFlashTimer = Mathf.Max(0f, hitFlashTimer - Time.deltaTime);
+            float t = hitFlashTimer / 0.08f;
+            bodyRenderer.color = Color.Lerp(bodyBaseColor, new Color(1.5f, 1.5f, 1.5f, 1f), t);
         }
 
         if (!isDepleted)
@@ -133,7 +153,8 @@ public class LumenTotem : MonoBehaviour, IBreakable
             AudioManager.Instance.PlayAtPosition(slashCue, transform.position);
         }
 
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
+        hitFlashTimer = 0.08f;
         SpawnLumenOrbs(hit.Attacker != null ? hit.Attacker.GetComponent<Player>() : cachedPlayer);
 
         if (!isInfinite)
@@ -163,6 +184,10 @@ public class LumenTotem : MonoBehaviour, IBreakable
         remainingHits = Mathf.Max(1, maxHits);
         hitCooldownTimer = 0f;
         isAwake = false;
+        if (bodyRenderer != null && idleSprite != null)
+        {
+            bodyRenderer.sprite = idleSprite;
+        }
     }
 
     private void OnResetSemiPersistent(ResetSemiPersistentRequestedEvent _)
@@ -176,6 +201,12 @@ public class LumenTotem : MonoBehaviour, IBreakable
     private void SetDepletedState(bool depleted)
     {
         isDepleted = depleted;
+        if (bodyRenderer != null)
+        {
+            Sprite target = depleted ? (depletedSprite != null ? depletedSprite : bodyRenderer.sprite)
+                                     : (idleSprite != null ? idleSprite : bodyRenderer.sprite);
+            bodyRenderer.sprite = target;
+        }
         if (depleted)
         {
             isAwake = false;
