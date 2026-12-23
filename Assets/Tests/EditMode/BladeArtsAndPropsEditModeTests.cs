@@ -43,6 +43,15 @@ namespace Lumenfall.Tests.EditMode
             GameObject veilGate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/VeilGate.prefab");
             Assert.IsNotNull(veilGate);
             Assert.IsNotNull(veilGate.GetComponent<VeilGate>());
+
+            GameObject closeTrigger = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_CloseTrigger.prefab");
+            Assert.IsNotNull(closeTrigger, "Missing ShortcutGate_CloseTrigger.prefab");
+            BoxCollider2D trigBox = closeTrigger.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(trigBox);
+            Assert.IsTrue(trigBox.isTrigger, "ShortcutGate_CloseTrigger BoxCollider2D must be trigger");
+            ShortcutGateTrigger gateTrig = closeTrigger.GetComponent<ShortcutGateTrigger>();
+            Assert.IsNotNull(gateTrig);
+            Assert.AreEqual(ShortcutGateTrigger.GateTriggerAction.Close, gateTrig.Action);
         }
 
         [Test]
@@ -164,10 +173,21 @@ namespace Lumenfall.Tests.EditMode
         {
             SceneData.Instance.Reset();
             Assert.IsFalse(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+            Assert.IsFalse(SceneData.Instance.TryGetGlobalBool("rh14_rh02_hatch", out bool unsetVal));
+            Assert.IsFalse(unsetVal);
+
+            SceneData.Instance.SetGlobalBool("rh14_rh02_hatch", false);
+            Assert.IsTrue(SceneData.Instance.TryGetGlobalBool("rh14_rh02_hatch", out bool explicitFalse));
+            Assert.IsFalse(explicitFalse);
+
             SceneData.Instance.SetGlobalBool("rh14_rh02_hatch", true);
             Assert.IsTrue(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+            Assert.IsTrue(SceneData.Instance.TryGetGlobalBool("rh14_rh02_hatch", out bool explicitTrue));
+            Assert.IsTrue(explicitTrue);
+
             SceneData.Instance.Reset();
             Assert.IsFalse(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+            Assert.IsFalse(SceneData.Instance.TryGetGlobalBool("rh14_rh02_hatch", out _));
         }
 
         [Test]
@@ -220,6 +240,92 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(callCol);
             Assert.IsTrue(callCol.isTrigger);
             Assert.IsNotNull(callChainPrefab.GetComponent<BoneLiftChain>());
+        }
+
+        [Test]
+        public void BreakableInteractables_Totems_Orbs_SecretMasks_AndBoneLiftArt_HaveValidSetup()
+        {
+            int breakableLayer = LayerMask.NameToLayer("Breakable");
+            string[] slashableInteractables =
+            {
+                "Assets/Prefabs/World/Interactables/WorldChest.prefab",
+                "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
+                "Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab",
+            };
+            foreach (string path in slashableInteractables)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go, $"Missing {path}");
+                Assert.AreEqual(breakableLayer, go.layer, $"{path} must be on Breakable (Layer 12) so nail & Blade Arts can hit it.");
+            }
+
+            GameObject chest = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/WorldChest.prefab");
+            BoxCollider2D chestCol = chest.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(chestCol);
+            Assert.IsFalse(chestCol.isTrigger, "WorldChest collider must be solid while closed (export_alt Chest parity).");
+            Assert.IsNotNull(chest.transform.Find("IdleGlow"), "WorldChest must have IdleGlow child.");
+
+            string[] totems =
+            {
+                "Assets/Prefabs/World/Interactables/LumenTotem_Finite.prefab",
+                "Assets/Prefabs/World/Interactables/LumenTotem_Infinite.prefab",
+            };
+            foreach (string path in totems)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go);
+                SpriteRenderer rootSr = go.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(rootSr);
+                Assert.IsNotNull(rootSr.sprite);
+                Assert.IsTrue(AssetDatabase.GetAssetPath(rootSr.sprite).Contains("LumenTotem_"), $"{path} must use real LumenTotem sprite.");
+
+                Transform glower = go.transform.Find("Glower");
+                Assert.IsNotNull(glower);
+                SpriteRenderer glowerSr = glower.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(glowerSr);
+                Assert.IsNotNull(glowerSr.sprite);
+                Assert.IsTrue(AssetDatabase.GetAssetPath(glowerSr.sprite).Contains("LumenTotem_"), $"{path} Glower must use rune glow sprite.");
+
+                Transform ambient = go.transform.Find("AmbientParticles");
+                Assert.IsNotNull(ambient);
+                ParticleSystemRenderer psr = ambient.GetComponent<ParticleSystemRenderer>();
+                Assert.IsNotNull(psr);
+                Assert.IsNotNull(psr.sharedMaterial, $"{path} AmbientParticles material must not be null (magenta squares).");
+            }
+
+            GameObject orb = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/LumenOrb_VFX.prefab");
+            Assert.IsNotNull(orb.GetComponent<Rigidbody2D>(), "LumenOrb_VFX must have Rigidbody2D for export_alt SoulOrb drag.");
+            SpriteRenderer orbSr = orb.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(orbSr.sprite);
+            Assert.IsTrue(AssetDatabase.GetAssetPath(orbSr.sprite).Contains("soul_orb"), "LumenOrb_VFX must use soul_orb sprite.");
+            Transform orbGet = orb.transform.Find("OrbGetParticles");
+            Assert.IsNotNull(orbGet, "LumenOrb_VFX must have OrbGetParticles child.");
+            Assert.IsNotNull(orbGet.GetComponent<ParticleSystemRenderer>().sharedMaterial);
+
+            string[] masks =
+            {
+                "Assets/Prefabs/World/Breakables/SecretMask_Unmasker.prefab",
+                "Assets/Prefabs/World/Breakables/SecretMask_Remasker.prefab",
+                "Assets/Prefabs/World/Breakables/SecretMask_Inverse.prefab",
+            };
+            foreach (string path in masks)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go, $"Missing {path}");
+                Transform mv = go.transform.Find("MaskVisual");
+                Assert.IsNotNull(mv);
+                SpriteRenderer sr = mv.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(sr.sprite);
+                Assert.IsTrue(AssetDatabase.GetAssetPath(sr.sprite).Contains("SecretMask_Soft"), $"{path} must use feathered SecretMask_Soft sprite.");
+            }
+
+            GameObject lift = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab");
+            Transform visual = lift.transform.Find("Visual");
+            Assert.IsNotNull(visual);
+            Assert.IsNull(visual.Find("DeckPlaceholder"), "BoneLift must not use squished DeckPlaceholder.");
+            Assert.IsNotNull(visual.Find("Deck_0"));
+            Assert.IsNotNull(visual.Find("FrameLeft"));
+            Assert.IsNotNull(visual.Find("CenterHook"));
         }
 
         private static void AssertClipTiming(string path, float expectedFps, float expectedDuration, bool loop)

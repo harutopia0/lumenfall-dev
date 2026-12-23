@@ -297,6 +297,7 @@ namespace Lumenfall.Tests.EditMode
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotPrecisionPopupBuilder.cs"), "OneShotPrecisionPopupBuilder.cs must be removed");
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotSymmetricalPopupBuilder.cs"), "OneShotSymmetricalPopupBuilder.cs must be removed");
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotTallPopupAndTestSceneBuilder.cs"), "OneShotTallPopupAndTestSceneBuilder.cs must be removed");
+                Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotPopupSymmetryFixer.cs"), "OneShotPopupSymmetryFixer.cs must be removed");
 
                 RectTransform bandRt = popup.transform.Find("ContentRoot/RibbonBand").GetComponent<RectTransform>();
                 RectTransform frameRt = frameTr.GetComponent<RectTransform>();
@@ -306,10 +307,19 @@ namespace Lumenfall.Tests.EditMode
                 Assert.GreaterOrEqual(bandRt.sizeDelta.y, 540f, "RibbonBand must have generous height");
                 Assert.GreaterOrEqual(iconRt.sizeDelta.x, 136f, "Skill icon must be large and clearly readable");
 
+                Transform catDotLeft = popup.transform.Find("ContentRoot/RibbonBand/TextGroup/CategoryRow/CategoryDot");
                 Transform catDotRight = popup.transform.Find("ContentRoot/RibbonBand/TextGroup/CategoryRow/CategoryDotRight");
+                Transform stopLeft = popup.transform.Find("ContentRoot/RibbonBand/StopGroup/Stop");
                 Transform stopRight = popup.transform.Find("ContentRoot/RibbonBand/StopGroup/StopRight");
+                Transform continueLbl = popup.transform.Find("ContentRoot/RibbonBand/StopGroup/ContinueLabel");
                 Assert.IsNotNull(catDotRight, "CategoryRow missing symmetrical CategoryDotRight");
                 Assert.IsNotNull(stopRight, "StopGroup missing symmetrical StopRight");
+                Assert.AreEqual(0, catDotLeft.GetSiblingIndex(), "CategoryDot must be left of CategoryLabel");
+                Assert.AreEqual(1, catLabelTr.GetSiblingIndex(), "CategoryLabel must sit between CategoryDot and CategoryDotRight");
+                Assert.AreEqual(2, catDotRight.GetSiblingIndex(), "CategoryDotRight must be right of CategoryLabel");
+                Assert.AreEqual(0, stopLeft.GetSiblingIndex(), "Stop must be left of ContinueLabel");
+                Assert.AreEqual(1, continueLbl.GetSiblingIndex(), "ContinueLabel must sit between Stop and StopRight");
+                Assert.AreEqual(2, stopRight.GetSiblingIndex(), "StopRight must be right of ContinueLabel");
 
                 RectTransform stopGrpRt = popup.transform.Find("ContentRoot/RibbonBand/StopGroup").GetComponent<RectTransform>();
                 Assert.Greater(stopGrpRt.anchoredPosition.y, -bandRt.sizeDelta.y * 0.5f + 20f, "Continue prompt must sit strictly inside dark band");
@@ -373,10 +383,18 @@ namespace Lumenfall.Tests.EditMode
                     Assert.IsNotNull(pf, $"Missing upgraded prefab {pfPath}");
                     foreach (SpriteRenderer sr in pf.GetComponentsInChildren<SpriteRenderer>(true))
                     {
-                        if (sr.sprite == null) continue;
-                        string spPath = AssetDatabase.GetAssetPath(sr.sprite);
-                        Assert.IsFalse(spPath.Contains("VFX_SolidSquare") || spPath.Contains("TestWhiteSquare"),
-                            $"Placeholder square sprite {spPath} still on {pfPath} -> {sr.gameObject.name}");
+                        if (sr.sprite != null)
+                        {
+                            string spPath = AssetDatabase.GetAssetPath(sr.sprite);
+                            Assert.IsFalse(spPath.Contains("VFX_SolidSquare") || spPath.Contains("TestWhiteSquare"),
+                                $"Placeholder square sprite {spPath} still on {pfPath} -> {sr.gameObject.name}");
+                        }
+
+                        if (sr.drawMode == SpriteDrawMode.Tiled || sr.drawMode == SpriteDrawMode.Sliced)
+                        {
+                            Assert.AreEqual(Vector3.one, sr.transform.localScale,
+                                $"Tiled/Sliced SpriteRenderer on {pfPath} -> {sr.gameObject.name} must have localScale == (1,1,1) to avoid double-scaling");
+                        }
                     }
                 }
 

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using Lumenfall.Core;
 
@@ -13,12 +14,14 @@ public class WorldChest : MonoBehaviour, IBreakable
     [SerializeField] private GameObject openedVisual;
     [SerializeField] private Animator chestAnimator;
     [SerializeField] private GameObject openBurstVisual;
+    [SerializeField] private GameObject idleGlowVisual;
     [SerializeField] private Collider2D chestCollider;
 
     [Header("Rewards (No Geo Currency)")]
     [SerializeField] private GameObject lumenOrbPrefab;
     [SerializeField] private int lumenOrbCount = 12;
     [SerializeField] private int lumenPerOrb = 5;
+    [SerializeField] private float orbSpawnInterval = 0.03f;
     [SerializeField] private bool healOneMaskIfDamaged = true;
     [SerializeField] private GameObject optionalContainedPickup;
 
@@ -30,6 +33,8 @@ public class WorldChest : MonoBehaviour, IBreakable
     private float popTimer;
     private float burstTimer;
     private Vector3 openedBaseScale = Vector3.one;
+    private SpriteRenderer idleGlowRenderer;
+    private float idleGlowBaseAlpha = 0.22f;
 
     public bool IsOpened => isOpened;
     public bool IsBroken => isOpened;
@@ -40,6 +45,14 @@ public class WorldChest : MonoBehaviour, IBreakable
         if (openedVisual != null)
         {
             openedBaseScale = openedVisual.transform.localScale;
+        }
+        if (idleGlowVisual != null)
+        {
+            idleGlowRenderer = idleGlowVisual.GetComponent<SpriteRenderer>();
+            if (idleGlowRenderer != null)
+            {
+                idleGlowBaseAlpha = idleGlowRenderer.color.a > 0.001f ? idleGlowRenderer.color.a : 0.22f;
+            }
         }
 
         if (TryGetComponent<PersistentBoolItem>(out var persistentItem))
@@ -55,11 +68,19 @@ public class WorldChest : MonoBehaviour, IBreakable
         {
             if (closedVisual != null) closedVisual.SetActive(true);
             if (openedVisual != null) openedVisual.SetActive(false);
+            if (idleGlowVisual != null) idleGlowVisual.SetActive(true);
         }
     }
 
     private void Update()
     {
+        if (!isOpened && idleGlowRenderer != null)
+        {
+            Color c = idleGlowRenderer.color;
+            c.a = idleGlowBaseAlpha * (0.75f + 0.25f * Mathf.Sin(Time.time * 2.5f));
+            idleGlowRenderer.color = c;
+        }
+
         if (popTimer > 0f && openedVisual != null)
         {
             popTimer = Mathf.Max(0f, popTimer - Time.deltaTime);
@@ -146,20 +167,44 @@ public class WorldChest : MonoBehaviour, IBreakable
     {
         if (lumenOrbPrefab == null || lumenOrbCount <= 0) return;
 
+        if (Application.isPlaying && isActiveAndEnabled && orbSpawnInterval > 0.001f)
+        {
+            StartCoroutine(SpawnRewardOrbsCo(targetPlayer));
+            return;
+        }
+
         for (int i = 0; i < lumenOrbCount; i++)
         {
-            Vector3 spawnPos = transform.position + new Vector3(0f, 0.35f, 0f);
-            GameObject go = PoolManager.HasInstance
-                ? PoolManager.Instance.Spawn(lumenOrbPrefab, spawnPos, Quaternion.identity)
-                : Instantiate(lumenOrbPrefab, spawnPos, Quaternion.identity);
+            SpawnSingleRewardOrb(targetPlayer);
+        }
+    }
 
-            if (go != null && go.TryGetComponent(out LumenOrb_Pickup orb))
+    private IEnumerator SpawnRewardOrbsCo(Player targetPlayer)
+    {
+        WaitForSeconds wait = new WaitForSeconds(orbSpawnInterval);
+        for (int i = 0; i < lumenOrbCount; i++)
+        {
+            SpawnSingleRewardOrb(targetPlayer);
+            if (i + 1 < lumenOrbCount)
             {
-                float angleDeg = Random.Range(35f, 145f);
-                float speed = Random.Range(9f, 17f);
-                Vector2 vel = new Vector2(Mathf.Cos(angleDeg * Mathf.Deg2Rad), Mathf.Sin(angleDeg * Mathf.Deg2Rad)) * speed;
-                orb.Launch(vel, lumenPerOrb, targetPlayer);
+                yield return wait;
             }
+        }
+    }
+
+    private void SpawnSingleRewardOrb(Player targetPlayer)
+    {
+        Vector3 spawnPos = transform.position + new Vector3(Random.Range(-0.25f, 0.25f), 0.35f, 0f);
+        GameObject go = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(lumenOrbPrefab, spawnPos, Quaternion.identity)
+            : Instantiate(lumenOrbPrefab, spawnPos, Quaternion.identity);
+
+        if (go != null && go.TryGetComponent(out LumenOrb_Pickup orb))
+        {
+            float angleDeg = Random.Range(55f, 125f);
+            float speed = Random.Range(11f, 18f);
+            Vector2 vel = new Vector2(Mathf.Cos(angleDeg * Mathf.Deg2Rad), Mathf.Sin(angleDeg * Mathf.Deg2Rad)) * speed;
+            orb.Launch(vel, lumenPerOrb, targetPlayer);
         }
     }
 
@@ -167,6 +212,7 @@ public class WorldChest : MonoBehaviour, IBreakable
     {
         isOpened = true;
         if (closedVisual != null) closedVisual.SetActive(false);
+        if (idleGlowVisual != null) idleGlowVisual.SetActive(false);
         if (openedVisual != null) openedVisual.SetActive(true);
         if (chestCollider != null) chestCollider.enabled = false;
         if (chestAnimator != null)

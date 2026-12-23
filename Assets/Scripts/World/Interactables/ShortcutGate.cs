@@ -18,17 +18,28 @@ public class ShortcutGate : MonoBehaviour
     [Tooltip("Optional shared global flag ID (e.g. rh14_rh02_hatch) so opening in one scene opens the linked gate in another.")]
     [SerializeField] private string sharedGlobalFlagKey = "";
 
+    [Header("Initial State & Close Behavior (Optional)")]
+    [Tooltip("If true, the gate starts open (e.g. TS19 finale hatch) and can be slammed shut via ShortcutGateTrigger.")]
+    [SerializeField] private bool startOpen = false;
+    [SerializeField] private float closeDuration = 0.25f;
+    [SerializeField] private SoundCue closeSoundCue;
+    [SerializeField] private CameraShakeCue closeCameraShake = CameraShakeCue.Average;
+
     [Header("Feedback")]
     [SerializeField] private SoundCue openSoundCue;
     [SerializeField] private CameraShakeCue openCameraShake = CameraShakeCue.Average;
 
     private Vector3 closedLocalPos;
-    private Vector3 targetLocalPos;
+    private Vector3 openLocalPos;
+    private Vector3 slideStartLocalPos;
+    private Vector3 slideTargetLocalPos;
+    private float activeSlideDuration;
     private float slideElapsed;
     private bool isSliding;
     private bool isOpen;
 
     public bool IsOpen => isOpen;
+    public bool StartOpen => startOpen;
 
     private void Awake()
     {
@@ -37,7 +48,7 @@ public class ShortcutGate : MonoBehaviour
             gateVisualRoot = transform;
         }
         closedLocalPos = gateVisualRoot.localPosition;
-        targetLocalPos = closedLocalPos + openOffset;
+        openLocalPos = closedLocalPos + openOffset;
 
         if (gateColliders == null || gateColliders.Length == 0)
         {
@@ -48,21 +59,41 @@ public class ShortcutGate : MonoBehaviour
             gateSpriteRenderer.size = box.size;
         }
 
+        if (startOpen)
+        {
+            ApplyImmediateState(open: true);
+        }
+
         if (TryGetComponent<PersistentBoolItem>(out var persistentItem))
         {
-            persistentItem.OnGetSaveState += (ref bool val) => val = isOpen;
+            persistentItem.OnGetSaveState += (ref bool val) => val = startOpen ? !isOpen : isOpen;
             persistentItem.OnSetSaveState += (bool val) =>
             {
-                if (val) Open(immediate: true);
+                if (!startOpen)
+                {
+                    if (val) Open(immediate: true);
+                }
+                else
+                {
+                    if (val) Close(immediate: true);
+                    else Open(immediate: true);
+                }
             };
         }
     }
 
     private void Start()
     {
-        if (!isOpen && !string.IsNullOrEmpty(sharedGlobalFlagKey) && SceneData.Instance.GetGlobalBool(sharedGlobalFlagKey))
+        if (!string.IsNullOrEmpty(sharedGlobalFlagKey) && SceneData.Instance.GetGlobalBool(sharedGlobalFlagKey))
         {
-            Open(immediate: true);
+            if (startOpen)
+            {
+                if (isOpen) Close(immediate: true);
+            }
+            else if (!isOpen)
+            {
+                Open(immediate: true);
+            }
         }
     }
 
@@ -71,15 +102,24 @@ public class ShortcutGate : MonoBehaviour
         if (!isSliding || gateVisualRoot == null) return;
 
         slideElapsed += Time.deltaTime;
-        float t = openDuration > 0.001f ? Mathf.Clamp01(slideElapsed / openDuration) : 1f;
+        float t = activeSlideDuration > 0.001f ? Mathf.Clamp01(slideElapsed / activeSlideDuration) : 1f;
         float smoothT = t * t * (3f - 2f * t);
-        gateVisualRoot.localPosition = Vector3.Lerp(closedLocalPos, targetLocalPos, smoothT);
+        gateVisualRoot.localPosition = Vector3.Lerp(slideStartLocalPos, slideTargetLocalPos, smoothT);
 
         if (t >= 1f)
         {
             isSliding = false;
-            gateVisualRoot.localPosition = targetLocalPos;
+            gateVisualRoot.localPosition = slideTargetLocalPos;
         }
+    }
+
+    /// <summary>
+    /// Configures whether the gate starts open (for tests or runtime spawning) and snaps to that state immediately.
+    /// </summary>
+    public void ConfigureStartOpen(bool shouldStartOpen)
+    {
+        startOpen = shouldStartOpen;
+        ApplyImmediateState(shouldStartOpen);
     }
 
     /// <summary>
@@ -90,32 +130,26 @@ public class ShortcutGate : MonoBehaviour
         if (isOpen) return;
         isOpen = true;
 
-        if (!string.IsNullOrEmpty(sharedGlobalFlagKey))
+        if (!startOpen && !string.IsNullOrEmpty(sharedGlobalFlagKey))
         {
             SceneData.Instance.SetGlobalBool(sharedGlobalFlagKey, true);
         }
 
-        if (gateColliders != null)
-        {
-            for (int i = 0; i < gateColliders.Length; i++)
-            {
-                if (gateColliders[i] != null)
-                {
-                    gateColliders[i].enabled = false;
-                }
-            }
-        }
+        SetCollidersEnabled(false);
 
         if (immediate || openDuration <= 0.001f)
         {
             isSliding = false;
             if (gateVisualRoot != null)
             {
-                gateVisualRoot.localPosition = targetLocalPos;
+                gateVisualRoot.localPosition = openLocalPos;
             }
             return;
         }
 
+        slideStartLocalPos = gateVisualRoot != null ? gateVisualRoot.localPosition : closedLocalPos;
+        slideTargetLocalPos = openLocalPos;
+        activeSlideDuration = openDuration;
         slideElapsed = 0f;
         isSliding = true;
 
@@ -127,6 +161,72 @@ public class ShortcutGate : MonoBehaviour
         if (openCameraShake != CameraShakeCue.Custom)
         {
             EventBus.Publish(new CameraShakeEvent(openCameraShake));
+        }
+    }
+
+    /// <summary>
+    /// Closes the gate, enables its colliders, writes any shared global flag (when <see cref="startOpen"/> is true), and slides it shut.
+    /// </summary>
+    public void Close(bool immediate = false)
+    {
+        if (!isOpen) return;
+        isOpen = false;
+
+        if (startOpen && !string.IsNullOrEmpty(sharedGlobalFlagKey))
+        {
+            SceneData.Instance.SetGlobalBool(sharedGlobalFlagKey, true);
+        }
+
+        SetCollidersEnabled(true);
+
+        if (immediate || closeDuration <= 0.001f)
+        {
+            isSliding = false;
+            if (gateVisualRoot != null)
+            {
+                gateVisualRoot.localPosition = closedLocalPos;
+            }
+            return;
+        }
+
+        slideStartLocalPos = gateVisualRoot != null ? gateVisualRoot.localPosition : openLocalPos;
+        slideTargetLocalPos = closedLocalPos;
+        activeSlideDuration = closeDuration;
+        slideElapsed = 0f;
+        isSliding = true;
+
+        SoundCue cue = closeSoundCue.IsValid ? closeSoundCue : openSoundCue;
+        if (cue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PlayAtPosition(cue, transform.position);
+        }
+
+        if (closeCameraShake != CameraShakeCue.Custom)
+        {
+            EventBus.Publish(new CameraShakeEvent(closeCameraShake));
+        }
+    }
+
+    private void ApplyImmediateState(bool open)
+    {
+        isOpen = open;
+        isSliding = false;
+        SetCollidersEnabled(!open);
+        if (gateVisualRoot != null)
+        {
+            gateVisualRoot.localPosition = open ? openLocalPos : closedLocalPos;
+        }
+    }
+
+    private void SetCollidersEnabled(bool enabledState)
+    {
+        if (gateColliders == null) return;
+        for (int i = 0; i < gateColliders.Length; i++)
+        {
+            if (gateColliders[i] != null)
+            {
+                gateColliders[i].enabled = enabledState;
+            }
         }
     }
 }

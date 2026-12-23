@@ -19,6 +19,11 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     [SerializeField] private BoneLift targetLift;
     [SerializeField] private ChainAction action = ChainAction.ToggleCabin;
 
+    [Header("Cross-Scene Remote Recall (Optional)")]
+    [Tooltip("Optional global flag key matching the remote BoneLift's liftStateGlobalFlagKey (e.g. rh03_bone_lift_at_top). Used when targetLift is in another scene.")]
+    [SerializeField] private string targetLiftStateGlobalFlagKey = "";
+    [SerializeField] private CameraShakeCue remoteCallShake = CameraShakeCue.Small;
+
     [Header("Hit Rules & Feedback")]
     [SerializeField] private bool nailOnly = true;
     [SerializeField] private float hitCooldown = 0.35f;
@@ -35,6 +40,7 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     public bool IsBroken => false;
     public ChainAction Action => action;
     public BoneLift TargetLift => targetLift;
+    public string TargetLiftStateGlobalFlagKey => targetLiftStateGlobalFlagKey;
 
     private void Awake()
     {
@@ -108,6 +114,21 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
                 case ChainAction.CallToTop:
                     targetLift.RequestCallToTop();
                     break;
+            }
+        }
+        else if (!string.IsNullOrEmpty(targetLiftStateGlobalFlagKey))
+        {
+            bool hadSavedState = SceneData.Instance.TryGetGlobalBool(targetLiftStateGlobalFlagKey, out bool currentAtTop);
+            bool desiredAtTop = action switch
+            {
+                ChainAction.CallToTop => true,
+                ChainAction.CallToBottom => false,
+                _ => !currentAtTop
+            };
+            SceneData.Instance.SetGlobalBool(targetLiftStateGlobalFlagKey, desiredAtTop);
+            if ((!hadSavedState || currentAtTop != desiredAtTop) && remoteCallShake != CameraShakeCue.Custom)
+            {
+                EventBus.Publish(new CameraShakeEvent(remoteCallShake));
             }
         }
 

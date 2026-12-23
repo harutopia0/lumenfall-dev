@@ -551,6 +551,122 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(player.IsUsingBladeArt, "Must not fire TempestWhirl mid-dash when HasGaleRend is false.");
         }
 
+        [UnityTest]
+        public IEnumerator ShortcutGate_StartOpen_CloseOnPlayerTrigger_SealsAndPersists()
+        {
+            const string flagKey = "test_ts19_finale_hatch";
+            GameObject hatchGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/OneWayHatch_Horizontal.prefab"),
+                new Vector3(0f, 5f, 0f), Quaternion.identity));
+            hatchGo.name = "Test_TS19_FinaleHatch";
+            ShortcutGate hatch = hatchGo.GetComponent<ShortcutGate>();
+            hatch.ConfigureStartOpen(true);
+            SetField(hatch, "sharedGlobalFlagKey", flagKey);
+            SetField(hatch, "closeDuration", 0.05f);
+
+            GameObject trigGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_CloseTrigger.prefab"),
+                new Vector3(0f, 0f, 0f), Quaternion.identity));
+            ShortcutGateTrigger trig = trigGo.GetComponent<ShortcutGateTrigger>();
+            trig.Configure(ShortcutGateTrigger.GateTriggerAction.Close, new[] { hatch }, once: true);
+
+            yield return null;
+            Assert.IsTrue(hatch.IsOpen, "StartOpen hatch must begin open.");
+            Assert.IsFalse(hatchGo.GetComponent<Collider2D>().enabled, "StartOpen hatch collider must begin disabled.");
+
+            Player player = SpawnGroundedPlayer(new Vector3(-10f, 0f, 0f));
+            yield return new WaitForFixedUpdate();
+            player.rb.position = Vector2.zero;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForSeconds(0.10f);
+
+            Assert.IsTrue(trig.HasTriggered, "Player entering trigger must activate ShortcutGateTrigger.");
+            Assert.IsFalse(hatch.IsOpen, "Hatch must slam shut when player enters close trigger.");
+            Assert.IsTrue(hatchGo.GetComponent<Collider2D>().enabled, "Closed hatch collider must be enabled.");
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(flagKey), "Closing startOpen hatch must write sharedGlobalFlagKey.");
+            Assert.AreEqual(Vector3.zero, hatchGo.transform.Find("Visual").localPosition, "Closed hatch visual must return to closedLocalPos.");
+
+            // Save and reload fresh instance -> must persist closed
+            EventBus.Publish(new SaveLevelStateRequestedEvent());
+            GameObject hatchReloadedGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/OneWayHatch_Horizontal.prefab"),
+                new Vector3(20f, 5f, 0f), Quaternion.identity));
+            hatchReloadedGo.name = "Test_TS19_FinaleHatch";
+            ShortcutGate hatchReloaded = hatchReloadedGo.GetComponent<ShortcutGate>();
+            hatchReloaded.ConfigureStartOpen(true);
+            SetField(hatchReloaded, "sharedGlobalFlagKey", flagKey);
+            yield return null;
+            Assert.IsFalse(hatchReloaded.IsOpen, "Reloaded startOpen hatch must stay sealed after trigger closed it.");
+            Assert.IsTrue(hatchReloadedGo.GetComponent<Collider2D>().enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator BoneLift_CrossSceneRemoteCallChain_OverridesSavedStopAndSummonsLift()
+        {
+            const string topFlag = "test_rh03_gc03_lift_grate";
+            const string liftStateFlag = "test_rh03_bone_lift_at_top";
+
+            GameObject liftGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab"),
+                new Vector3(0f, 0f, 0f), Quaternion.identity));
+            liftGo.name = "Test_RH03_BoneLift";
+            BoneLift lift = liftGo.GetComponent<BoneLift>();
+            SetField(lift, "travelDistance", 10f);
+            SetField(lift, "rideSpeed", 30f);
+            SetField(lift, "callSpeed", 36f);
+            SetField(lift, "easeDuration", 0.04f);
+            SetField(lift, "startDelay", 0.01f);
+            SetField(lift, "arrivalPauseDuration", 0.02f);
+            SetField(lift, "onReachTopGlobalFlagKey", topFlag);
+            SetField(lift, "liftStateGlobalFlagKey", liftStateFlag);
+
+            yield return null;
+            Assert.IsTrue(lift.IsAtBottom);
+            Assert.IsTrue(SceneData.Instance.TryGetGlobalBool(liftStateFlag, out bool initAtTop) && !initAtTop);
+
+            // Ride to top -> sets both global state true and local PersistentBoolItem true
+            Assert.IsTrue(lift.RequestToggle());
+            float timeout = 3f;
+            while (!lift.IsAtTop && timeout > 0f)
+            {
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtTop);
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(liftStateFlag));
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag));
+            EventBus.Publish(new SaveLevelStateRequestedEvent());
+
+            // Simulate RH02 remote BoneLiftChain (targetLift == null) calling lift to Bottom
+            GameObject remoteChainGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift_CallChain.prefab"),
+                new Vector3(-12f, 0f, 0f), Quaternion.identity));
+            BoneLiftChain remoteChain = remoteChainGo.GetComponent<BoneLiftChain>();
+            SetField(remoteChain, "targetLift", null);
+            SetField(remoteChain, "action", BoneLiftChain.ChainAction.CallToBottom);
+            SetField(remoteChain, "targetLiftStateGlobalFlagKey", liftStateFlag);
+            SetField(remoteChain, "hitCooldown", 0f);
+
+            Assert.AreEqual(BreakHitResult.Damaged, remoteChain.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, remoteChainGo.transform.position, Vector2.right)));
+            Assert.IsTrue(SceneData.Instance.TryGetGlobalBool(liftStateFlag, out bool recalledAtTop) && !recalledAtTop,
+                "Remote RH02 call chain must set liftStateGlobalFlagKey to false (Bottom).");
+
+            // Load fresh BoneLift with same name (stale local PersistentBoolItem == true): global flag must win and place lift at Bottom
+            GameObject liftReloadedGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab"),
+                new Vector3(15f, 0f, 0f), Quaternion.identity));
+            liftReloadedGo.name = "Test_RH03_BoneLift";
+            BoneLift liftReloaded = liftReloadedGo.GetComponent<BoneLift>();
+            SetField(liftReloaded, "travelDistance", 10f);
+            SetField(liftReloaded, "onReachTopGlobalFlagKey", topFlag);
+            SetField(liftReloaded, "liftStateGlobalFlagKey", liftStateFlag);
+            yield return null;
+
+            Assert.IsTrue(liftReloaded.IsAtBottom, "Remote cross-scene CallToBottom must override stale local PersistentBoolItem.");
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag), "Top grate flag must remain unlocked after summoning lift down.");
+        }
+
         private static void SetField(object target, string fieldName, object value)
         {
             FieldInfo fi = null;
