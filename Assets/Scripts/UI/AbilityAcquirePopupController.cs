@@ -29,11 +29,16 @@ public class AbilityAcquirePopupController : MonoBehaviour
     [SerializeField] private Image ribbonBandImage;
     [SerializeField] private Image ribbonTopBorderImage;
     [SerializeField] private Image ribbonBottomBorderImage;
+    [SerializeField] private Image topCrestImage;
+    [SerializeField] private Image bottomCrestImage;
+    [SerializeField] private Image emblemWingsImage;
     [SerializeField] private Image emblemGlowImage;
     [SerializeField] private Image emblemFrameImage;
     [SerializeField] private Image dividerImage;
     [SerializeField] private Image categoryDotImage;
+    [SerializeField] private Image categoryDotRightImage;
     [SerializeField] private Image continueDotImage;
+    [SerializeField] private Image continueDotRightImage;
 
     [Header("Climax Flash Overlay")]
     [SerializeField] private Image whiteFlashImage;
@@ -340,14 +345,22 @@ public class AbilityAcquirePopupController : MonoBehaviour
             catColor = new Color(1.0f, 0.70f, 0.76f, 1f);
         }
 
+        Color borderCol = Color.Lerp(Color.white, accent, 0.45f);
         if (ribbonBandImage != null) ribbonBandImage.color = Color.white;
-        if (ribbonTopBorderImage != null) ribbonTopBorderImage.color = Color.Lerp(Color.white, accent, 0.50f);
-        if (ribbonBottomBorderImage != null) ribbonBottomBorderImage.color = Color.Lerp(Color.white, accent, 0.50f);
+        if (ribbonTopBorderImage != null) ribbonTopBorderImage.color = borderCol;
+        if (ribbonBottomBorderImage != null) ribbonBottomBorderImage.color = borderCol;
+        if (topCrestImage != null) topCrestImage.color = borderCol;
+        if (bottomCrestImage != null) bottomCrestImage.color = borderCol;
+        Color wingCol = Color.Lerp(Color.white, accent, 0.42f);
+        wingCol.a = 0.88f;
+        if (emblemWingsImage != null) emblemWingsImage.color = wingCol;
         if (emblemGlowImage != null) emblemGlowImage.color = new Color(accent.r, accent.g, accent.b, 0.34f);
-        if (emblemFrameImage != null) emblemFrameImage.color = Color.Lerp(Color.white, accent, 0.28f);
+        if (emblemFrameImage != null) emblemFrameImage.color = Color.Lerp(Color.white, accent, 0.30f);
         if (dividerImage != null) dividerImage.color = accent;
         if (categoryDotImage != null) categoryDotImage.color = accent;
+        if (categoryDotRightImage != null) categoryDotRightImage.color = accent;
         if (continueDotImage != null) continueDotImage.color = accent;
+        if (continueDotRightImage != null) continueDotRightImage.color = accent;
         if (buttonKeycapImage != null) buttonKeycapImage.color = accent;
         if (categoryText != null) categoryText.color = catColor;
     }
@@ -424,12 +437,21 @@ public class AbilityAcquirePopupController : MonoBehaviour
         // Continue diamond prompt
         float stopT = stopStageDuration > 0.001f ? Mathf.Clamp01((openElapsed - stopStageDelay) / stopStageDuration) : 1f;
         if (stopGroup != null) stopGroup.alpha = Mathf.SmoothStep(0f, 1f, stopT);
-        if (stopImage != null && openElapsed >= minDisplayDuration)
+        if (openElapsed >= minDisplayDuration)
         {
             float blink = 0.55f + 0.45f * ((Mathf.Sin((openElapsed - minDisplayDuration) * Mathf.PI * 2f) + 1f) * 0.5f);
-            Color sc = stopImage.color;
-            sc.a = blink;
-            stopImage.color = sc;
+            if (stopImage != null)
+            {
+                Color sc = stopImage.color;
+                sc.a = blink;
+                stopImage.color = sc;
+            }
+            if (continueDotRightImage != null)
+            {
+                Color sc2 = continueDotRightImage.color;
+                sc2.a = blink;
+                continueDotRightImage.color = sc2;
+            }
         }
 
         if (CanDismiss && WasConfirmPressedThisFrame())

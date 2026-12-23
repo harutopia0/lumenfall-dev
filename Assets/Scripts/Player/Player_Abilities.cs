@@ -118,6 +118,25 @@ public class Player_Abilities : MonoBehaviour
     public void SetBlademasterGraceUnlocked(bool unlocked) => hasBlademasterGrace = unlocked;
 
     /// <summary>
+    /// Locks all movement abilities, spells, and Blade Arts so test scenes can verify full progression from zero.
+    /// </summary>
+    public void ResetAllAbilities()
+    {
+        hasGaleStep = false;
+        hasUmbralVeil = false;
+        hasBriarGrip = false;
+        hasSeraphWings = false;
+        hasAstralSurge = false;
+        lumenBoltTier = SpellTier.Locked;
+        starfallSlamTier = SpellTier.Locked;
+        astralWailTier = SpellTier.Locked;
+        hasSunderSlash = false;
+        hasGaleRend = false;
+        hasTempestWhirl = false;
+        hasBlademasterGrace = false;
+    }
+
+    /// <summary>
     /// Enables or disables all 4 upgraded skills simultaneously (Umbral Veil + all 3 Tier 2 spells).
     /// </summary>
     public void SetAllUpgradesUnlocked(bool unlocked)

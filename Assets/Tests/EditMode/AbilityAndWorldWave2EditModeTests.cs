@@ -293,15 +293,55 @@ namespace Lumenfall.Tests.EditMode
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotRibbonPopupRebuild.cs"), "OneShotRibbonPopupRebuild.cs must be removed");
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotPopupAndInteractablesBuilder.cs"), "OneShotPopupAndInteractablesBuilder.cs must be removed");
                 Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotWidescreenPopupFixer.cs"), "OneShotWidescreenPopupFixer.cs must be removed");
+                Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotOrnateRibbonBuilder.cs"), "OneShotOrnateRibbonBuilder.cs must be removed");
+                Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotPrecisionPopupBuilder.cs"), "OneShotPrecisionPopupBuilder.cs must be removed");
+                Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotSymmetricalPopupBuilder.cs"), "OneShotSymmetricalPopupBuilder.cs must be removed");
+                Assert.IsFalse(System.IO.File.Exists("Assets/Scripts/Editor/OneShotTallPopupAndTestSceneBuilder.cs"), "OneShotTallPopupAndTestSceneBuilder.cs must be removed");
+
+                RectTransform bandRt = popup.transform.Find("ContentRoot/RibbonBand").GetComponent<RectTransform>();
+                RectTransform frameRt = frameTr.GetComponent<RectTransform>();
+                RectTransform iconRt = iconTr.GetComponent<RectTransform>();
+                RectTransform promptRt = promptRowTr.GetComponent<RectTransform>();
+                Assert.AreEqual(0f, promptRt.sizeDelta.x, 0.001f, "PromptRow.sizeDelta.x must be 0 so Msg1 centers cleanly");
+                Assert.GreaterOrEqual(bandRt.sizeDelta.y, 540f, "RibbonBand must have generous height");
+                Assert.GreaterOrEqual(iconRt.sizeDelta.x, 136f, "Skill icon must be large and clearly readable");
+
+                Transform catDotRight = popup.transform.Find("ContentRoot/RibbonBand/TextGroup/CategoryRow/CategoryDotRight");
+                Transform stopRight = popup.transform.Find("ContentRoot/RibbonBand/StopGroup/StopRight");
+                Assert.IsNotNull(catDotRight, "CategoryRow missing symmetrical CategoryDotRight");
+                Assert.IsNotNull(stopRight, "StopGroup missing symmetrical StopRight");
+
+                RectTransform stopGrpRt = popup.transform.Find("ContentRoot/RibbonBand/StopGroup").GetComponent<RectTransform>();
+                Assert.Greater(stopGrpRt.anchoredPosition.y, -bandRt.sizeDelta.y * 0.5f + 20f, "Continue prompt must sit strictly inside dark band");
+
+                RectTransform botBorderRt = popup.transform.Find("ContentRoot/RibbonBand/BottomBorder").GetComponent<RectTransform>();
+                Assert.AreEqual(0.5f, botBorderRt.pivot.y, 0.001f, "BottomBorder pivot.y must be 0.5 so flipped scale stays inside RibbonBand");
+                Assert.Greater(botBorderRt.anchoredPosition.y, 0f, "BottomBorder must sit inside RibbonBand");
+
+                Transform topCrest = popup.transform.Find("ContentRoot/RibbonBand/TopCrest");
+                Transform botCrest = popup.transform.Find("ContentRoot/RibbonBand/BottomCrest");
+                Assert.IsNotNull(topCrest, "RibbonBand missing TopCrest");
+                Assert.IsNotNull(botCrest, "RibbonBand missing BottomCrest");
+                Assert.IsNotNull(topCrest.GetComponent<Image>().sprite, "TopCrest missing sprite");
+                Assert.IsNotNull(botCrest.GetComponent<Image>().sprite, "BottomCrest missing sprite");
+
+                Assert.IsNull(popup.transform.Find("ContentRoot/RibbonBand/LeftBracket"), "LeftBracket must be removed");
+                Assert.IsNull(popup.transform.Find("ContentRoot/RibbonBand/RightBracket"), "RightBracket must be removed");
+
+                Transform wingsTr = popup.transform.Find("ContentRoot/RibbonBand/EmblemGroup/EmblemWings");
+                Assert.IsNotNull(wingsTr, "EmblemGroup missing EmblemWings");
+                Assert.IsNotNull(wingsTr.GetComponent<Image>().sprite, "EmblemWings missing sprite");
+
+                Assert.AreEqual(0f, popup.transform.Find("ContentRoot/RibbonBand/EmblemGroup").GetComponent<RectTransform>().anchoredPosition.x, 0.001f);
+                Assert.AreEqual(0f, popup.transform.Find("ContentRoot/RibbonBand/TextGroup").GetComponent<RectTransform>().anchoredPosition.x, 0.001f);
+                Assert.AreEqual(0f, popup.transform.Find("ContentRoot/RibbonBand/Msg2Group").GetComponent<RectTransform>().anchoredPosition.x, 0.001f);
+                Assert.AreEqual(0f, popup.transform.Find("ContentRoot/RibbonBand/StopGroup").GetComponent<RectTransform>().anchoredPosition.x, 0.001f);
 
                 SerializedObject popupSo = new SerializedObject(popup);
                 Assert.LessOrEqual(popupSo.FindProperty("minDisplayDuration").floatValue, 0.6f, "Popup minDisplayDuration must be snappy");
                 Assert.LessOrEqual(popupSo.FindProperty("stopStageDelay").floatValue, 0.6f, "Popup stopStageDelay must be snappy");
                 Assert.LessOrEqual(popupSo.FindProperty("fadeOutDuration").floatValue, 0.35f, "Popup fadeOutDuration must be snappy");
 
-                RectTransform bandRt = popup.transform.Find("ContentRoot/RibbonBand").GetComponent<RectTransform>();
-                RectTransform frameRt = frameTr.GetComponent<RectTransform>();
-                RectTransform iconRt = iconTr.GetComponent<RectTransform>();
                 Assert.AreEqual(0f, bandRt.anchorMin.x, 0.001f, "RibbonBand must span full screen width");
                 Assert.AreEqual(1f, bandRt.anchorMax.x, 0.001f, "RibbonBand must span full screen width");
                 Assert.AreEqual(0f, bandRt.sizeDelta.x, 0.001f, "RibbonBand must span full screen width");
@@ -362,7 +402,10 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(UnityEngine.Object.FindAnyObjectByType<CameraLockArea>(), "Missing CameraLockArea");
             Assert.IsNull(UnityEngine.Object.FindAnyObjectByType<Camera>(), "Test scene must not duplicate Main Camera");
             Assert.IsNull(UnityEngine.Object.FindAnyObjectByType<Player>(), "Test scene must not duplicate Player");
-            Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<AbilityPickup>(FindObjectsInactive.Include).Length, 6);
+            Assert.IsNotNull(UnityEngine.Object.FindAnyObjectByType<TestSceneAbilityResetter>(), "Test_WaveAB_Mechanics must have TestSceneAbilityResetter so player starts with 0 abilities");
+            AbilityPickup[] testPickups = UnityEngine.Object.FindObjectsByType<AbilityPickup>(FindObjectsInactive.Include);
+            Assert.AreEqual(14, testPickups.Length, "Test_WaveAB_Mechanics must have all 14 AbilityPickup pedestals");
+            Assert.AreEqual(14, testPickups.Select(p => p.AbilityId).Distinct().Count(), "All 14 pedestals must be distinct AbilityIds");
             Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<FountainGate>(FindObjectsInactive.Include).Length, 2);
             Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<WorldChest>(FindObjectsInactive.Include).Length, 2);
             Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<UnityEngine.Tilemaps.Tilemap>(FindObjectsInactive.Include).Length, 1, "Test_WaveAB_Mechanics must use real biome Tilemap");
