@@ -17137,6 +17137,10 @@ PrefabInstance:
       propertyPath: m_LocalPosition.x
       value: -0.15
       objectReference: {fileID: 0}
+    - target: {fileID: 7108154609185164922, guid: 1591392d994354441b9f777a5bb5a745, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -59602,7 +59606,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4358806076603200237, guid: af2f1cb487024421ad28ac42a46007b7, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.5210571
+      value: 2.4610572
       objectReference: {fileID: 0}
     - target: {fileID: 4358806076603200237, guid: af2f1cb487024421ad28ac42a46007b7, type: 3}
       propertyPath: m_LocalPosition.z
@@ -62721,9 +62725,6 @@ MonoBehaviour:
   atmosSnapshot: {fileID: 0}
   musicSnapshot: {fileID: 0}
   snapshotTransitionTime: 0.5
-  generateSceneBorders: 0
-  sceneBordersMask: 15
-  borderThickness: 20
 --- !u!4 &681332888
 Transform:
   m_ObjectHideFlags: 0
@@ -270495,6 +270496,14 @@ CompositeCollider2D:
         Y: 70000000
       - X: 1120000000
         Y: 20000000
+      - X: 1060000000
+        Y: 20000000
+      - X: 1060000000
+        Y: 0
+      - X: 1600000000
+        Y: 0
+    - - X: 1000000000
+        Y: 20000000
       - X: 980000000
         Y: 20000000
       - X: 980000000
@@ -270527,7 +270536,7 @@ CompositeCollider2D:
         Y: 220000000
       - X: 0
         Y: 0
-      - X: 1600000000
+      - X: 1000000000
         Y: 0
     - - X: 360000000
         Y: 170000000
@@ -270606,6 +270615,10 @@ CompositeCollider2D:
       - {x: 126, y: 7}
       - {x: 112, y: 7}
       - {x: 112, y: 2}
+      - {x: 106, y: 2}
+      - {x: 106, y: 0}
+      - {x: 160, y: 0}
+    - - {x: 100, y: 2}
       - {x: 98, y: 2}
       - {x: 98, y: 7}
       - {x: 28, y: 7}
@@ -270622,7 +270635,7 @@ CompositeCollider2D:
       - {x: 28, y: 22}
       - {x: 0, y: 22}
       - {x: 0, y: 0}
-      - {x: 160, y: 0}
+      - {x: 100, y: 0}
     - - {x: 36, y: 17}
       - {x: 31, y: 17}
       - {x: 31, y: 16}
