@@ -48,6 +48,13 @@ public class CameraLockArea : MonoBehaviour
     [Tooltip("Maximum camera center Y (< 0 inherits outer room bound).")]
     [SerializeField] private float cameraYMax = UnspecifiedBound;
 
+    [Header("Camera Zoom Override (Optional)")]
+    [Tooltip("When true, smoothly shifts camera Z distance to targetCameraDistanceZ while this zone is active.")]
+    [SerializeField] private bool overrideCameraDistanceZ;
+
+    [Tooltip("Target world Z distance while active (e.g., -12.85f expands FOV 70 viewport to 32.0u x 18.0u for boss arenas).")]
+    [SerializeField] private float targetCameraDistanceZ = -12.85f;
+
     [Header("Gizmos")]
     [Tooltip("Toggles rendering of boundary gizmos in the Scene view.")]
     [SerializeField] private bool showGizmos = true;
@@ -111,6 +118,12 @@ public class CameraLockArea : MonoBehaviour
     /// <summary>Gets the explicit maximum camera center Y (<c>&lt; 0</c> inherits outer room bound).</summary>
     public float CameraYMax => cameraYMax;
 
+    /// <summary>Gets whether this zone overrides the active camera Z distance.</summary>
+    public bool OverrideCameraDistanceZ => overrideCameraDistanceZ;
+
+    /// <summary>Gets the target camera Z distance when <see cref="OverrideCameraDistanceZ"/> is enabled.</summary>
+    public float TargetCameraDistanceZ => targetCameraDistanceZ;
+
     /// <summary>Sets the <see cref="MaxPriority"/> flag at runtime or in tests.</summary>
     public void SetMaxPriority(bool value) => maxPriority = value;
 
@@ -122,6 +135,13 @@ public class CameraLockArea : MonoBehaviour
 
     /// <summary>Sets the <see cref="PreventLookDown"/> flag at runtime or in tests.</summary>
     public void SetPreventLookDown(bool value) => preventLookDown = value;
+
+    /// <summary>Configures a camera Z distance zoom override for this zone at runtime or in tests.</summary>
+    public void SetCameraDistanceZOverride(bool enable, float distanceZ)
+    {
+        overrideCameraDistanceZ = enable;
+        targetCameraDistanceZ = distanceZ;
+    }
 
     /// <summary>
     /// Enables explicit per-edge camera bounds matching <c>export_alt</c> (<c>&lt; 0</c> inherits outer room bounds).

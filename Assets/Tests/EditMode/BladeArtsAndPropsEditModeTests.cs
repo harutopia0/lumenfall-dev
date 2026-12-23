@@ -1,0 +1,289 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using Lumenfall.Core;
+
+namespace Lumenfall.Tests.EditMode
+{
+    public class BladeArtsAndPropsEditModeTests
+    {
+        [Test]
+        public void AllSevenNewWorldPropAndOrbPrefabs_ExistWithExpectedComponents()
+        {
+            GameObject orb = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/LumenOrb_VFX.prefab");
+            Assert.IsNotNull(orb, "Missing LumenOrb_VFX.prefab");
+            Assert.IsNotNull(orb.GetComponent<PooledObject>());
+            Assert.IsNotNull(orb.GetComponent<LumenOrb_Pickup>());
+
+            GameObject totemFinite = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/LumenTotem_Finite.prefab");
+            Assert.IsNotNull(totemFinite);
+            Assert.IsFalse(totemFinite.GetComponent<LumenTotem>().IsInfinite);
+            Assert.IsNotNull(totemFinite.GetComponent<PersistentBoolItem>());
+            Assert.IsTrue(totemFinite.GetComponent<PersistentBoolItem>().semiPersistent);
+
+            GameObject totemInf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/LumenTotem_Infinite.prefab");
+            Assert.IsNotNull(totemInf);
+            Assert.IsTrue(totemInf.GetComponent<LumenTotem>().IsInfinite);
+
+            GameObject lever = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutLever.prefab");
+            Assert.IsNotNull(lever);
+            Assert.IsNotNull(lever.GetComponent<ShortcutLever>());
+            Assert.IsNotNull(lever.GetComponent<PersistentBoolItem>());
+
+            GameObject gateVert = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_Vertical.prefab");
+            Assert.IsNotNull(gateVert);
+            Assert.IsNotNull(gateVert.GetComponent<ShortcutGate>());
+            Assert.IsNotNull(gateVert.GetComponent<PersistentBoolItem>());
+
+            GameObject hatchHoriz = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/OneWayHatch_Horizontal.prefab");
+            Assert.IsNotNull(hatchHoriz);
+            Assert.IsNotNull(hatchHoriz.GetComponent<ShortcutGate>());
+
+            GameObject veilGate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/VeilGate.prefab");
+            Assert.IsNotNull(veilGate);
+            Assert.IsNotNull(veilGate.GetComponent<VeilGate>());
+        }
+
+        [Test]
+        public void PlayerPrefabAndController_HaveBladeArtsAndBenchOverhaulWiring()
+        {
+            GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab");
+            Assert.IsNotNull(player);
+
+            Player_BladeArts ba = player.GetComponent<Player_BladeArts>();
+            Assert.IsNotNull(ba, "Player.prefab must have Player_BladeArts");
+            Transform sunderVfx = player.transform.Find("SunderSlash_VFX");
+            Transform galeVfx = player.transform.Find("GaleRend_VFX");
+            Transform tempestVfx = player.transform.Find("TempestWhirl_VFX");
+            Transform chargeVfx = player.transform.Find("BladeArt_Charge_VFX");
+            Transform readyVfx = player.transform.Find("BladeArt_Ready_VFX");
+            Transform flashVfx = player.transform.Find("BladeArt_Flash_VFX");
+            Transform chargeCompleteFlash = player.transform.Find("BladeArt_ChargeCompleteFlash_VFX");
+            Transform tempestAudio = player.transform.Find("BladeArt_TempestAudio");
+
+            Assert.IsNotNull(chargeVfx);
+            Assert.IsNotNull(readyVfx);
+            Assert.IsNotNull(sunderVfx);
+            Assert.IsNotNull(galeVfx);
+            Assert.IsNotNull(tempestVfx);
+            Assert.IsNotNull(flashVfx);
+            Assert.IsNotNull(chargeCompleteFlash);
+            Assert.IsNotNull(tempestAudio);
+
+            AudioSource tempestAudioSrc = tempestAudio.GetComponent<AudioSource>();
+            Assert.IsNotNull(tempestAudioSrc);
+            Assert.IsNotNull(tempestAudioSrc.clip);
+            Assert.IsTrue(tempestAudioSrc.clip.name.Contains("TempestWhirl_Long"), $"Unexpected tempest clip: {tempestAudioSrc.clip.name}");
+
+            // Idle-aligned export_alt VFX local positions (Player 001-idle centered at 0,0 vs export_alt Knight Idle at +0.0547, -0.3906)
+            Assert.AreEqual(-0.426f, sunderVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(0.668f, sunderVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(-0.724f, galeVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(0.246f, galeVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(-0.258f, tempestVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(0.028f, tempestVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(0.002f, chargeVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(0.656f, chargeVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(-0.031f, readyVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(-0.241f, readyVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(0.705f, flashVfx.localPosition.x, 0.01f);
+            Assert.AreEqual(-0.101f, flashVfx.localPosition.y, 0.01f);
+            Assert.AreEqual(0f, chargeCompleteFlash.localPosition.x, 0.01f);
+            Assert.AreEqual(0.391f, chargeCompleteFlash.localPosition.y, 0.01f);
+
+            Assert.AreEqual(1.5044f, chargeVfx.localScale.x, 0.01f);
+            Assert.AreEqual(1.5044f, readyVfx.localScale.x, 0.01f);
+            Assert.AreEqual(0.791f, readyVfx.GetComponent<SpriteRenderer>().color.a, 0.01f);
+
+            AssertSheetNormalizedPivot("Assets/Graphics/Player/Knight/103-na-big-slash.png", 0.702f, 0.5193f);
+            AssertSheetNormalizedPivot("Assets/Graphics/Player/Knight/150-na-dash-slash.png", 0.707f, 0.4881f);
+            AssertSheetNormalizedPivot("Assets/Graphics/Player/Knight/110-na-cyclone-start.png", 0.409f, 0.5322f);
+            AssertSheetNormalizedPivot("Assets/Graphics/Player/Knight/108-na-cyclone.png", 0.5386f, 0.5116f);
+            AssertSheetNormalizedPivot("Assets/Graphics/Player/Knight/109-na-cyclone-end.png", 0.5089f, 0.5323f);
+
+            Material screenMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/VFX/Spell_Screen_Mat.mat");
+            Assert.AreEqual(screenMat, flashVfx.GetComponent<SpriteRenderer>().sharedMaterial, "BladeArt_Flash_VFX must use Spell_Screen_Mat.");
+            Assert.IsNotNull(flashVfx.GetComponent<Animator>(), "BladeArt_Flash_VFX must have Animator for 4-frame Sharp Flash.");
+            SpriteRenderer ccSr = chargeCompleteFlash.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(ccSr);
+            Assert.IsNotNull(ccSr.sprite);
+            Assert.IsTrue(ccSr.sprite.name.Contains("HUD_white_light"), $"Expected HUD_white_light sprite, got {ccSr.sprite.name}");
+            Assert.AreEqual(0.312f, ccSr.color.a, 0.01f);
+
+            AssertClipTiming("Assets/Animations/Player/playerSunderSlash.anim", 20f, 0.40f, loop: false);
+            AssertClipTiming("Assets/Animations/VFX/sunderSlashVfx.anim", 40f, 0.40f, loop: false);
+            AssertClipTiming("Assets/Animations/Player/playerGaleRend.anim", 20f, 0.25f, loop: false);
+            AssertClipTiming("Assets/Animations/VFX/galeRendVfx.anim", 20f, 0.35f, loop: false);
+            AssertClipTiming("Assets/Animations/Player/playerTempestWhirlStart.anim", 30f, 0.10f, loop: false);
+            AssertClipTiming("Assets/Animations/Player/playerTempestWhirlLoop.anim", 20f, 0.25f, loop: true);
+            AssertClipTiming("Assets/Animations/Player/playerTempestWhirlEnd.anim", 30f, 0.10f, loop: false);
+            AssertClipTiming("Assets/Animations/VFX/tempestWhirlVfx.anim", 20f, 0.25f, loop: true);
+            AssertClipTiming("Assets/Animations/VFX/tempestWhirlVfxEnd.anim", 20f, 0.05f, loop: false);
+            AssertClipTiming("Assets/Animations/VFX/bladeArtCharge.anim", 20f, 0.45f, loop: true);
+            AssertClipTiming("Assets/Animations/VFX/bladeArtReadyStart.anim", 20f, 0.25f, loop: false);
+            AssertClipTiming("Assets/Animations/VFX/bladeArtReady.anim", 20f, 0.25f, loop: true);
+            AssertClipTiming("Assets/Animations/VFX/bladeArtSharpFlash.anim", 30f, 0.1333f, loop: false);
+
+            AssertClipSpriteNames("Assets/Animations/Player/playerGaleRend.anim",
+                "150-na-dash-slash_0", "150-na-dash-slash_1", "150-na-dash-slash_2", "150-na-dash-slash_3", "150-na-dash-slash_4");
+            AssertClipSpriteNames("Assets/Animations/VFX/galeRendVfx.anim",
+                "151-na-dash-slash-effect_0", "151-na-dash-slash-effect_1", "151-na-dash-slash-effect_2", "151-na-dash-slash-effect_3", "151-na-dash-slash-effect_4", "151-na-dash-slash-effect_5", "151-na-dash-slash-effect_6");
+            AssertClipSpriteNames("Assets/Animations/Player/playerTempestWhirlLoop.anim",
+                "108-na-cyclone_0", "108-na-cyclone_1", "108-na-cyclone_2", "108-na-cyclone_3", "108-na-cyclone_4");
+            AssertClipSpriteNames("Assets/Animations/VFX/bladeArtReadyStart.anim",
+                "106-na-charged-effect_0", "106-na-charged-effect_1", "106-na-charged-effect_2", "106-na-charged-effect_3", "106-na-charged-effect_4");
+            AssertClipSpriteNames("Assets/Animations/VFX/bladeArtReady.anim",
+                "106-na-charged-effect_5", "106-na-charged-effect_6", "106-na-charged-effect_7", "106-na-charged-effect_8", "106-na-charged-effect_9");
+            AssertClipSpriteNames("Assets/Animations/VFX/bladeArtSharpFlash.anim",
+                "022-sharp-flash_0", "022-sharp-flash_1", "022-sharp-flash_2", "022-sharp-flash_3");
+
+            SerializedObject audioSo = new SerializedObject(player.GetComponent<Player_Audio>());
+            Assert.Greater(audioSo.FindProperty("benchRestCue").FindPropertyRelative("clips").arraySize, 0,
+                "Player_Audio.benchRestCue must have Bench_Rest clip wired.");
+
+            AnimatorController ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>("Assets/Animations/AnimatorControllers/Player.controller");
+            Assert.IsNotNull(ctrl);
+            string[] expectedParams = { "sunderSlash", "galeRend", "tempestWhirlStart", "tempestWhirlLoop", "tempestWhirlEnd", "sitFallAsleep", "sitAsleep" };
+            foreach (string p in expectedParams)
+            {
+                bool found = false;
+                foreach (var param in ctrl.parameters)
+                {
+                    if (param.name == p) { found = true; break; }
+                }
+                Assert.IsTrue(found, $"Player.controller missing parameter '{p}'");
+            }
+
+            AssertStateHasDirectTransition(ctrl, "playerTempestWhirlStart", "playerTempestWhirlLoop");
+            AssertStateHasDirectTransition(ctrl, "playerTempestWhirlLoop", "playerTempestWhirlEnd");
+        }
+
+        [Test]
+        public void SceneData_GlobalBoolFlags_SaveReadAndResetCleanly()
+        {
+            SceneData.Instance.Reset();
+            Assert.IsFalse(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+            SceneData.Instance.SetGlobalBool("rh14_rh02_hatch", true);
+            Assert.IsTrue(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+            SceneData.Instance.Reset();
+            Assert.IsFalse(SceneData.Instance.GetGlobalBool("rh14_rh02_hatch"));
+        }
+
+        [Test]
+        public void BoneLiftAndCallChainPrefabs_ExistWithExpectedComponentsAndAudio()
+        {
+            GameObject liftPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab");
+            Assert.IsNotNull(liftPrefab, "Missing BoneLift.prefab");
+            Assert.AreEqual(LayerMask.NameToLayer("Ground"), liftPrefab.layer);
+
+            Rigidbody2D rb = liftPrefab.GetComponent<Rigidbody2D>();
+            Assert.IsNotNull(rb);
+            Assert.AreEqual(RigidbodyType2D.Kinematic, rb.bodyType);
+            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, rb.interpolation);
+
+            BoxCollider2D deckCol = liftPrefab.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(deckCol);
+            Assert.IsFalse(deckCol.isTrigger);
+            Assert.IsNotNull(liftPrefab.GetComponent<PersistentBoolItem>());
+
+            BoneLift lift = liftPrefab.GetComponent<BoneLift>();
+            Assert.IsNotNull(lift);
+            Assert.AreEqual(24f, lift.RideSpeed, 0.01f);
+            Assert.AreEqual(36f, lift.CallSpeed, 0.01f);
+
+            SerializedObject liftSo = new SerializedObject(lift);
+            Assert.Greater(liftSo.FindProperty("activateCue").FindPropertyRelative("clips").arraySize, 0,
+                "BoneLift.activateCue must have BoneLift_Activate wired.");
+            Assert.Greater(liftSo.FindProperty("arriveCue").FindPropertyRelative("clips").arraySize, 0,
+                "BoneLift.arriveCue must have BoneLift_Arrive wired.");
+
+            AudioSource loopSrc = liftPrefab.GetComponent<AudioSource>();
+            Assert.IsNotNull(loopSrc);
+            Assert.IsNotNull(loopSrc.clip, "BoneLift AudioSource must have BoneLift_MovingLoop wired.");
+
+            Transform cabinChainTr = liftPrefab.transform.Find("CabinChain");
+            Assert.IsNotNull(cabinChainTr, "BoneLift.prefab must include CabinChain child.");
+            Assert.AreEqual(LayerMask.NameToLayer("Breakable"), cabinChainTr.gameObject.layer);
+            BoxCollider2D cabinChainCol = cabinChainTr.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(cabinChainCol);
+            Assert.IsTrue(cabinChainCol.isTrigger, "CabinChain collider must be trigger so player walks past freely.");
+            BoneLiftChain cabinChain = cabinChainTr.GetComponent<BoneLiftChain>();
+            Assert.IsNotNull(cabinChain);
+            Assert.AreEqual(BoneLiftChain.ChainAction.ToggleCabin, cabinChain.Action);
+            Assert.AreEqual(lift, cabinChain.TargetLift);
+
+            GameObject callChainPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift_CallChain.prefab");
+            Assert.IsNotNull(callChainPrefab, "Missing BoneLift_CallChain.prefab");
+            Assert.AreEqual(LayerMask.NameToLayer("Breakable"), callChainPrefab.layer);
+            BoxCollider2D callCol = callChainPrefab.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(callCol);
+            Assert.IsTrue(callCol.isTrigger);
+            Assert.IsNotNull(callChainPrefab.GetComponent<BoneLiftChain>());
+        }
+
+        private static void AssertClipTiming(string path, float expectedFps, float expectedDuration, bool loop)
+        {
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            Assert.IsNotNull(clip, $"Missing clip: {path}");
+            Assert.AreEqual(expectedFps, clip.frameRate, 0.1f, $"FPS mismatch on {path}");
+            Assert.AreEqual(expectedDuration, clip.length, 0.02f, $"Duration mismatch on {path}");
+            Assert.AreEqual(loop, AnimationUtility.GetAnimationClipSettings(clip).loopTime, $"Loop mismatch on {path}");
+        }
+
+        private static void AssertClipSpriteNames(string path, params string[] expectedNames)
+        {
+            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            Assert.IsNotNull(clip, $"Missing clip: {path}");
+            EditorCurveBinding[] bindings = AnimationUtility.GetObjectReferenceCurveBindings(clip);
+            Assert.Greater(bindings.Length, 0, $"No sprite bindings in {path}");
+            ObjectReferenceKeyframe[] keys = AnimationUtility.GetObjectReferenceCurve(clip, bindings[0]);
+            Assert.AreEqual(expectedNames.Length, keys.Length, $"Keyframe count mismatch on {path}");
+            for (int i = 0; i < expectedNames.Length; i++)
+            {
+                Sprite sp = keys[i].value as Sprite;
+                Assert.IsNotNull(sp, $"Null sprite at frame {i} in {path}");
+                Assert.AreEqual(expectedNames[i], sp.name, $"Frame {i} sprite mismatch in {path}");
+            }
+        }
+
+        private static void AssertSheetNormalizedPivot(string assetPath, float expectedPx, float expectedPy)
+        {
+            Object[] assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            int spriteCount = 0;
+            foreach (Object obj in assets)
+            {
+                if (obj is Sprite sp)
+                {
+                    spriteCount++;
+                    float nx = sp.pivot.x / sp.rect.width;
+                    float ny = sp.pivot.y / sp.rect.height;
+                    Assert.AreEqual(expectedPx, nx, 0.01f, $"Pivot X mismatch on {sp.name}");
+                    Assert.AreEqual(expectedPy, ny, 0.01f, $"Pivot Y mismatch on {sp.name}");
+                }
+            }
+            Assert.Greater(spriteCount, 0, $"No sprites found at {assetPath}");
+        }
+
+        private static void AssertStateHasDirectTransition(AnimatorController ctrl, string fromState, string toState)
+        {
+            AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
+            AnimatorState src = null;
+            foreach (var child in sm.states)
+            {
+                if (child.state.name == fromState) { src = child.state; break; }
+            }
+            Assert.IsNotNull(src, $"Missing AnimatorState {fromState}");
+            bool hasDirect = false;
+            foreach (var t in src.transitions)
+            {
+                if (t.destinationState != null && t.destinationState.name == toState)
+                {
+                    hasDirect = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(hasDirect, $"Player.controller missing direct transition {fromState} -> {toState}");
+        }
+    }
+}

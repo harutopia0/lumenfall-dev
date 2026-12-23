@@ -72,6 +72,9 @@ public class Player_Audio : MonoBehaviour
     [FormerlySerializedAs("superDashHitWallCue")]
     [SerializeField] private SoundCue astralSurgeImpactCue;
 
+    [Header("World Interaction Cues")]
+    [SerializeField] private SoundCue benchRestCue;
+
     private Player_Health playerHealth;
     private bool fallingLoopActive;
     private float fallingFadeTimer;
@@ -167,6 +170,7 @@ public class Player_Audio : MonoBehaviour
     public void PlayAstralSurgeBurst() => Play2D(astralSurgeBurstCue);
     public void PlayAstralSurgeBrake() => Play2D(astralSurgeBrakeCue);
     public void PlayAstralSurgeImpact() => Play2D(astralSurgeImpactCue);
+    public void PlayBenchRest() => Play2D(benchRestCue);
 
     public void PlaySpikeHit()
     {

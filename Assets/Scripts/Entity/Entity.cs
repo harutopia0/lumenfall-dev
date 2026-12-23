@@ -72,6 +72,7 @@ public class Entity : MonoBehaviour, IKnockbackable
 
     private bool isKnocked;
     private Coroutine knockbackCo;
+    private readonly RaycastHit2D[] sensorCastBuffer = new RaycastHit2D[4];
 
     /// <summary>Gets whether a temporary knockback velocity override is currently active.</summary>
     public bool IsKnocked => isKnocked;
@@ -218,24 +219,26 @@ public class Entity : MonoBehaviour, IKnockbackable
     {
         Vector2 wallOrigin = GetSensorOrigin(primaryWallCheck);
         LayerMask wallMask = WallLayerMask;
+        ContactFilter2D filter = CreateSolidSensorFilter(wallMask);
+        Vector2 castDir = Vector2.right * facingDir;
 
         if (secondaryWallCheck != null)
         {
             Vector2 secondaryWallOrigin = GetSensorOrigin(secondaryWallCheck);
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask)
-                    && Physics2D.Raycast(secondaryWallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask);
+            wallDetected = Physics2D.Raycast(wallOrigin, castDir, filter, sensorCastBuffer, wallCheckDistance) > 0
+                    && Physics2D.Raycast(secondaryWallOrigin, castDir, filter, sensorCastBuffer, wallCheckDistance) > 0;
         }
         else
         {
-            wallDetected = Physics2D.Raycast(wallOrigin, Vector2.right * facingDir, wallCheckDistance, wallMask);
+            wallDetected = Physics2D.Raycast(wallOrigin, castDir, filter, sensorCastBuffer, wallCheckDistance) > 0;
         }
     }
 
     private void HandleCollisionDetection()
     {
         Vector2 ceilingOrigin = GetSensorOrigin(ceilingCheck);
-        RaycastHit2D ceilingHit = Physics2D.BoxCast(ceilingOrigin, ceilingBoxSize, 0f, Vector2.up, ceilingCheckDistance, whatIsGround);
-        ceilingDetected = ceilingHit.collider != null;
+        ContactFilter2D ceilingFilter = CreateSolidSensorFilter(whatIsGround);
+        ceilingDetected = Physics2D.BoxCast(ceilingOrigin, ceilingBoxSize, 0f, Vector2.up, ceilingFilter, sensorCastBuffer, ceilingCheckDistance) > 0;
 
         RaycastHit2D groundHit = CastGround(groundCheckDistance);
         groundDetected = groundHit.collider != null;
@@ -253,7 +256,20 @@ public class Entity : MonoBehaviour, IKnockbackable
 
     private RaycastHit2D CastGround(float distance)
     {
-        return Physics2D.BoxCast(GetSensorOrigin(groundCheck), groundBoxSize, 0f, Vector2.down, distance, whatIsGround);
+        ContactFilter2D filter = CreateSolidSensorFilter(whatIsGround);
+        int hitCount = Physics2D.BoxCast(GetSensorOrigin(groundCheck), groundBoxSize, 0f, Vector2.down, filter, sensorCastBuffer, distance);
+        return hitCount > 0 ? sensorCastBuffer[0] : default;
+    }
+
+    private static ContactFilter2D CreateSolidSensorFilter(LayerMask layerMask)
+    {
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = false,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(layerMask);
+        return filter;
     }
 
     /// <summary>

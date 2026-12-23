@@ -596,7 +596,7 @@ namespace Lumenfall.Tests.PlayMode
             player.health.TakeDamage(2f, null);
             Assert.Less(player.health.CurrentMasks, player.health.MaxMasks);
             Assert.IsTrue(bench.TrySit(player));
-            yield return null;
+            yield return new WaitForSeconds(0.35f);
 
             Assert.IsTrue(player.IsSittingOnBench);
             Assert.AreEqual(player.health.MaxMasks, player.health.CurrentMasks);
@@ -880,6 +880,652 @@ namespace Lumenfall.Tests.PlayMode
                 typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
                 typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SceneTransition_LeftRightGateEntry_LocksTier1CamFloorBeforeFadeIn_NoPostFadeJerk()
+        {
+            Player player = SpawnPlayer(new Vector3(-1.5f, 12f, 0f));
+            CreateGroundFloor(new Vector2(20f, 9f), new Vector2(50f, 2f));
+
+            var camGo = new GameObject("TransitionProbeTestCamera", typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake), typeof(CameraController));
+            spawnedObjects.Add(camGo);
+            Camera cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 8.710664f;
+
+            CameraController camCtrl = CameraController.HasInstance ? CameraController.Instance : camGo.GetComponent<CameraController>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+
+            try
+            {
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+
+                var roomGo = new GameObject("Zone_Room");
+                spawnedObjects.Add(roomGo);
+                roomGo.transform.position = new Vector3(40f, 25f, 0f);
+                BoxCollider2D roomBox = roomGo.AddComponent<BoxCollider2D>();
+                roomBox.isTrigger = true;
+                roomBox.size = new Vector2(84f, 50f);
+                roomGo.AddComponent<CameraLockArea>();
+
+                var floorGo = new GameObject("Cam_Floor_01");
+                spawnedObjects.Add(floorGo);
+                floorGo.transform.position = new Vector3(20f, 14f, 0f);
+                BoxCollider2D floorBox = floorGo.AddComponent<BoxCollider2D>();
+                floorBox.isTrigger = true;
+                floorBox.size = new Vector2(40f, 12f);
+                CameraLockArea camFloor = floorGo.AddComponent<CameraLockArea>();
+                camFloor.ConfigureExplicitBounds(xMin: -1f, xMax: -1f, yMin: 17.5f, yMax: -1f);
+
+                var gateGo = new GameObject("left1");
+                spawnedObjects.Add(gateGo);
+                gateGo.transform.position = new Vector3(-0.5f, 12f, 0f);
+                BoxCollider2D gateBox = gateGo.AddComponent<BoxCollider2D>();
+                gateBox.isTrigger = true;
+                gateBox.size = new Vector2(1f, 4f);
+                TransitionPoint tp = gateGo.AddComponent<TransitionPoint>();
+
+                yield return null;
+
+                Vector2 probePos = SceneTransitionManager.ResolveCameraEntryProbePosition(tp, player.transform.position);
+                Assert.Greater(probePos.x, 0f, "Left-gate camera probe must step inside room past gate collider.");
+
+                camCtrl.InitializeAreasForScene(gateGo.scene, probePos, snap: false);
+                camCtrl.PositionToHero(forceDirect: true);
+
+                Assert.AreSame(camFloor, camCtrl.AreaResolver.CurrentArea,
+                    "Tier-1 Cam_Floor_01 must lock BEFORE fade-in even when player spawns at x = -1.5.");
+                Assert.GreaterOrEqual(camCtrl.LogicalPosition.y, 17.45f,
+                    "Camera must already be at Cam_Floor cameraYMin = 17.5 before fade-in.");
+
+                camCtrl.ClearStartLockTimer();
+                float preWalkY = camCtrl.LogicalPosition.y;
+                camCtrl.RegisterArea(camFloor);
+                yield return null;
+                Assert.AreEqual(preWalkY, camCtrl.LogicalPosition.y, 0.05f,
+                    "Stepping into Cam_Floor_01 after fade-in must not cause any vertical camera jerk.");
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Movement_ExportAltParity_StepHoldJump_PogoBounce_DashBuffer_AndWallSlide()
+        {
+            CreateGroundFloor(new Vector2(0f, 0f), new Vector2(30f, 2f));
+            Player player = SpawnPlayer(new Vector3(0f, 5f, 0f));
+
+            // 1. Pogo bounce holds upward velocity for 0.25s then cuts to 0
+            player.BeginPogoBounce(12f, 0.25f);
+            Assert.IsTrue(player.IsPogoBouncing, "BeginPogoBounce must activate pogo state.");
+            yield return new WaitForSeconds(0.10f);
+            Assert.AreEqual(12f, player.rb.linearVelocity.y, 1.1f, "Pogo bounce must sustain ~12 u/s during 0.25s.");
+            yield return new WaitForSeconds(0.22f);
+            Assert.IsFalse(player.IsPogoBouncing, "Pogo bounce must expire after 0.25s.");
+
+            // 2. Wall slide speed clamps at -8 u/s and step-hold parameters match export_alt
+            Assert.AreEqual(8f, player.briarClingSpeed, 0.01f, "Wall slide speed must match export_alt 8.0 u/s.");
+            Assert.AreEqual(16.65f, player.jumpHoldSpeed, 0.01f, "Jump hold speed must match export_alt 16.65 u/s.");
+            Assert.AreEqual(0.20f, player.jumpHoldDuration, 0.01f, "Jump hold duration must match export_alt 0.20s.");
+            Assert.AreEqual(0.20f, player.dashBufferTime, 0.01f, "Dash buffer window must match export_alt 0.20s.");
+            Assert.AreEqual(0.06f, player.wallStickyDuration, 0.01f, "Wall sticky delay must match export_alt 0.06s.");
+
+            // 3. Dash buffer consumes automatically once cooldown finishes
+            player.lastGaleStepTime = Time.time - (player.galeStepCooldown - 0.08f);
+            player.dashBufferTimer = player.dashBufferTime;
+            float wait = 0f;
+            while (wait < 0.25f && !player.IsGaleStepping)
+            {
+                wait += Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(player.IsGaleStepping, "Buffered dash input must trigger GaleStep as soon as cooldown expires.");
+        }
+
+        [UnityTest]
+        public IEnumerator CombatFeel_ExportAltParity_FreezeMomentRamp_InvulnPulse_AndShakePositionV2()
+        {
+            var timeGo = new GameObject("TestTimeController", typeof(TimeController));
+            spawnedObjects.Add(timeGo);
+            TimeController tc = timeGo.GetComponent<TimeController>();
+
+            var shakeGo = new GameObject("TestCameraShake", typeof(CameraShake));
+            spawnedObjects.Add(shakeGo);
+            CameraShake shake = shakeGo.GetComponent<CameraShake>();
+
+            // 1. ShakePositionV2 outputs crisp XY offset with zero Z angle
+            shake.TriggerCue(CameraShakeCue.Big);
+            shake.EvaluateShake(0.016f, out Vector3 offset, out float angleZ);
+            Assert.AreEqual(0f, angleZ, 0.0001f, "CameraShake must never tilt Z angle (export_alt ShakePositionV2 parity).");
+            Assert.LessOrEqual(Mathf.Abs(offset.x), 0.51f);
+            Assert.LessOrEqual(Mathf.Abs(offset.y), 0.51f);
+
+            // 2. TimeController 3-phase FreezeMoment ramp
+            EventBus.Publish(new HitStopRequestedEvent(0.05f, 0f, 0.02f, 0.02f));
+            Assert.IsTrue(tc.IsHitStopActive, "FreezeMoment must activate TimeController.");
+            yield return new WaitForSecondsRealtime(0.14f);
+            Assert.IsFalse(tc.IsHitStopActive, "FreezeMoment must cleanly return Time.timeScale to 1.");
+            Assert.AreEqual(1f, Time.timeScale, 0.01f);
+
+            // 3. Player_Health InvulnerablePulse activates after damage freeze
+            Player player = SpawnPlayer(new Vector3(0f, 2.2f, 0f));
+            var dealerGo = new GameObject("DamageDealer");
+            spawnedObjects.Add(dealerGo);
+            dealerGo.transform.position = new Vector3(2f, 2.2f, 0f);
+
+            player.health.TakeDamage(1f, dealerGo.transform);
+            Assert.IsTrue(player.IsHurt, "Player must enter HurtState immediately on non-lethal damage.");
+            yield return new WaitForSecondsRealtime(0.36f);
+            Assert.IsTrue(player.entityVfx.IsInvulnerablePulsing, "InvulnerablePulse must run during post-hit i-frames.");
+            yield return new WaitForSeconds(1.45f);
+            Assert.IsFalse(player.entityVfx.IsInvulnerablePulsing, "InvulnerablePulse must stop after 1.3s i-frames.");
+        }
+
+        private sealed class DummyDamageableTarget : MonoBehaviour, IDamageable
+        {
+            public int HitCount { get; private set; }
+            public void TakeDamage(float damage, Transform damageDealer) => HitCount++;
+        }
+
+        [UnityTest]
+        public IEnumerator MeleeRecoil_ExportAltParity_AppliesHorizontalRecoilDuringSlashWindow()
+        {
+            CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 2f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            player.SetFacing(FacingDirection.Right);
+
+            var dummyGo = new GameObject("DummyEnemy");
+            dummyGo.layer = LayerMask.NameToLayer("Enemy");
+            dummyGo.transform.position = new Vector3(1.4f, 0f, 0f);
+            BoxCollider2D dummyCol = dummyGo.AddComponent<BoxCollider2D>();
+            dummyCol.size = new Vector2(1.2f, 2f);
+            DummyDamageableTarget dummy = dummyGo.AddComponent<DummyDamageableTarget>();
+            spawnedObjects.Add(dummyGo);
+            Physics2D.SyncTransforms();
+
+            // Hold move-right while slashing so Player_BladeSlashState !canTurn branch runs.
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            inputFixture.Press(keyboard.dKey);
+            yield return null;
+
+            inputFixture.Press(mouse.leftButton);
+            yield return null;
+            inputFixture.Release(mouse.leftButton);
+            Assert.AreSame(player.bladeSlashState, player.CurrentState, "Left click must enter BladeSlashState.");
+
+            Entity_Combat combat = player.GetComponent<Entity_Combat>();
+            combat.BeginSlashWindow();
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+
+            Assert.GreaterOrEqual(dummy.HitCount, 1, "Side slash must hit dummy enemy.");
+            Assert.IsTrue(player.IsHorizontalRecoiling, "Melee hit must activate 8-step horizontal recoil even during !canTurn.");
+            Assert.LessOrEqual(player.rb.linearVelocity.x, -3.7f, "Horizontal recoil velocity must be -3.75 u/s and not overwritten by BladeSlashState.");
+
+            float timeout = 0.5f;
+            while (timeout > 0f && player.IsHorizontalRecoiling)
+            {
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsFalse(player.IsHorizontalRecoiling, "Horizontal recoil must finish after 8 fixed steps.");
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyContactDamage_ExportAltParity_FacesImpact_FreezesStun_ZeroesYOnRecoilEnd()
+        {
+            var timeGo = new GameObject("TestTimeControllerDamage", typeof(TimeController));
+            spawnedObjects.Add(timeGo);
+
+            CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 2f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            player.SetFacing(FacingDirection.Left);
+
+            var dealerGo = new GameObject("ContactEnemy");
+            spawnedObjects.Add(dealerGo);
+            dealerGo.transform.position = new Vector3(2f, 0f, 0f);
+
+            player.health.TakeDamage(1f, dealerGo.transform);
+
+            Assert.IsTrue(player.IsHurt, "Player must enter HurtState immediately.");
+            Assert.AreEqual(0f, Time.timeScale, 0.001f, "TimeController must snap timeScale to 0 immediately on Frame 0 (export_alt < 0.01 clamp).");
+            Assert.AreEqual(1, player.facingDir, "Player must flip to face toward the enemy on the right (export_alt StartRecoil).");
+            Assert.AreEqual(0f, player.rb.gravityScale, 0.001f, "Gravity must be 0 during hurt freeze.");
+            Assert.AreEqual(0f, player.rb.linearVelocity.x, 0.001f, "Player must freeze horizontally during hitstop.");
+            Assert.AreEqual(0f, player.rb.linearVelocity.y, 0.001f, "Player must freeze vertically during hitstop.");
+
+            // Pressing jump/dash during HurtState must not be buffered.
+            inputFixture.Press(keyboard.spaceKey);
+            inputFixture.Press(keyboard.leftShiftKey);
+            yield return null;
+            Assert.LessOrEqual(player.jumpBufferTimer, 0f, "Jump input must not buffer during HurtState.");
+            Assert.LessOrEqual(player.dashBufferTimer, 0f, "Dash input must not buffer during HurtState.");
+
+            yield return new WaitForSecondsRealtime(0.35f);
+            Assert.IsTrue(player.IsHurt, "Player should be in phase-2 damage recoil right after 0.301s freeze.");
+            Assert.LessOrEqual(player.rb.linearVelocity.x, -11.0f, "Phase-2 damage recoil must launch away at -11.5 u/s.");
+            Assert.GreaterOrEqual(player.rb.linearVelocity.y, 4.2f, "Phase-2 damage recoil must launch upward at +4.5 u/s.");
+
+            float timeout = 0.6f;
+            while (timeout > 0f && player.IsHurt)
+            {
+                timeout -= Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.IsFalse(player.IsHurt, "Player must exit HurtState after 0.20s recoil.");
+            Assert.LessOrEqual(Mathf.Abs(player.rb.linearVelocity.x), 0.05f, "CancelDamageRecoil must zero X velocity.");
+            Assert.LessOrEqual(player.rb.linearVelocity.y, 0.05f, "CancelDamageRecoil ResetMotion must zero Y velocity (no floaty upward hop).");
+            Assert.IsTrue(player.entityVfx.IsInvulnerablePulsing, "InvulnerablePulse must be active after damage freeze.");
+        }
+
+        [UnityTest]
+        public IEnumerator CameraLookUpDown_ExportAltParity_AimsFromHeroPos_RespectsPreventFlags_AndPlaysLookAnimations()
+        {
+            CreateGroundFloor(new Vector2(25f, 11.75f), new Vector2(50f, 2f));
+            Player player = SpawnPlayer(new Vector3(25f, 14f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            var camGo = new GameObject("LookTestCam", typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake), typeof(CameraController));
+            spawnedObjects.Add(camGo);
+            Camera cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 7.5f;
+
+            CameraController camCtrl = CameraController.HasInstance ? CameraController.Instance : camGo.GetComponent<CameraController>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+
+            try
+            {
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+
+                var roomGo = new GameObject("Zone_Room");
+                spawnedObjects.Add(roomGo);
+                roomGo.transform.position = new Vector3(25f, 25f, 0f);
+                BoxCollider2D roomBox = roomGo.AddComponent<BoxCollider2D>();
+                roomBox.isTrigger = true;
+                roomBox.size = new Vector2(50f, 50f);
+                CameraLockArea zoneRoom = roomGo.AddComponent<CameraLockArea>();
+
+                var floorGo = new GameObject("Cam_Floor_LookTest");
+                spawnedObjects.Add(floorGo);
+                floorGo.transform.position = new Vector3(25f, 15f, 0f);
+                BoxCollider2D floorBox = floorGo.AddComponent<BoxCollider2D>();
+                floorBox.isTrigger = true;
+                floorBox.size = new Vector2(40f, 12f);
+                CameraLockArea camFloor = floorGo.AddComponent<CameraLockArea>();
+                camFloor.ConfigureExplicitBounds(xMin: -1f, xMax: -1f, yMin: 20f, yMax: -1f);
+                camFloor.SetPreventLookDown(false);
+                camFloor.SetPreventLookUp(false);
+
+                camCtrl.ClearAreasOnUnload();
+                camCtrl.RegisterArea(zoneRoom);
+                camCtrl.RegisterArea(camFloor);
+                camCtrl.SnapToTarget();
+                camCtrl.ClearStartLockTimer();
+
+                yield return null;
+                float heroY = player.transform.position.y;
+                Assert.AreEqual(20f, camCtrl.LogicalPosition.y, 0.1f, "Camera must start clamped at Cam_Floor cameraYMin = 20.");
+
+                // 1. LookDown: 0.25s anim delay, 0.85s camera pan aiming at hero.y - 6f (below 20 - 6 = 14)
+                inputFixture.Press(keyboard.sKey);
+                yield return new WaitForSeconds(0.32f);
+                Assert.IsTrue(player.IsLookingDownAnim, "LookDown animation must trigger after 0.25s hold.");
+                Assert.IsFalse(player.IsLookingDown, "Camera LookDown pan must wait until 0.85s hold.");
+                AnimatorStateInfo downState = player.anim.GetCurrentAnimatorStateInfo(0);
+                Assert.IsTrue(downState.IsName("playerLookDownIntro") || downState.IsName("playerLookDownLoop"),
+                    "Animator must enter playerLookDownIntro/Loop.");
+
+                yield return new WaitForSeconds(1.35f);
+                Assert.IsTrue(player.IsLookingDown, "Camera LookDown must engage after 0.85s hold.");
+                Assert.Less(camCtrl.LogicalPosition.y, 11.5f,
+                    $"LookDown must aim at hero.y - 6f (~{heroY - 6f:F1}) instead of cameraTarget.y - 6f (~14.0).");
+
+                // PreventLookDown = true clamps back to lockYMin = 20f
+                camFloor.SetPreventLookDown(true);
+                yield return new WaitForSeconds(0.85f);
+                Assert.GreaterOrEqual(camCtrl.LogicalPosition.y, 19.5f, "PreventLookDown = true must clamp camera back to lockYMin = 20.");
+
+                inputFixture.Release(keyboard.sKey);
+                yield return null;
+                Assert.IsFalse(player.IsLookingDown);
+                Assert.IsFalse(player.IsLookingDownAnim);
+                yield return new WaitForSeconds(0.25f);
+                Assert.IsTrue(player.anim.GetCurrentAnimatorStateInfo(0).IsName("playerIdle"),
+                    "Releasing S must play playerLookDownEnd and return to playerIdle.");
+
+                // 2. LookUp with Cam_Ceiling cameraYMax = 18f, preventLookUp = false -> true
+                camFloor.ConfigureExplicitBounds(xMin: -1f, xMax: -1f, yMin: -1f, yMax: 18f);
+                camFloor.SetPreventLookUp(false);
+                camCtrl.SnapToTarget();
+
+                inputFixture.Press(keyboard.wKey);
+                yield return new WaitForSeconds(0.32f);
+                Assert.IsTrue(player.IsLookingUpAnim, "LookUp animation must trigger after 0.25s hold.");
+                Assert.IsFalse(player.IsLookingUp, "Camera LookUp pan must wait until 0.85s hold.");
+                AnimatorStateInfo upState = player.anim.GetCurrentAnimatorStateInfo(0);
+                Assert.IsTrue(upState.IsName("playerLookUpIntro") || upState.IsName("playerLookUpLoop"),
+                    "Animator must enter playerLookUpIntro/Loop.");
+
+                yield return new WaitForSeconds(1.35f);
+                Assert.IsTrue(player.IsLookingUp, "Camera LookUp must engage after 0.85s hold.");
+                Assert.Greater(camCtrl.LogicalPosition.y, 19.0f,
+                    $"LookUp must aim at hero.y + 6f (~{heroY + 6f:F1}), above lockYMax = 18 when PreventLookUp = false.");
+
+                camFloor.SetPreventLookUp(true);
+                yield return new WaitForSeconds(0.85f);
+                Assert.LessOrEqual(camCtrl.LogicalPosition.y, 18.5f, "PreventLookUp = true must clamp camera back to lockYMax = 18.");
+
+                inputFixture.Release(keyboard.wKey);
+                yield return null;
+                Assert.IsFalse(player.IsLookingUp);
+                Assert.IsFalse(player.IsLookingUpAnim);
+                yield return new WaitForSeconds(0.30f);
+                Assert.IsTrue(player.anim.GetCurrentAnimatorStateInfo(0).IsName("playerIdle"),
+                    "Releasing W must play playerLookUpEnd and return to playerIdle.");
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SceneTransition_DeactivatesPreviousRoomRootsBeforeActivation_CrawlersMoveFreely()
+        {
+            PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player);
+            yield return LoadRoomAndWait(manager, "Glowcap_Caverns_01", "Spawn_Default");
+
+            Scene prevScene = SceneManager.GetSceneByName("Glowcap_Caverns_01");
+            Assert.IsTrue(prevScene.IsValid() && prevScene.isLoaded, "Glowcap_Caverns_01 must be loaded.");
+
+            GameObject decoy = new GameObject("Decoy_OldRoomCollider");
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer >= 0)
+            {
+                decoy.layer = groundLayer;
+            }
+            BoxCollider2D decoyCol = decoy.AddComponent<BoxCollider2D>();
+            decoyCol.size = new Vector2(300f, 140f);
+            decoy.transform.position = new Vector3(100f, 40f, 0f);
+            SceneManager.MoveGameObjectToScene(decoy, prevScene);
+            Physics2D.SyncTransforms();
+            Assert.IsTrue(decoy.activeInHierarchy, "Decoy collider must start active in Glowcap_Caverns_01.");
+
+            bool sawTargetLoaded = false;
+            bool decoyWasInactiveOnNewSceneLoaded = false;
+            int prevSceneActiveRootCount = -1;
+
+            void OnSceneLoaded(Scene loadedScene, LoadSceneMode mode)
+            {
+                if (!string.Equals(loadedScene.name, "Glowcap_Caverns_02", System.StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                sawTargetLoaded = true;
+                decoyWasInactiveOnNewSceneLoaded = decoy == null || !decoy.activeInHierarchy;
+
+                int activeCount = 0;
+                if (prevScene.IsValid() && prevScene.isLoaded)
+                {
+                    GameObject[] roots = prevScene.GetRootGameObjects();
+                    for (int i = 0; i < roots.Length; i++)
+                    {
+                        if (roots[i] != null && roots[i].activeSelf)
+                        {
+                            activeCount++;
+                        }
+                    }
+                }
+                prevSceneActiveRootCount = activeCount;
+            }
+
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            try
+            {
+                yield return LoadRoomAndWait(manager, "Glowcap_Caverns_02", "right1");
+
+                Assert.IsTrue(sawTargetLoaded, "SceneManager.sceneLoaded should have fired for Glowcap_Caverns_02.");
+                Assert.IsTrue(decoyWasInactiveOnNewSceneLoaded, "Previous room decoy collider must be inactive before Glowcap_Caverns_02 activates.");
+                Assert.AreEqual(0, prevSceneActiveRootCount, "Previous room must have zero active root GameObjects when new room activates.");
+                Assert.IsFalse(prevScene.isLoaded, "Glowcap_Caverns_01 must be unloaded after transition finishes.");
+
+                Scene targetScene = SceneManager.GetSceneByName("Glowcap_Caverns_02");
+                Assert.IsTrue(targetScene.IsValid() && targetScene.isLoaded, "Glowcap_Caverns_02 must be loaded.");
+
+                Enemy_SurfaceCrawler[] surfaceCrawlers = Object.FindObjectsByType<Enemy_SurfaceCrawler>();
+                Enemy_GroundCrawler[] groundCrawlers = Object.FindObjectsByType<Enemy_GroundCrawler>();
+
+                var tracked = new List<(Enemy crawler, Vector2 startPos)>();
+                int targetSurfaceCount = 0;
+                int targetGroundCount = 0;
+                for (int i = 0; i < surfaceCrawlers.Length; i++)
+                {
+                    if (surfaceCrawlers[i].gameObject.scene != targetScene) continue;
+                    targetSurfaceCount++;
+                    tracked.Add((surfaceCrawlers[i], surfaceCrawlers[i].transform.position));
+                }
+                for (int i = 0; i < groundCrawlers.Length; i++)
+                {
+                    if (groundCrawlers[i].gameObject.scene != targetScene) continue;
+                    targetGroundCount++;
+                    tracked.Add((groundCrawlers[i], groundCrawlers[i].transform.position));
+                }
+                Assert.Greater(targetSurfaceCount, 0, "Glowcap_Caverns_02 must contain active Enemy_SurfaceCrawler instances.");
+                Assert.Greater(targetGroundCount, 0, "Glowcap_Caverns_02 must contain active Enemy_GroundCrawler instances.");
+
+                yield return new WaitForSeconds(0.45f);
+
+                for (int i = 0; i < tracked.Count; i++)
+                {
+                    Enemy crawler = tracked[i].crawler;
+                    if (crawler == null || !crawler.gameObject.activeInHierarchy) continue;
+
+                    Vector2 endPos = crawler.transform.position;
+                    Assert.IsFalse(float.IsNaN(endPos.x) || float.IsNaN(endPos.y), $"Crawler '{crawler.name}' has NaN position.");
+                    Assert.Greater(
+                        Vector2.Distance(tracked[i].startPos, endPos),
+                        0.05f,
+                        $"Crawler '{crawler.name}' remained stuck near {tracked[i].startPos} after room transition.");
+                }
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CameraShake_FocusChannelHasNoContinuousRumble_AndGlobalSettingScalesShakes()
+        {
+            CameraShakeSetting previousSetting = CameraShake.GlobalShakeSetting;
+            try
+            {
+                Assert.AreEqual(CameraShakeSetting.Standard, CameraShake.GlobalShakeSetting);
+                Assert.AreEqual(0.45f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Full;
+                Assert.AreEqual(1f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Reduced;
+                Assert.AreEqual(0.2f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Off;
+                Assert.AreEqual(0f, CameraShake.GlobalShakeMultiplier, 0.0001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Standard;
+
+                CreateGroundFloor(new Vector2(0f, -2f), new Vector2(20f, 1.5f));
+                Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+                yield return WaitForGroundDetection(player);
+
+                var shakeGo = new GameObject("FocusTestCameraShake", typeof(CameraShake));
+                spawnedObjects.Add(shakeGo);
+                CameraShake shake = shakeGo.GetComponent<CameraShake>();
+
+                player.lumen.GainLumen(66);
+
+                inputFixture.Press(keyboard.eKey);
+                yield return null;
+                Assert.AreSame(player.lumenMendChargeState, player.CurrentState, "Holding Focus must enter lumenMendChargeState.");
+                yield return new WaitForSeconds(0.15f);
+
+                shake.EvaluateShake(0.016f, out Vector3 focusOffset, out float focusAngle);
+                Assert.AreEqual(Vector3.zero, focusOffset, "Focus channel must not emit continuous camera rumble.");
+                Assert.AreEqual(0f, focusAngle, 0.0001f);
+                inputFixture.Release(keyboard.eKey);
+
+                shake.TriggerCue(CameraShakeCue.Average);
+                shake.EvaluateShake(0.016f, out Vector3 standardOffset, out _);
+                Assert.LessOrEqual(Mathf.Abs(standardOffset.x), 0.15f * 0.45f + 0.001f);
+                Assert.LessOrEqual(Mathf.Abs(standardOffset.y), 0.15f * 0.45f + 0.001f);
+
+                CameraShake.GlobalShakeSetting = CameraShakeSetting.Off;
+                shake.EvaluateShake(0.016f, out Vector3 offOffset, out _);
+                Assert.AreEqual(Vector3.zero, offOffset);
+            }
+            finally
+            {
+                CameraShake.GlobalShakeSetting = previousSetting;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BossArenaCameraLock_SmoothlyZoomsOutToArenaDistanceZ_AndRestoresOnExit()
+        {
+            CreateGroundFloor(new Vector2(47f, -2f), new Vector2(60f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(47f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            var camGo = new GameObject("BossZoomTestCamera", typeof(Camera), typeof(CameraAreaResolver), typeof(CameraShake), typeof(CameraController));
+            spawnedObjects.Add(camGo);
+            CameraController camCtrl = CameraController.HasInstance ? CameraController.Instance : camGo.GetComponent<CameraController>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform prevTarget = (Transform)typeof(CameraController).GetField("target", flags).GetValue(camCtrl);
+
+            try
+            {
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, player.transform);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, player.rb);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, player);
+                camCtrl.ClearAreasOnUnload();
+                camCtrl.SnapToTarget();
+
+                Assert.AreEqual(-11.8f, camCtrl.ActiveCameraDistanceZ, 0.01f);
+
+                var arenaGo = new GameObject("Test_Zone_Arena", typeof(BoxCollider2D), typeof(CameraLockArea));
+                spawnedObjects.Add(arenaGo);
+                arenaGo.transform.position = new Vector3(47f, 9f, 0f);
+                BoxCollider2D box = arenaGo.GetComponent<BoxCollider2D>();
+                box.isTrigger = true;
+                box.size = new Vector2(35f, 18f);
+                CameraLockArea arenaLock = arenaGo.GetComponent<CameraLockArea>();
+                arenaLock.SetMaxPriority(true);
+                arenaLock.SetLockYToCenter(true);
+                arenaLock.SetCameraDistanceZOverride(true, -12.85f);
+
+                camCtrl.RegisterArea(arenaLock);
+                yield return new WaitForSeconds(0.95f);
+
+                Assert.Less(camCtrl.ActiveCameraDistanceZ, -12.6f, "Boss arena lock must smoothly zoom camera out toward -12.85.");
+                Assert.Less(camCtrl.transform.position.z, -12.6f);
+
+                camCtrl.UnregisterArea(arenaLock);
+                yield return new WaitForSeconds(0.95f);
+
+                Assert.AreEqual(-11.8f, camCtrl.ActiveCameraDistanceZ, 0.12f, "Exiting boss arena must restore default camera Z -11.8.");
+                Assert.AreEqual(-11.8f, camCtrl.transform.position.z, 0.12f);
+            }
+            finally
+            {
+                camCtrl.ClearAreasOnUnload();
+                typeof(CameraController).GetField("target", flags).SetValue(camCtrl, prevTarget);
+                typeof(CameraController).GetField("targetRb", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Rigidbody2D>(true) : null);
+                typeof(CameraController).GetField("player", flags).SetValue(camCtrl, prevTarget != null ? prevTarget.GetComponentInParent<Player>(true) : null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SuperDash_KillsWeakEnemyWithoutInterrupt_AndToughEnemyTriggersHurtState()
+        {
+            CreateGroundFloor(new Vector2(20f, -2f), new Vector2(80f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            Assert.AreEqual(30f, player.astralSurgeSpeed, 0.01f, "SuperDash speed must match export_alt 30 u/s.");
+            Assert.AreEqual(10f, player.astralSurgeDamage, 0.01f);
+
+            GameObject turfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Turfback.prefab");
+            Assert.IsNotNull(turfPrefab, "Enemy_Turfback.prefab must exist.");
+
+            // Part A: Weak enemy (8 HP <= 10 SuperDash damage) must die on contact without hurting or interrupting SuperDash.
+            GameObject weakGo = Object.Instantiate(turfPrefab, new Vector3(4.5f, 0f, 0f), Quaternion.identity);
+            spawnedObjects.Add(weakGo);
+            Enemy_Health weakHp = weakGo.GetComponent<Enemy_Health>();
+            Assert.IsNotNull(weakHp);
+            Assert.AreEqual(8f, weakHp.MaxHp, 0.01f);
+
+            player.SetFacing(FacingDirection.Right);
+            player.FinishedEnteringScene(player.astralSurgeState, setHazardRespawn: false);
+            Assert.AreSame(player.astralSurgeState, player.CurrentState);
+
+            yield return new WaitForSeconds(0.22f);
+
+            Assert.IsTrue(weakHp.IsDead, "SuperDash (10 dmg) must kill 8 HP Turfback cleanly.");
+            Assert.AreEqual(player.health.MaxMasks, player.health.CurrentMasks, "Killing weak enemy via SuperDash must deal 0 contact damage to Player.");
+            Assert.AreSame(player.astralSurgeState, player.CurrentState, "Killing weak enemy must not interrupt SuperDash flight.");
+
+            // Part B: Tough enemy (25 HP > 10 SuperDash damage) takes 10 damage, survives, and interrupts SuperDash into HurtState.
+            GameObject toughGo = Object.Instantiate(turfPrefab, new Vector3(player.transform.position.x + 4.5f, 0f, 0f), Quaternion.identity);
+            spawnedObjects.Add(toughGo);
+            Enemy_Health toughHp = toughGo.GetComponent<Enemy_Health>();
+            toughHp.InitializeDefaultHp(25f);
+
+            yield return new WaitForSeconds(0.25f);
+
+            Assert.IsFalse(toughHp.IsDead, "25 HP enemy must survive 10 SuperDash damage.");
+            Assert.AreEqual(15f, toughHp.CurrentHp, 0.01f, "Tough enemy must still take 10 SuperDash damage.");
+            Assert.AreEqual(player.health.MaxMasks - 1, player.health.CurrentMasks, "Surviving enemy must deal contact damage to Player.");
+            Assert.AreSame(player.hurtState, player.CurrentState, "Contact damage during SuperDash must transition Player to hurtState.");
+        }
+
+        [UnityTest]
+        public IEnumerator GaleStep_And_BladeArts_RestoreDefaultGravityScaleOnExit()
+        {
+            CreateGroundFloor(new Vector2(0f, -2f), new Vector2(30f, 1.5f));
+            Player player = SpawnPlayer(new Vector3(0f, 0f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            player.rb.gravityScale = 0f;
+            player.FinishedEnteringScene(player.galeStepState, setHazardRespawn: false);
+            yield return new WaitForSeconds(player.galeStepDuration + 0.08f);
+            Assert.AreEqual(player.defaultGravityScale, player.rb.gravityScale, 0.001f,
+                "GaleStep must restore defaultGravityScale even if entered from a zero-gravity state.");
+
+            player.rb.gravityScale = 0f;
+            player.FinishedEnteringScene(player.sunderSlashState, setHazardRespawn: false);
+            yield return new WaitForSeconds(0.45f);
+            Assert.AreEqual(player.defaultGravityScale, player.rb.gravityScale, 0.001f,
+                "SunderSlash must restore defaultGravityScale on exit.");
         }
 
         private void PrepareCoreTransitionTest(out SceneTransitionManager manager, out Player player)

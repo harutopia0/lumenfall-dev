@@ -25,7 +25,10 @@ public abstract class EntityState
 
     public virtual void Enter()
     {
-        anim.SetBool(animBoolName, true);
+        if (anim != null && !string.IsNullOrEmpty(animBoolName))
+        {
+            anim.SetBool(animBoolName, true);
+        }
         triggerCalled = false;
     }
 
@@ -38,7 +41,10 @@ public abstract class EntityState
 
     public virtual void Exit()
     {
-        anim.SetBool(animBoolName, false);
+        if (anim != null && !string.IsNullOrEmpty(animBoolName))
+        {
+            anim.SetBool(animBoolName, false);
+        }
     }
 
     public void AnimationTrigger()

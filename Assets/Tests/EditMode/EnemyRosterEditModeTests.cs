@@ -161,7 +161,7 @@ namespace Lumenfall.Tests.EditMode
         [Test]
         public void Glowcap02_HasNoMissingPrefabs_And_TestEnemyRosterSceneExists()
         {
-            Assert.IsTrue(File.Exists("Assets/Scenes/Test_EnemyRoster.unity"), "Test_EnemyRoster.unity missing");
+            Assert.IsTrue(File.Exists("Assets/Scenes/Tests/Test_EnemyRoster.unity"), "Test_EnemyRoster.unity missing");
             Assert.IsFalse(File.Exists("Assets/Scripts/Editor/EnemyRosterBuilder.cs"), "EnemyRosterBuilder.cs must be deleted (no MenuItem/runtime builder)");
 
             AnimatorController ringCtrl = AssetDatabase.LoadAssetAtPath<AnimatorController>("Assets/Animations/AnimatorControllers/Enemies/Ringfall_Ring.controller");
@@ -173,7 +173,7 @@ namespace Lumenfall.Tests.EditMode
             Assert.Contains("impact1", anyConds, "Ringfall_Ring.controller missing AnyState -> impact1");
             Assert.Contains("impact2", anyConds, "Ringfall_Ring.controller missing AnyState -> impact2");
 
-            Scene testSc = EditorSceneManager.OpenScene("Assets/Scenes/Test_EnemyRoster.unity", OpenSceneMode.Single);
+            Scene testSc = EditorSceneManager.OpenScene("Assets/Scenes/Tests/Test_EnemyRoster.unity", OpenSceneMode.Single);
             var renderers = Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include);
             Assert.Greater(renderers.Length, 10, "Test_EnemyRoster should have visible floor/wall/gate SpriteRenderers");
             Assert.IsNotNull(GameObject.Find("Spawn_Default"), "Test_EnemyRoster must have Spawn_Default");

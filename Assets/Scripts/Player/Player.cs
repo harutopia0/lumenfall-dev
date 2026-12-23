@@ -23,11 +23,17 @@ public class Player : Entity
     /// <summary>Gets the player VFX coordinator component.</summary>
     public Player_VFX playerVfx { get; private set; }
 
+    /// <summary>Gets the shared entity flash/invulnerability-pulse VFX component.</summary>
+    public Entity_VFX entityVfx { get; private set; }
+
     /// <summary>Gets the player audio coordinator component.</summary>
     public Player_Audio playerAudio { get; private set; }
 
     /// <summary>Gets the player spells coordinator component.</summary>
     public Player_Spells spells { get; private set; }
+
+    /// <summary>Gets the player Blade Arts (Nail Arts) charge and hitbox coordinator.</summary>
+    public Player_BladeArts bladeArts { get; private set; }
 
     /// <summary>Idle grounded state.</summary>
     public Player_IdleState idleState { get; private set; }
@@ -55,6 +61,15 @@ public class Player : Entity
 
     /// <summary>Briar Grip wall-cling outward Glimmer Blade slash state.</summary>
     public Player_BriarWallSlashState briarWallSlashState { get; private set; }
+
+    /// <summary>Charged Sunder Slash (Great Slash) Blade Art state.</summary>
+    public Player_SunderSlashState sunderSlashState { get; private set; }
+
+    /// <summary>Charged Gale Rend (Dash Slash) Blade Art state.</summary>
+    public Player_GaleRendState galeRendState { get; private set; }
+
+    /// <summary>Charged Tempest Whirl (Cyclone Slash) Blade Art state.</summary>
+    public Player_TempestWhirlState tempestWhirlState { get; private set; }
 
     /// <summary>Terminal player death state.</summary>
     public Player_DeadState deadState { get; private set; }
@@ -134,8 +149,12 @@ public class Player : Entity
     /// <summary>Temporary input lock during main boss encounter roars.</summary>
     public Player_RoarLockState roarLockState { get; private set; }
 
+    /// <summary>Ability acquire sequence state playing modded animations and orb absorption.</summary>
+    public Player_AbilityAcquireState abilityAcquireState { get; private set; }
+
     public bool IsInSceneTransition => stateMachine != null && stateMachine.currentState == sceneTransitionState;
     public bool IsSittingOnBench => stateMachine != null && stateMachine.currentState == restBenchState;
+    public bool IsAcquiringAbility => stateMachine != null && stateMachine.currentState == abilityAcquireState;
     public bool IsHurt => stateMachine != null && stateMachine.currentState == hurtState;
     public bool IsDead => stateMachine != null && stateMachine.currentState == deadState;
     public bool IsGaleStepping => stateMachine != null && stateMachine.currentState == galeStepState;
@@ -145,6 +164,9 @@ public class Player : Entity
     public bool IsStarfallPlunging => stateMachine != null && stateMachine.currentState == starfallPlungeState;
     public bool IsBriarClinging => stateMachine != null && stateMachine.currentState == briarClingState;
     public bool IsBriarWallSlashing => stateMachine != null && stateMachine.currentState == briarWallSlashState;
+    public bool IsSlashing => stateMachine != null && stateMachine.currentState == bladeSlashState;
+    public bool IsUsingBladeArt => stateMachine != null && (stateMachine.currentState == sunderSlashState || stateMachine.currentState == galeRendState || stateMachine.currentState == tempestWhirlState);
+    public bool IsCastingOrMending => stateMachine != null && (stateMachine.currentState == lumenBoltState || stateMachine.currentState == astralWailState || stateMachine.currentState == starfallAnticState || stateMachine.currentState == starfallLandState || stateMachine.currentState == lumenMendChargeState || stateMachine.currentState == lumenMendGetState || stateMachine.currentState == lumenMendGetOnceState || stateMachine.currentState == lumenMendEndState);
     public Player_BladeSlashController bladeSlash { get; private set; }
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
@@ -155,6 +177,26 @@ public class Player : Entity
     public bool NearBench { get; private set; }
     public RestBench CurrentBench { get; private set; }
     public TransitionPoint CurrentDoor { get; private set; }
+    public IWorldInteractable CurrentInteractable { get; private set; }
+
+    [Header("Ability Acquire")]
+    [SerializeField] private AbilityCatalogSO abilityCatalog;
+    [SerializeField] private GameObject spellGetOrbVfxPrefab;
+    [SerializeField] private GameObject itemGetBurstVfxPrefab;
+    [SerializeField] private SoundCue acquireNormalStartCue;
+    [SerializeField] private SoundCue acquireSpellStartCue;
+    [SerializeField] private SoundCue acquireShadowStartCue;
+    [SerializeField] private SoundCue acquireOrbPickupCue;
+    [SerializeField] private SoundCue acquireFinalBoomCue;
+
+    public AbilityCatalogSO AbilityCatalog => abilityCatalog;
+    public GameObject SpellGetOrbVfxPrefab => spellGetOrbVfxPrefab;
+    public GameObject ItemGetBurstVfxPrefab => itemGetBurstVfxPrefab;
+    public SoundCue AcquireNormalStartCue => acquireNormalStartCue;
+    public SoundCue AcquireSpellStartCue => acquireSpellStartCue;
+    public SoundCue AcquireShadowStartCue => acquireShadowStartCue;
+    public SoundCue AcquireOrbPickupCue => acquireOrbPickupCue;
+    public SoundCue AcquireFinalBoomCue => acquireFinalBoomCue;
 
     /// <summary>
     /// Maximum horizontal walking speed.
@@ -168,8 +210,18 @@ public class Player : Entity
     /// <summary>Velocity multiplier applied when jump input is released early.</summary>
     public float jumpCutMultiplier = 0.5f;
 
-    /// <summary>Gravity scale multiplier applied while falling downward.</summary>
-    public float fallGravityMultiplier = 1.4f;
+    /// <summary>Gravity scale multiplier applied while falling downward (1.0 matches export_alt symmetric gravity).</summary>
+    public float fallGravityMultiplier = 1f;
+
+    [Header("Step-Hold Jump (export_alt Parity)")]
+    /// <summary>Constant upward velocity held while jump button remains pressed.</summary>
+    public float jumpHoldSpeed = 16.65f;
+
+    /// <summary>Maximum duration in seconds for holding upward jump velocity (10 fixed steps @ 50Hz = 0.20s).</summary>
+    public float jumpHoldDuration = 0.20f;
+
+    /// <summary>Minimum jump hold duration in seconds before early release cuts velocity to 0 (4 steps @ 50Hz).</summary>
+    public float jumpMinHoldDuration = 0.08f;
 
     /// <summary>Grace duration after leaving ground when jump remains available.</summary>
     public float coyoteTime = 0.1f;
@@ -183,6 +235,12 @@ public class Player : Entity
     /// <summary>Gets or sets remaining buffered jump timer in seconds.</summary>
     public float jumpBufferTimer { get; set; }
 
+    /// <summary>Pre-ready dash input buffer window in seconds (10 steps @ 50Hz = 0.20s export_alt DASH_QUEUE_STEPS).</summary>
+    public float dashBufferTime = 0.20f;
+
+    /// <summary>Gets or sets remaining buffered dash timer in seconds.</summary>
+    public float dashBufferTimer { get; set; }
+
     [Header("Hard Landing Details")]
     /// <summary>Continuous falling duration in seconds before triggering hard-landing effects and recovery.</summary>
     public float bigFallTime = 1.1f;
@@ -193,11 +251,90 @@ public class Player : Entity
     /// <summary>Maximum downward fall speed clamp.</summary>
     public float maxFallSpeed = 20f;
 
-    [Tooltip("Continuous camera rumble trauma intensity active while falling past bigFallTime.")]
-    [SerializeField] private float fallRumbleIntensity = 0.25f;
+    [Tooltip("Continuous camera rumble extent active while falling past bigFallTime (0.015 matches export_alt RumblingFall).")]
+    [SerializeField] private float fallRumbleIntensity = 0.015f;
 
     /// <summary>Gets accumulated continuous falling duration in seconds.</summary>
     public float fallTimer { get; private set; }
+
+    [Header("Look Up / Down (export_alt Parity)")]
+    [Tooltip("Hold duration in seconds before idle look-up/down animation begins (0.25s matches export_alt LOOK_ANIM_DELAY).")]
+    public float lookAnimDelay = 0.25f;
+
+    [Tooltip("Hold duration in seconds before camera look-up/down pan begins (0.85s matches export_alt LOOK_DELAY).")]
+    public float lookCameraDelay = 0.85f;
+
+    public bool IsLookingUp { get; private set; }
+    public bool IsLookingDown { get; private set; }
+    public bool IsLookingUpAnim { get; private set; }
+    public bool IsLookingDownAnim { get; private set; }
+    private float lookDelayTimer;
+
+    /// <summary>Advances idle look-up / look-down timers matching <c>export_alt</c> <c>HeroController</c>.</summary>
+    public void UpdateIdleLook(float deltaTime)
+    {
+        if (IsInputIgnored || !groundDetected || Mathf.Abs(moveInput.x) > 0.1f)
+        {
+            ResetLook();
+            return;
+        }
+
+        if (moveInput.y > 0.5f)
+        {
+            if (IsLookingDown || IsLookingDownAnim)
+            {
+                lookDelayTimer = 0f;
+            }
+
+            IsLookingDown = false;
+            IsLookingDownAnim = false;
+            lookDelayTimer += deltaTime;
+            IsLookingUpAnim = lookDelayTimer >= lookAnimDelay;
+            IsLookingUp = lookDelayTimer >= lookCameraDelay;
+            if (anim != null)
+            {
+                anim.SetBool("lookUp", IsLookingUpAnim);
+                anim.SetBool("lookDown", false);
+            }
+        }
+        else if (moveInput.y < -0.5f)
+        {
+            if (IsLookingUp || IsLookingUpAnim)
+            {
+                lookDelayTimer = 0f;
+            }
+
+            IsLookingUp = false;
+            IsLookingUpAnim = false;
+            lookDelayTimer += deltaTime;
+            IsLookingDownAnim = lookDelayTimer >= lookAnimDelay;
+            IsLookingDown = lookDelayTimer >= lookCameraDelay;
+            if (anim != null)
+            {
+                anim.SetBool("lookDown", IsLookingDownAnim);
+                anim.SetBool("lookUp", false);
+            }
+        }
+        else
+        {
+            ResetLook();
+        }
+    }
+
+    /// <summary>Clears active look-up / look-down flags, timer, and Animator booleans.</summary>
+    public void ResetLook()
+    {
+        IsLookingUp = false;
+        IsLookingDown = false;
+        IsLookingUpAnim = false;
+        IsLookingDownAnim = false;
+        lookDelayTimer = 0f;
+        if (anim != null)
+        {
+            anim.SetBool("lookUp", false);
+            anim.SetBool("lookDown", false);
+        }
+    }
 
     [Header("Opening Intro")]
     [Tooltip("Delay in seconds the player remains lying motionless after the first gameplay input before waking up (default 27/18s = 1.5s).")]
@@ -260,13 +397,25 @@ public class Player : Entity
     [FormerlySerializedAs("wallJumpPushOffDuration")]
     public float briarLeapPushOffDuration = 0.16f;
 
-    /// <summary>Maximum downward speed during normal Briar Cling.</summary>
+    /// <summary>Maximum downward speed during normal Briar Cling (8.0 matches export_alt WALLSLIDE_SPEED).</summary>
     [FormerlySerializedAs("wallSlideSpeed")]
-    public float briarClingSpeed = 4.5f;
+    public float briarClingSpeed = 8f;
 
     /// <summary>Maximum downward speed when holding down during Briar Cling.</summary>
     [FormerlySerializedAs("wallSlideFastSpeed")]
     public float briarClingFastSpeed = 12f;
+
+    /// <summary>Delay in seconds holding away from wall before detaching (3 steps @ 50Hz = 0.06s export_alt WALL_STICKY_STEPS).</summary>
+    public float wallStickyDuration = 0.06f;
+
+    /// <summary>Initial horizontal kick-off speed away from wall (16.0 matches export_alt WJ_KICKOFF_SPEED).</summary>
+    public float wallJumpKickoffSpeed = 16f;
+
+    /// <summary>Total horizontal wall-jump deceleration lock duration (10 steps @ 50Hz = 0.20s export_alt WJLOCK_STEPS_LONG).</summary>
+    public float wallJumpLockDuration = 0.20f;
+
+    /// <summary>Minimum wall-jump lock duration before pressing back unlocks steering early (5 steps @ 50Hz = 0.10s export_alt WJLOCK_STEPS_SHORT).</summary>
+    public float wallJumpShortLockDuration = 0.10f;
 
     /// <summary>
     /// Initial vertical upward velocity for Seraph Wings double jump.
@@ -274,6 +423,15 @@ public class Player : Entity
     [Header("Seraph Wings Details")]
     [FormerlySerializedAs("doubleJumpForce")]
     public float seraphJumpForce = 21f;
+
+    /// <summary>Initial wing-flap startup delay in seconds before double-jump thrust fires (3 steps @ 50Hz = 0.06s).</summary>
+    public float seraphJumpStartupDuration = 0.06f;
+
+    /// <summary>Upward velocity held during Seraph Wings thrust (16.65 * 1.1 = 18.315 export_alt DoubleJump).</summary>
+    public float seraphJumpHoldSpeed = 18.315f;
+
+    /// <summary>Duration of upward Seraph Wings thrust hold in seconds (6 steps @ 50Hz = 0.12s).</summary>
+    public float seraphJumpHoldDuration = 0.12f;
 
     /// <summary>Gets or sets whether mid-air Seraph Wings double jump is currently available.</summary>
     public bool canSeraphJump { get; set; } = true;
@@ -283,7 +441,7 @@ public class Player : Entity
     /// </summary>
     [Header("Astral Surge Details")]
     [FormerlySerializedAs("superDashSpeed")]
-    public float astralSurgeSpeed = 24f;
+    public float astralSurgeSpeed = 30f;
 
     /// <summary>Required hold duration in seconds to complete Astral Surge charge.</summary>
     [FormerlySerializedAs("superDashChargeTime")]
@@ -295,11 +453,11 @@ public class Player : Entity
 
     /// <summary>Overlap hitbox size for Astral Surge contact damage.</summary>
     [FormerlySerializedAs("superDashHitboxSize")]
-    public Vector2 astralSurgeHitboxSize = new Vector2(1.5f, 1.17f);
+    public Vector2 astralSurgeHitboxSize = new Vector2(2.1f, 2.0f);
 
     /// <summary>Overlap hitbox offset relative to player center (X flipped by launch direction).</summary>
     [FormerlySerializedAs("superDashHitboxOffset")]
-    public Vector2 astralSurgeHitboxOffset = new Vector2(0f, -0.35f);
+    public Vector2 astralSurgeHitboxOffset = new Vector2(0.45f, -0.27f);
 
     /// <summary>Enemy layer mask damaged during Astral Surge flight.</summary>
     [FormerlySerializedAs("superDashWhatIsEnemy")]
@@ -360,6 +518,75 @@ public class Player : Entity
     private Collider2D mainCollider;
     private readonly Collider2D[] hardLandCheckBuffer = new Collider2D[4];
     private bool isFallRumbleActive;
+    private float pogoBounceTimer;
+    private float pogoBounceSpeed;
+    private int horizontalRecoilDir;
+    private float horizontalRecoilSpeed;
+    private int horizontalRecoilStepsRemaining;
+
+    public int PendingHurtRecoilDir { get; private set; } = 1;
+    public float PendingHurtFreezeDuration { get; private set; } = 0.25f;
+    public Vector2 PendingHurtRecoilVelocity { get; private set; } = new Vector2(11.5f, 4.5f);
+    public float PendingHurtRecoilDuration { get; private set; } = 0.16f;
+    public bool IsPogoBouncing => pogoBounceTimer > 0f;
+    public bool IsHorizontalRecoiling => horizontalRecoilDir != 0 && horizontalRecoilStepsRemaining > 0;
+
+    /// <summary>Starts sustained <c>export_alt</c> horizontal melee/tink recoil for <paramref name="steps"/> fixed steps.</summary>
+    public void BeginHorizontalRecoil(int awayDir, float speed, int steps = 8)
+    {
+        if (IsHorizontalRecoiling || IsHurt || IsDead || IsInSceneTransition) return;
+
+        if (IsGaleStepping && stateMachine != null)
+        {
+            stateMachine.ChangeState(groundDetected ? (EntityState)idleState : fallState);
+        }
+
+        horizontalRecoilDir = awayDir >= 0 ? 1 : -1;
+        horizontalRecoilSpeed = Mathf.Abs(speed);
+        horizontalRecoilStepsRemaining = Mathf.Max(1, steps);
+
+        if (rb != null)
+        {
+            rb.linearVelocity = new Vector2(horizontalRecoilDir * horizontalRecoilSpeed, rb.linearVelocity.y);
+        }
+    }
+
+    /// <summary>Cancels any active horizontal melee/tink recoil immediately.</summary>
+    public void CancelHorizontalRecoil()
+    {
+        horizontalRecoilDir = 0;
+        horizontalRecoilSpeed = 0f;
+        horizontalRecoilStepsRemaining = 0;
+    }
+
+    /// <summary>Stores parameters for the 2-phase <c>export_alt</c> hurt freeze and recoil sequence.</summary>
+    public void PrepareHurtRecoil(int awayDir, float freezeDuration, Vector2 recoilVelocity, float recoilDuration)
+    {
+        PendingHurtRecoilDir = awayDir >= 0 ? 1 : -1;
+        PendingHurtFreezeDuration = freezeDuration;
+        PendingHurtRecoilVelocity = recoilVelocity;
+        PendingHurtRecoilDuration = recoilDuration;
+    }
+
+    /// <summary>Starts a sustained <c>export_alt</c> pogo bounce holding upward velocity for <paramref name="duration"/> seconds.</summary>
+    public void BeginPogoBounce(float speed, float duration)
+    {
+        canAirGaleStep = true;
+        canSeraphJump = true;
+        ResetFallTimer();
+        pogoBounceSpeed = speed;
+        pogoBounceTimer = Mathf.Max(0f, duration);
+        if (rb != null)
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, speed);
+        }
+    }
+
+    /// <summary>Cancels any active sustained pogo bounce timer.</summary>
+    public void CancelPogoBounce()
+    {
+        pogoBounceTimer = 0f;
+    }
 
     /// <summary>
     /// Gets the last recorded safe hazard respawn coordinate (updated by <see cref="HazardRespawnTrigger"/> and room entry gates).
@@ -388,9 +615,11 @@ public class Player : Entity
         lumen = GetComponent<Player_Lumen>();
         abilities = GetComponent<Player_Abilities>();
         playerVfx = GetComponent<Player_VFX>();
+        entityVfx = GetComponent<Entity_VFX>();
         playerAudio = GetComponent<Player_Audio>();
         spells = GetComponent<Player_Spells>();
         bladeSlash = GetComponent<Player_BladeSlashController>();
+        bladeArts = GetComponent<Player_BladeArts>();
         mainCollider = GetComponent<Collider2D>();
         defaultGravityScale = rb.gravityScale;
 
@@ -408,6 +637,9 @@ public class Player : Entity
         galeStepState = new Player_GaleStepState(this, stateMachine, "galeStep");
         bladeSlashState = new Player_BladeSlashState(this, stateMachine, "bladeSlash");
         briarWallSlashState = new Player_BriarWallSlashState(this, stateMachine, "briarWallSlash");
+        sunderSlashState = new Player_SunderSlashState(this, stateMachine, "sunderSlash");
+        galeRendState = new Player_GaleRendState(this, stateMachine, "galeRend");
+        tempestWhirlState = new Player_TempestWhirlState(this, stateMachine, string.Empty);
         deadState = new Player_DeadState(this, stateMachine, "dead");
         galeStepToIdleState = new Player_GaleStepToIdleState(this, stateMachine, "galeStepToIdle");
         landState = new Player_LandState(this, stateMachine, "land");
@@ -434,6 +666,7 @@ public class Player : Entity
         sceneTransitionState = new Player_SceneTransitionState(this, stateMachine, string.Empty);
         restBenchState = new Player_RestBenchState(this, stateMachine, string.Empty);
         roarLockState = new Player_RoarLockState(this, stateMachine, "idle");
+        abilityAcquireState = new Player_AbilityAcquireState(this, stateMachine, string.Empty);
     }
 
     /// <summary>
@@ -451,20 +684,84 @@ public class Player : Entity
         else
             coyoteTimer -= Time.deltaTime;
 
-        if (!IsInputIgnored && input.Player.Jump.WasPressedThisFrame())
+        if (!IsInputIgnored && !IsHurt && input.Player.Jump.WasPressedThisFrame())
             jumpBufferTimer = jumpBufferTime;
         else
             jumpBufferTimer -= Time.deltaTime;
+
+        if (!IsInputIgnored && !IsHurt && input.Player.Dash.WasPressedThisFrame())
+            dashBufferTimer = dashBufferTime;
+        else
+            dashBufferTimer -= Time.deltaTime;
 
         if (!IsInputIgnored && input.Player.Attack.WasPressedThisFrame() && CanBufferAttackInCurrentState())
             bladeSlash?.QueueAttackBuffer();
         else
             bladeSlash?.TickAttackBuffer(Time.deltaTime);
 
+        if (bladeArts != null && input != null && input.Player.enabled)
+        {
+            bladeArts.TickCharge(Time.deltaTime, input.Player.Attack.IsPressed(), IsGaleStepping);
+        }
+
         UpdateFallTimer();
         UpdateFallEffects();
 
         base.Update();
+    }
+
+    protected override void FixedUpdate()
+    {
+        base.FixedUpdate();
+
+        if (horizontalRecoilDir != 0)
+        {
+            if (IsGaleStepping || IsBriarClinging || IsHurt || IsInSceneTransition || IsDead || IsAstralSurging)
+            {
+                CancelHorizontalRecoil();
+            }
+            else if (horizontalRecoilStepsRemaining > 0)
+            {
+                horizontalRecoilStepsRemaining--;
+                if (rb != null)
+                {
+                    float targetVx = horizontalRecoilDir * horizontalRecoilSpeed;
+                    float currentVx = rb.linearVelocity.x;
+                    float nextVx = horizontalRecoilDir < 0
+                        ? (currentVx > targetVx ? targetVx : currentVx - horizontalRecoilSpeed)
+                        : (currentVx < targetVx ? targetVx : currentVx + horizontalRecoilSpeed);
+                    rb.linearVelocity = new Vector2(nextVx, rb.linearVelocity.y);
+                }
+
+                if (horizontalRecoilStepsRemaining <= 0)
+                {
+                    CancelHorizontalRecoil();
+                }
+            }
+        }
+
+        if (pogoBounceTimer > 0f)
+        {
+            if ((groundDetected && rb != null && rb.linearVelocity.y <= 0.1f) || IsGaleStepping || IsBriarClinging || IsHurt || IsInSceneTransition || IsDead)
+            {
+                pogoBounceTimer = 0f;
+            }
+            else
+            {
+                pogoBounceTimer -= Time.fixedDeltaTime;
+                if (rb != null)
+                {
+                    if (pogoBounceTimer <= 0f)
+                    {
+                        rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
+                    }
+                    else
+                    {
+                        rb.linearVelocity = new Vector2(rb.linearVelocity.x, pogoBounceSpeed);
+                    }
+                }
+            }
+        }
     }
 
     private void UpdateFallTimer()
@@ -514,9 +811,14 @@ public class Player : Entity
             && current != restBenchState
             && current != wakeUpGroundState
             && current != spikeHitState
+            && current != hurtState
             && current != hazardRespawnState
             && current != hardLandState
-            && current != roarLockState;
+            && current != roarLockState
+            && current != abilityAcquireState
+            && current != sunderSlashState
+            && current != galeRendState
+            && current != tempestWhirlState;
     }
 
     /// <summary>Returns <c>true</c> when the blade attack cooldown has elapsed.</summary>
@@ -677,6 +979,41 @@ public class Player : Entity
         }
     }
 
+    public void SetNearInteractable(bool isNear, IWorldInteractable interactable)
+    {
+        if (isNear)
+        {
+            if (CurrentInteractable == null || (interactable != null && interactable.InteractionPriority >= CurrentInteractable.InteractionPriority))
+            {
+                CurrentInteractable = interactable;
+            }
+        }
+        else if (CurrentInteractable == interactable)
+        {
+            CurrentInteractable = null;
+        }
+    }
+
+    /// <summary>
+    /// Starts the modded ability-acquire animation, orb burst, unlock, and popup sequence.
+    /// </summary>
+    public bool BeginAbilityAcquire(
+        AbilityId abilityId,
+        AbilityDisplayData displayData,
+        Vector3 pickupOrigin,
+        System.Action onUnlocked = null,
+        bool skipPopupForTest = false,
+        float playbackSpeedMultiplier = 1f)
+    {
+        if (abilityAcquireState == null || stateMachine == null || IsDead || IsInSceneTransition) return false;
+        if (abilityId == AbilityId.None) return false;
+
+        abilityAcquireState.Configure(abilityId, displayData, pickupOrigin, onUnlocked, skipPopupForTest, playbackSpeedMultiplier);
+        stateMachine.canChangeState = true;
+        stateMachine.ChangeState(abilityAcquireState);
+        return true;
+    }
+
     /// <summary>
     /// Ignores player ability/jump/dash inputs without disabling the input asset,
     /// allowing held directional movement to remain readable across scene transitions.
@@ -684,6 +1021,21 @@ public class Player : Entity
     public void SetInputIgnored(bool ignored)
     {
         IsInputIgnored = ignored;
+    }
+
+    /// <summary>
+    /// Clears buffered jump/dash/attack inputs and re-reads current directional movement
+    /// so post-popup or post-cutscene transitions never suffer stuck or leaked keys.
+    /// </summary>
+    public void ResyncMovementInputAndClearBuffers()
+    {
+        jumpBufferTimer = 0f;
+        dashBufferTimer = 0f;
+        bladeSlash?.TickAttackBuffer(10f);
+        bladeArts?.CancelCharge();
+        moveInput = (input != null && input.Player.enabled)
+            ? input.Player.Movement.ReadValue<Vector2>()
+            : Vector2.zero;
     }
 
     /// <summary>
@@ -702,6 +1054,8 @@ public class Player : Entity
 
         jumpBufferTimer = 0f;
         coyoteTimer = 0f;
+        ResetLook();
+        CancelHorizontalRecoil();
         SetInputIgnored(true);
         playerAudio?.SetFallingLoop(false);
         ClearFallRumble();
@@ -805,6 +1159,27 @@ public class Player : Entity
         stateMachine.ChangeState(restBenchState);
     }
 
+    public void EnterSunderSlash()
+    {
+        if (stateMachine == null || sunderSlashState == null) return;
+        bladeSlash?.ClearAttackBuffer();
+        stateMachine.ChangeState(sunderSlashState);
+    }
+
+    public void EnterGaleRend()
+    {
+        if (stateMachine == null || galeRendState == null) return;
+        bladeSlash?.ClearAttackBuffer();
+        stateMachine.ChangeState(galeRendState);
+    }
+
+    public void EnterTempestWhirl()
+    {
+        if (stateMachine == null || tempestWhirlState == null) return;
+        bladeSlash?.ClearAttackBuffer();
+        stateMachine.ChangeState(tempestWhirlState);
+    }
+
     /// <summary>
     /// Raycasts downward from (<paramref name="x"/>, <paramref name="startY"/>) against <see cref="Entity.whatIsGround"/>
     /// and returns the root Y coordinate that places the collider's feet flush on the floor.
@@ -851,13 +1226,17 @@ public class Player : Entity
         NearBench = false;
         CurrentBench = null;
         CurrentDoor = null;
+        CurrentInteractable = null;
 
         umbralVeilTimer = 0f;
         galeStepState?.RestoreCollisionSafety();
         playerVfx?.StopUmbralVeilRechargeVfx();
         playerVfx?.SetUmbralVeilParticles(false);
+        bladeArts?.CancelCharge();
         playerAudio?.StopAllLoops();
         ClearFallRumble();
+        ResetLook();
+        CancelHorizontalRecoil();
         ResetKnockback();
         ResetFallTimer();
         ClearBufferedInputs();
@@ -981,6 +1360,8 @@ public class Player : Entity
         galeStepState?.RestoreCollisionSafety();
         playerVfx?.StopUmbralVeilRechargeVfx();
         playerVfx?.SetUmbralVeilParticles(false);
+        ResetLook();
+        CancelHorizontalRecoil();
         ResetKnockback();
         playerAudio?.StopAllLoops();
 
@@ -1030,6 +1411,7 @@ public class Player : Entity
         {
             anim.speed = 1f;
         }
+        ResetLook();
 
         wakeUpGroundState?.CleanupOnDisable();
         galeStepState?.RestoreCollisionSafety();
@@ -1061,6 +1443,7 @@ public class Player : Entity
             return;
         }
 
+        ResetLook();
         roarLockState.Configure(evt.SourcePosition, evt.Duration);
         stateMachine.ChangeState(roarLockState);
     }
@@ -1076,6 +1459,7 @@ public class Player : Entity
             return;
         }
 
+        ResetLook();
         stateMachine.ChangeState(hurtState);
     }
 

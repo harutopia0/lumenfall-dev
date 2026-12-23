@@ -20,7 +20,7 @@ public class Player_AstralSurgeBrakeState : PlayerState
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0f);
         stateTimer = player.astralSurgeBrakeMaxDuration;
 
-        EventBus.Publish(new CameraShakeEvent(player.astralSurgeBrakeCameraTrauma));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
         player.playerVfx.PlayAstralSurgeTrailEndVfx(player.transform.position, player.transform.rotation, player.facingDir);
         player.playerAudio?.PlayAstralSurgeBrake();
     }

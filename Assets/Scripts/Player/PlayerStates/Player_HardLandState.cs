@@ -32,7 +32,6 @@ public class Player_HardLandState : PlayerState
 
         player.playerVfx.PlayHardLandVfx(player.GetFeetPosition());
         player.playerAudio?.PlayHardLand();
-        EventBus.Publish(new CameraShakeEvent(0.45f));
     }
 
     /// <summary>

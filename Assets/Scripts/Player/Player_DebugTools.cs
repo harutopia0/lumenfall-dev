@@ -94,7 +94,8 @@ public class Player_DebugTools : MonoBehaviour
             new DebugHotkeyBinding(Key.F4, KeyCode.F4, HealOneMask),
             new DebugHotkeyBinding(Key.F5, KeyCode.F5, RevivePlayer),
             new DebugHotkeyBinding(Key.F6, KeyCode.F6, CompleteHudIntro),
-            new DebugHotkeyBinding(Key.F7, KeyCode.F7, ToggleAllAbilityUpgrades)
+            new DebugHotkeyBinding(Key.F7, KeyCode.F7, ToggleAllAbilityUpgrades),
+            new DebugHotkeyBinding(Key.F8, KeyCode.F8, ToggleBlademasterGrace)
 #else
             new DebugHotkeyBinding(KeyCode.F1, FillLumen),
             new DebugHotkeyBinding(KeyCode.F2, AddLumenStep),
@@ -102,7 +103,8 @@ public class Player_DebugTools : MonoBehaviour
             new DebugHotkeyBinding(KeyCode.F4, HealOneMask),
             new DebugHotkeyBinding(KeyCode.F5, RevivePlayer),
             new DebugHotkeyBinding(KeyCode.F6, CompleteHudIntro),
-            new DebugHotkeyBinding(KeyCode.F7, ToggleAllAbilityUpgrades)
+            new DebugHotkeyBinding(KeyCode.F7, ToggleAllAbilityUpgrades),
+            new DebugHotkeyBinding(KeyCode.F8, ToggleBlademasterGrace)
 #endif
         };
     }
@@ -147,6 +149,17 @@ public class Player_DebugTools : MonoBehaviour
     public void ToggleAllAbilityUpgrades()
     {
         abilities?.ToggleAllUpgrades();
+    }
+
+    /// <summary>
+    /// Toggles Blademaster's Grace (faster Blade Art charge 1.35s -> 0.75s) for debug playtesting.
+    /// </summary>
+    public void ToggleBlademasterGrace()
+    {
+        if (abilities == null) return;
+        bool next = !abilities.HasBlademasterGrace;
+        abilities.SetBlademasterGraceUnlocked(next);
+        Debug.Log($"[Player_Abilities] Blademaster's Grace {(next ? "ENABLED (0.75s)" : "DISABLED (1.35s)")}.");
     }
 
     /// <summary>

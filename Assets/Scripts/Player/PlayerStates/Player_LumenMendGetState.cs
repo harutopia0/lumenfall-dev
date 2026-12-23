@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Loops subsequent Focus mask heals while the Focus button stays held, draining SOUL progressively per cycle.
@@ -71,7 +72,9 @@ public class Player_LumenMendGetState : Player_LumenMendState
 
         player.health.Heal(1);
         player.playerAudio?.PlayLumenMendHeal();
+        player.entityVfx?.PlayHealFlash();
         player.playerVfx.PlayLumenMendBurstVfx(player.transform.position);
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
         player.playerVfx.SetLumenMendCharging(false);
 
         if (input.Player.Focus.IsPressed() && player.health.CanHeal() && HasEnoughLumenForFullCost())

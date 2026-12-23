@@ -34,15 +34,18 @@ public class Entity_Combat : MonoBehaviour
     [SerializeField] private Vector2 boxSizeDown;
 
     [Header("Pogo Mechanics")]
-    [SerializeField] private float pogoBounceForce = 13f;
+    [SerializeField] private float pogoBounceForce = 12f;
+    [SerializeField] private float pogoBounceDuration = 0.25f;
 
     [Header("Target detection")]
     [SerializeField] private LayerMask whatIsTarget;
     [SerializeField] private LayerMask whatIsPogoable;
+    [SerializeField] private LayerMask whatIsBreakable;
 
     [Header("Recoil on Hit")]
-    [SerializeField] private Vector2 recoilPower = new Vector2(8.25f, 0f);
-    [SerializeField] private float recoilDuration = 0.1f;
+    [SerializeField] private Vector2 recoilPower = new Vector2(3.75f, 0f);
+    [SerializeField] private float recoilDuration = 0.16f;
+    [SerializeField] private int recoilSteps = 8;
 
     [Header("Hit Event Config")]
     [Tooltip("Blend factor between closest surface contact point (0) and collider center (1) for hit impact VFX.")]
@@ -58,8 +61,10 @@ public class Entity_Combat : MonoBehaviour
     private Collider2D mainCollider;
     private Coroutine terrainCheckCo;
     private readonly Collider2D[] spikeOverlapBuffer = new Collider2D[8];
+    private readonly Collider2D[] breakableOverlapBuffer = new Collider2D[8];
     private readonly RaycastHit2D[] terrainCastBuffer = new RaycastHit2D[8];
     private readonly HashSet<Collider2D> hitTargetsThisSwing = new HashSet<Collider2D>();
+    private readonly HashSet<IBreakable> hitBreakablesThisSwing = new HashSet<IBreakable>();
     private bool slashWindowActive;
     private bool slashWindowArmed;
     private bool hasEvaluatedThisSwing;
@@ -143,6 +148,7 @@ public class Entity_Combat : MonoBehaviour
         slashWindowArmed = false;
         hasCustomStrikeSpec = false;
         hitTargetsThisSwing.Clear();
+        hitBreakablesThisSwing.Clear();
     }
 
     /// <summary>
@@ -154,6 +160,7 @@ public class Entity_Combat : MonoBehaviour
         slashWindowArmed = false;
         hasCustomStrikeSpec = false;
         hitTargetsThisSwing.Clear();
+        hitBreakablesThisSwing.Clear();
     }
 
     /// <summary>
@@ -171,6 +178,7 @@ public class Entity_Combat : MonoBehaviour
     private void ResetSwingTracking()
     {
         hitTargetsThisSwing.Clear();
+        hitBreakablesThisSwing.Clear();
         hasAppliedHitFeedbackThisSwing = false;
         hasHandledTinkThisSwing = false;
         hasEvaluatedThisSwing = false;
@@ -185,11 +193,17 @@ public class Entity_Combat : MonoBehaviour
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(attackOrigin, boxSize, 0f, whatIsTarget);
         bool hitLivingTarget = DamageLivingTargets(targets, attackOrigin);
+        bool hitValidBreakable = DamageBreakableTargets(attackOrigin, boxSize);
 
-        if (hitLivingTarget && !hasAppliedHitFeedbackThisSwing)
+        if ((hitLivingTarget || hitValidBreakable) && !hasAppliedHitFeedbackThisSwing)
         {
             hasAppliedHitFeedbackThisSwing = true;
             ApplyHitFeedback();
+        }
+
+        if (hitValidBreakable)
+        {
+            hasHandledTinkThisSwing = true;
         }
         else if (!hitLivingTarget && enableTerrainThunk && !hasHandledTinkThisSwing)
         {
@@ -253,8 +267,8 @@ public class Entity_Combat : MonoBehaviour
 
             if (damageable is Entity_Health targetHealth && targetHealth.IsDead)
             {
-                EventBus.Publish(new HitStopRequestedEvent(0.06f));
-                EventBus.Publish(new CameraShakeEvent(0.22f));
+                EventBus.Publish(new HitStopRequestedEvent(0.03f, 0f, 0.04f, 0.04f));
+                EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
             }
 
             Vector2 closestPoint = target.ClosestPoint(attackOrigin);
@@ -268,6 +282,50 @@ public class Entity_Combat : MonoBehaviour
         }
 
         return hitAny;
+    }
+
+    private bool DamageBreakableTargets(Vector2 attackOrigin, Vector2 boxSize)
+    {
+        if (whatIsBreakable == 0) return false;
+
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = true,
+            useLayerMask = true
+        };
+        filter.SetLayerMask(whatIsBreakable);
+
+        int count = Physics2D.OverlapBox(attackOrigin, boxSize, 0f, filter, breakableOverlapBuffer);
+        if (count <= 0) return false;
+
+        bool hitAnyValid = false;
+        Vector2 hitDirection = ResolveAttackDirectionVector();
+        GameObject attacker = entity != null ? entity.gameObject : gameObject;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = breakableOverlapBuffer[i];
+            if (col == null) continue;
+
+            IBreakable breakable = col.GetComponentInParent<IBreakable>();
+            if (breakable == null || !hitBreakablesThisSwing.Add(breakable)) continue;
+
+            Vector2 hitPoint = col.ClosestPoint(attackOrigin);
+            BreakHitResult result = breakable.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail,
+                Player_Abilities.SpellTier.Base,
+                damage,
+                hitPoint,
+                hitDirection,
+                attacker));
+
+            if (result == BreakHitResult.Damaged || result == BreakHitResult.Broken)
+            {
+                hitAnyValid = true;
+            }
+        }
+
+        return hitAnyValid;
     }
 
     private Vector2 ResolveAttackDirectionVector()
@@ -374,18 +432,24 @@ public class Entity_Combat : MonoBehaviour
 
     private void ApplyPogo()
     {
-        entity.rb.linearVelocity = new Vector2(entity.rb.linearVelocity.x, pogoBounceForce);
-
         if (entity is Player player)
         {
-            player.canAirGaleStep = true;
-            player.canSeraphJump = true;
+            player.BeginPogoBounce(pogoBounceForce, pogoBounceDuration);
+            return;
         }
+
+        entity.rb.linearVelocity = new Vector2(entity.rb.linearVelocity.x, pogoBounceForce);
     }
 
     private void ApplyRecoil()
     {
         if (recoilPower == Vector2.zero || entity == null) return;
+        if (entity is Player player)
+        {
+            player.BeginHorizontalRecoil(-entity.facingDir, recoilPower.x, recoilSteps);
+            return;
+        }
+
         float verticalVelocity = Mathf.Approximately(recoilPower.y, 0f) && entity.rb != null
             ? entity.rb.linearVelocity.y
             : recoilPower.y;
@@ -396,6 +460,12 @@ public class Entity_Combat : MonoBehaviour
     private void ApplyTerrainRecoil()
     {
         if (entity == null || entity.rb == null) return;
+        if (entity is Player player)
+        {
+            player.BeginHorizontalRecoil(-entity.facingDir, terrainRecoilSpeed, recoilSteps);
+            return;
+        }
+
         Vector2 recoil = new Vector2(-entity.facingDir * terrainRecoilSpeed, entity.rb.linearVelocity.y);
         entity.ReceiveKnockback(recoil, terrainRecoilDuration);
     }
@@ -428,7 +498,8 @@ public class Entity_Combat : MonoBehaviour
         Vector2 hitPoint = ResolveTinkHitPoint(hitCol, attackOrigin, boxSize);
         GameObject attacker = entity != null ? entity.gameObject : gameObject;
         EventBus.Publish(new TerrainThunkEvent(attacker, hitPoint, ResolveAttackDirectionVector(), true));
-        EventBus.Publish(new CameraShakeEvent(0.18f));
+        EventBus.Publish(new HitStopRequestedEvent(0.03f, 0f, 0.04f, 0.04f));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
 
         switch (currentAttackDir)
         {

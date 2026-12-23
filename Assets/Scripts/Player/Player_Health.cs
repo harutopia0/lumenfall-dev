@@ -13,20 +13,31 @@ public class Player_Health : Entity_Health, IHealable
     [SerializeField] private int currentMasks;
     [SerializeField] private int heavyDamageThreshold = 2;
 
-    [Header("I-Frames (Invulnerability)")]
-    [SerializeField] private float invincibilityDuration = 1.5f;
+    [Header("I-Frames (Invulnerability, export_alt Parity)")]
+    [SerializeField] private float invincibilityDuration = 1.3f;
+
+    [Header("Damage Freeze & Recoil (export_alt Parity)")]
+    [SerializeField] private float damageFreezeDown = 0.001f;
+    [SerializeField] private float damageFreezeWait = 0.25f;
+    [SerializeField] private float damageFreezeUp = 0.05f;
+    [SerializeField] private float damageFreezeScale = 0.0001f;
+    [SerializeField] private Vector2 damageRecoilVelocity = new Vector2(11.5f, 4.5f);
+    [SerializeField] private float damageRecoilDuration = 0.16f;
+    [SerializeField] private Color invulnPulseColor = Color.white;
+    [SerializeField] private float invulnPulseHalfCycle = 0.1f;
 
     [Header("Hit Impact Feedback")]
-    [SerializeField] private float normalHitCameraTrauma = 0.25f;
+    [SerializeField] private float normalHitCameraTrauma = 0.35f;
     [SerializeField] private float heavyHitCameraTrauma = 0.6f;
-    [SerializeField] private float normalHitStopDuration = 0.06f;
-    [SerializeField] private float heavyHitStopDuration = 0.16f;
+    [SerializeField] private float normalHitStopDuration = 0.25f;
+    [SerializeField] private float heavyHitStopDuration = 0.25f;
 
     private bool isInvincible;
     private bool isSpellInvincible;
     private bool isUmbralVeilInvincible;
     private float postSpellInvulnTimer;
     private bool externalInvincible;
+    private float lastDamageFreezeTotal;
     private SpriteRenderer sr;
 
     /// <summary>
@@ -56,6 +67,7 @@ public class Player_Health : Entity_Health, IHealable
     private void OnDisable()
     {
         EventBus.Unsubscribe<HudRefreshRequestedEvent>(OnHudRefreshRequested);
+        ownerPlayer?.entityVfx?.StopInvulnerablePulse();
     }
 
     private void OnHudRefreshRequested(HudRefreshRequestedEvent _)
@@ -101,7 +113,7 @@ public class Player_Health : Entity_Health, IHealable
         || isUmbralVeilInvincible
         || postSpellInvulnTimer > 0f
         || externalInvincible
-        || (ownerPlayer != null && ownerPlayer.IsInSceneTransition);
+        || (ownerPlayer != null && (ownerPlayer.IsInSceneTransition || ownerPlayer.IsAcquiringAbility));
 
     /// <summary>Gets whether Umbral Veil shadow-dash invincibility is currently active.</summary>
     public bool IsUmbralVeilInvincible => isUmbralVeilInvincible;
@@ -157,16 +169,21 @@ public class Player_Health : Entity_Health, IHealable
     {
         if (isDead || IsInvincible) return;
 
-        base.TakeDamage(damage, damageDealer);
+        int recoilDir = (damageDealer != null && damageDealer.position.x > transform.position.x) ? -1 : 1;
+        bool isHeavy = IsHeavyDamage(damage);
+        float freezeWait = isHeavy ? Mathf.Max(damageFreezeWait, heavyHitStopDuration) : damageFreezeWait;
+        float totalFreeze = damageFreezeDown + freezeWait + damageFreezeUp;
+        lastDamageFreezeTotal = totalFreeze;
+        ownerPlayer?.PrepareHurtRecoil(recoilDir, totalFreeze, damageRecoilVelocity, damageRecoilDuration);
+
+        ReduceHp(damage);
 
         if (!isDead)
         {
-            bool isHeavy = IsHeavyDamage(damage);
-            EventBus.Publish(new CameraShakeEvent(isHeavy ? heavyHitCameraTrauma : normalHitCameraTrauma));
-            float hitStopDuration = isHeavy ? heavyHitStopDuration : normalHitStopDuration;
-            if (hitStopDuration > 0f)
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
+            if (freezeWait > 0f)
             {
-                EventBus.Publish(new HitStopRequestedEvent(hitStopDuration));
+                EventBus.Publish(new HitStopRequestedEvent(freezeWait, damageFreezeScale, damageFreezeDown, damageFreezeUp));
             }
 
             OnDamaged?.Invoke();
@@ -222,11 +239,13 @@ public class Player_Health : Entity_Health, IHealable
     public void ResetToFullForNewSession()
     {
         StopAllCoroutines();
+        ownerPlayer?.entityVfx?.StopInvulnerablePulse();
         isDead = false;
         isInvincible = false;
         isSpellInvincible = false;
         isUmbralVeilInvincible = false;
         postSpellInvulnTimer = 0f;
+        lastDamageFreezeTotal = 0f;
         currentMasks = maxMasks;
         if (sr != null)
         {
@@ -243,11 +262,13 @@ public class Player_Health : Entity_Health, IHealable
         if (!isDead) return;
 
         StopAllCoroutines();
+        ownerPlayer?.entityVfx?.StopInvulnerablePulse();
         isDead = false;
         isInvincible = false;
         isSpellInvincible = false;
         isUmbralVeilInvincible = false;
         postSpellInvulnTimer = 0f;
+        lastDamageFreezeTotal = 0f;
         currentMasks = maxMasks;
 
         if (sr != null)
@@ -293,7 +314,20 @@ public class Player_Health : Entity_Health, IHealable
     private IEnumerator InvincibilityCo()
     {
         isInvincible = true;
+        float freezeDelay = lastDamageFreezeTotal > 0f ? lastDamageFreezeTotal : (damageFreezeDown + damageFreezeWait + damageFreezeUp);
+        if (freezeDelay > 0f)
+        {
+            yield return new WaitForSecondsRealtime(freezeDelay);
+        }
+
+        if (!isDead)
+        {
+            ownerPlayer?.entityVfx?.StartInvulnerablePulse(invulnPulseColor, invulnPulseHalfCycle);
+        }
+
         yield return new WaitForSeconds(invincibilityDuration);
+        ownerPlayer?.entityVfx?.StopInvulnerablePulse();
+        lastDamageFreezeTotal = 0f;
         isInvincible = false;
     }
 
@@ -303,6 +337,7 @@ public class Player_Health : Entity_Health, IHealable
     protected override void Die()
     {
         StopAllCoroutines();
+        ownerPlayer?.entityVfx?.StopInvulnerablePulse();
         if (sr != null)
         {
             sr.enabled = true;

@@ -170,20 +170,48 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Adds trauma intensity to the active camera shake system.
+    /// Preset camera shake tiers matching <c>export_alt</c> <c>_GameCameras</c> <c>CameraShake</c> FSM.
+    /// </summary>
+    public enum CameraShakeCue
+    {
+        Custom = 0,
+        Small = 1,
+        EnemyKill = 2,
+        Average = 3,
+        Big = 4,
+        Huge = 5,
+        SuperDash = 6
+    }
+
+    /// <summary>
+    /// Triggers a camera shake impulse via either a legacy normalized trauma value or an <c>export_alt</c> cue tier.
     /// </summary>
     public readonly struct CameraShakeEvent
     {
-        /// <summary>Trauma intensity added in the range [0, 1].</summary>
+        /// <summary>Trauma intensity added in the range [0, 1] when <see cref="Cue"/> is <see cref="CameraShakeCue.Custom"/>.</summary>
         public readonly float Trauma;
 
+        /// <summary>Preset shake tier (or <see cref="CameraShakeCue.Custom"/> when initialized from raw trauma).</summary>
+        public readonly CameraShakeCue Cue;
+
         /// <summary>
-        /// Initializes a <see cref="CameraShakeEvent"/> payload.
+        /// Initializes a <see cref="CameraShakeEvent"/> payload from a legacy trauma intensity.
         /// </summary>
         /// <param name="trauma">Trauma impulse in [0, 1].</param>
         public CameraShakeEvent(float trauma)
         {
             Trauma = trauma;
+            Cue = CameraShakeCue.Custom;
+        }
+
+        /// <summary>
+        /// Initializes a <see cref="CameraShakeEvent"/> payload from an <c>export_alt</c> shake cue preset.
+        /// </summary>
+        /// <param name="cue">Preset shake tier.</param>
+        public CameraShakeEvent(CameraShakeCue cue)
+        {
+            Trauma = 0f;
+            Cue = cue;
         }
     }
 
@@ -381,25 +409,39 @@ namespace Lumenfall.Core
     }
 
     /// <summary>
-    /// Requests a brief unscaled hit-stop time-scale freeze handled by <see cref="TimeController"/>.
+    /// Requests a brief unscaled hit-stop / FreezeMoment time-scale pulse handled by <see cref="TimeController"/>.
     /// </summary>
     public readonly struct HitStopRequestedEvent
     {
-        /// <summary>Freeze duration in unscaled seconds.</summary>
+        /// <summary>Hold duration at <see cref="TimeScale"/> in unscaled seconds.</summary>
         public readonly float Duration;
 
         /// <summary>Target <see cref="Time.timeScale"/> during the hit-stop window.</summary>
         public readonly float TimeScale;
 
+        /// <summary>Optional ramp-down duration in unscaled seconds before hold.</summary>
+        public readonly float RampDownDuration;
+
+        /// <summary>Optional ramp-up duration in unscaled seconds back to 1.0 after hold.</summary>
+        public readonly float RampUpDuration;
+
         /// <summary>
         /// Initializes a <see cref="HitStopRequestedEvent"/> payload.
         /// </summary>
-        /// <param name="duration">Unscaled hit-stop duration in seconds.</param>
+        /// <param name="duration">Unscaled hit-stop hold duration in seconds.</param>
         /// <param name="timeScale">Target time scale clamped to [0, 1].</param>
-        public HitStopRequestedEvent(float duration, float timeScale = 0f)
+        /// <param name="rampDownDuration">Optional ramp-down time in seconds (<c>export_alt</c> FreezeMoment parity).</param>
+        /// <param name="rampUpDuration">Optional ramp-up time in seconds (<c>export_alt</c> FreezeMoment parity).</param>
+        public HitStopRequestedEvent(
+            float duration,
+            float timeScale = 0f,
+            float rampDownDuration = 0f,
+            float rampUpDuration = 0f)
         {
             Duration = duration;
             TimeScale = Mathf.Clamp01(timeScale);
+            RampDownDuration = Mathf.Max(0f, rampDownDuration);
+            RampUpDuration = Mathf.Max(0f, rampUpDuration);
         }
     }
 
@@ -558,6 +600,150 @@ namespace Lumenfall.Core
             SourcePosition = sourcePosition;
             Duration = duration;
             LockPlayer = lockPlayer;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player enters or exits Starfall Slam / Abyssal Cataclysm downward plunge
+    /// so <see cref="BreakableFloor"/> instances can switch between Solid and Transient trigger mode.
+    /// </summary>
+    public readonly struct StarfallPlungeStateChangedEvent
+    {
+        public readonly bool IsPlunging;
+        public readonly Player_Abilities.SpellTier ActiveTier;
+
+        public StarfallPlungeStateChangedEvent(bool isPlunging, Player_Abilities.SpellTier activeTier)
+        {
+            IsPlunging = isPlunging;
+            ActiveTier = activeTier;
+        }
+    }
+
+    /// <summary>
+    /// Published when any world breakable surface (wall, floor, ceiling) shatters.
+    /// </summary>
+    public readonly struct WorldBreakableBrokenEvent
+    {
+        public readonly GameObject BreakableObject;
+        public readonly Vector2 HitPoint;
+        public readonly Vector2 HitDirection;
+        public readonly BreakAttackSource Source;
+
+        public WorldBreakableBrokenEvent(
+            GameObject breakableObject,
+            Vector2 hitPoint,
+            Vector2 hitDirection,
+            BreakAttackSource source)
+        {
+            BreakableObject = breakableObject;
+            HitPoint = hitPoint;
+            HitDirection = hitDirection;
+            Source = source;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player completes the Rest Burst on a <see cref="RestBench"/>.
+    /// </summary>
+    public readonly struct BenchRestedEvent
+    {
+        public readonly RestBench Bench;
+        public readonly Vector3 Position;
+
+        public BenchRestedEvent(RestBench bench, Vector3 position)
+        {
+            Bench = bench;
+            Position = position;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player releases a charged Blade Art (Sunder Slash, Gale Rend, or Tempest Whirl).
+    /// </summary>
+    public readonly struct BladeArtReleasedEvent
+    {
+        public readonly BreakAttackSource ArtSource;
+        public readonly Vector3 Position;
+
+        public BladeArtReleasedEvent(BreakAttackSource artSource, Vector3 position)
+        {
+            ArtSource = artSource;
+            Position = position;
+        }
+    }
+
+    /// <summary>
+    /// Published immediately when an ability or upgrade is unlocked on <see cref="Player_Abilities"/>.
+    /// </summary>
+    public readonly struct AbilityUnlockedEvent
+    {
+        public readonly AbilityId AbilityId;
+        public readonly bool IsUpgrade;
+
+        public AbilityUnlockedEvent(AbilityId abilityId, bool isUpgrade)
+        {
+            AbilityId = abilityId;
+            IsUpgrade = isUpgrade;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player finishes the orb absorption sequence and should view the unlock popup.
+    /// </summary>
+    public readonly struct AbilityAcquirePopupRequestedEvent
+    {
+        public readonly AbilityId AbilityId;
+        public readonly AbilityDisplayData DisplayData;
+
+        public AbilityAcquirePopupRequestedEvent(AbilityId abilityId, AbilityDisplayData displayData)
+        {
+            AbilityId = abilityId;
+            DisplayData = displayData;
+        }
+    }
+
+    /// <summary>
+    /// Published when the player dismisses the ability acquire popup so <see cref="Player_AbilityAcquireState"/> can stand up.
+    /// </summary>
+    public readonly struct AbilityAcquirePopupClosedEvent
+    {
+        public readonly AbilityId AbilityId;
+
+        public AbilityAcquirePopupClosedEvent(AbilityId abilityId)
+        {
+            AbilityId = abilityId;
+        }
+    }
+
+    /// <summary>
+    /// Published at the climax of an ability acquire sequence to trigger a full-screen flash overlay.
+    /// </summary>
+    public readonly struct AbilityAcquireFlashEvent
+    {
+        public readonly Color FlashColor;
+        public readonly float PeakAlpha;
+        public readonly float Duration;
+
+        public AbilityAcquireFlashEvent(Color flashColor, float peakAlpha = 0.78f, float duration = 0.45f)
+        {
+            FlashColor = flashColor;
+            PeakAlpha = peakAlpha;
+            Duration = duration;
+        }
+    }
+
+    /// <summary>
+    /// Published when a <see cref="FountainLockSwitch"/> toggles between State A and State B.
+    /// </summary>
+    public readonly struct FountainLockStateChangedEvent
+    {
+        public readonly string LockFlagKey;
+        public readonly bool IsStateB;
+
+        public FountainLockStateChangedEvent(string lockFlagKey, bool isStateB)
+        {
+            LockFlagKey = lockFlagKey;
+            IsStateB = isStateB;
         }
     }
 }

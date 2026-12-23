@@ -30,11 +30,7 @@ public class Player_AstralSurgeChargeState : PlayerState
         anim.SetBool("isWallCharge", isFromWall);
         player.playerVfx.SetAstralSurgeCharging(true, isFromWall);
         player.playerAudio?.SetAstralSurgeChargeLoop(true);
-
-        if (player.health != null)
-        {
-            player.health.OnDamaged += HandleDamagedWhileCharging;
-        }
+        EventBus.Publish(new CameraRumbleEvent(true, 0.015f));
     }
 
     /// <summary>
@@ -80,7 +76,8 @@ public class Player_AstralSurgeChargeState : PlayerState
                 isFullyCharged = true;
                 player.vfx?.SetAstralSurgeFlashing(true);
                 player.playerAudio?.PlayAstralSurgeReady();
-                EventBus.Publish(new CameraShakeEvent(0.12f));
+                EventBus.Publish(new CameraRumbleEvent(false, 0f));
+                EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
             }
         }
         else if (!isHolding)
@@ -92,20 +89,11 @@ public class Player_AstralSurgeChargeState : PlayerState
     public override void Exit()
     {
         base.Exit();
-        if (player.health != null)
-        {
-            player.health.OnDamaged -= HandleDamagedWhileCharging;
-        }
         anim.SetBool("isWallCharge", false);
         player.vfx?.SetAstralSurgeFlashing(false);
         player.playerVfx.SetAstralSurgeCharging(false);
         player.playerAudio?.SetAstralSurgeChargeLoop(false);
+        EventBus.Publish(new CameraRumbleEvent(false, 0f));
         rb.gravityScale = player.defaultGravityScale;
-    }
-
-    private void HandleDamagedWhileCharging()
-    {
-        if (stateMachine.currentState != this) return;
-        stateMachine.ChangeState(player.groundDetected ? (EntityState)player.idleState : player.fallState);
     }
 }

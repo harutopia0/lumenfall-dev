@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using Lumenfall.Core;
 
@@ -266,7 +265,10 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        DisableLightsInScene(currentLoadedRoomScene);
+        if (!string.Equals(currentLoadedRoomScene, evt.SceneName, StringComparison.OrdinalIgnoreCase))
+        {
+            DeactivateSceneRoots(currentLoadedRoomScene);
+        }
 
         activationAllowed = true;
         while (!sceneLoad.IsFinished)
@@ -331,14 +333,15 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         if (player != null && enterGate != null)
         {
             player.PrepareEnterScene(enterGate);
+            Vector2 areaProbePos = ResolveCameraEntryProbePosition(enterGate, player.transform.position);
 
             if (cameraController != null)
             {
-                cameraController.InitializeAreasForScene(newScene, player.transform.position, snap: false);
+                cameraController.InitializeAreasForScene(newScene, areaProbePos, snap: false);
             }
             else
             {
-                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, player.transform.position));
+                EventBus.Publish(new CameraInitializeSceneAreasEvent(newScene, areaProbePos));
             }
 
             GatePosition enterPos = enterGate.GetGatePosition();
@@ -356,6 +359,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
                 evt.EntryDelay,
                 () =>
                 {
+                    cameraController?.ClearStartLockTimer();
                     if (!evt.PreventCameraFadeOut)
                     {
                         StartCoroutine(RunFadeInTrackRoutine());
@@ -414,7 +418,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        DisableLightsInScene(currentLoadedRoomScene);
+        DeactivateSceneRoots(currentLoadedRoomScene);
 
         string targetRespawnScene = string.IsNullOrEmpty(SceneData.Instance.RespawnScene)
             ? SceneNames.DefaultRoom
@@ -471,6 +475,41 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         activeTransitionRoutine = null;
     }
 
+    /// <summary>
+    /// Resolves an interior probe position inside the destination room so room-edge <see cref="CameraLockArea"/>
+    /// sub-zones lock before fade-in even when the hero spawns outside the gate collider.
+    /// </summary>
+    public static Vector2 ResolveCameraEntryProbePosition(TransitionPoint enterGate, Vector2 playerPos)
+    {
+        if (enterGate == null) return playerPos;
+
+        GatePosition gatePos = enterGate.GetGatePosition();
+        switch (gatePos)
+        {
+            case GatePosition.Left:
+                if (enterGate.TryGetComponent<Collider2D>(out Collider2D leftCol))
+                {
+                    return new Vector2(Mathf.Max(playerPos.x, leftCol.bounds.max.x + 1.5f), playerPos.y);
+                }
+                return new Vector2(enterGate.transform.position.x + enterGate.entryOffset.x + 2.5f, playerPos.y);
+
+            case GatePosition.Right:
+                if (enterGate.TryGetComponent<Collider2D>(out Collider2D rightCol))
+                {
+                    return new Vector2(Mathf.Min(playerPos.x, rightCol.bounds.min.x - 1.5f), playerPos.y);
+                }
+                return new Vector2(enterGate.transform.position.x + enterGate.entryOffset.x - 2.5f, playerPos.y);
+
+            case GatePosition.Top:
+                return new Vector2(playerPos.x, playerPos.y - 2.5f);
+
+            case GatePosition.Bottom:
+            case GatePosition.Door:
+            default:
+                return playerPos;
+        }
+    }
+
     private IEnumerator RunFadeInTrackRoutine()
     {
         yield return StartCoroutine(fadeHelper.FadeRoutine(1f, 0f, fadeInDuration));
@@ -498,23 +537,23 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         activeFadeFailSafeRoutine = null;
     }
 
-    private static void DisableLightsInScene(string sceneName)
+    private void DeactivateSceneRoots(string sceneName)
     {
         if (string.IsNullOrEmpty(sceneName)) return;
+        if (string.Equals(sceneName, persistentSceneName, StringComparison.OrdinalIgnoreCase)) return;
+
         Scene scene = SceneManager.GetSceneByName(sceneName);
         if (!scene.IsValid() || !scene.isLoaded) return;
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
-            Light2D[] lights = root.GetComponentsInChildren<Light2D>(true);
-            for (int i = 0; i < lights.Length; i++)
+            if (root != null && root.activeSelf)
             {
-                if (lights[i] != null)
-                {
-                    lights[i].enabled = false;
-                }
+                root.SetActive(false);
             }
         }
+
+        Physics2D.SyncTransforms();
     }
 
     private IEnumerator UnloadPreviousRoomIfNeeded(string nextSceneName, bool allowSameSceneUnload)

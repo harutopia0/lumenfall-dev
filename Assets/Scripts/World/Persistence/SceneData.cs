@@ -205,6 +205,35 @@ public class SceneData
         return !string.IsNullOrEmpty(sceneName) && scenesVisited.Contains(sceneName);
     }
 
+    /// <summary>
+    /// Reads a cross-scene global boolean flag (e.g. shared shortcut hatch or veil-gate state).
+    /// </summary>
+    public bool GetGlobalBool(string flagId)
+    {
+        if (string.IsNullOrEmpty(flagId)) return false;
+        PersistentBoolData saved = FindMyState(new PersistentBoolData
+        {
+            id = flagId,
+            sceneName = "GLOBAL"
+        });
+        return saved != null && saved.activated;
+    }
+
+    /// <summary>
+    /// Writes a cross-scene global boolean flag into <see cref="SceneData"/>.
+    /// </summary>
+    public void SetGlobalBool(string flagId, bool value, bool semiPersistent = false)
+    {
+        if (string.IsNullOrEmpty(flagId)) return;
+        SaveMyState(new PersistentBoolData
+        {
+            id = flagId,
+            sceneName = "GLOBAL",
+            activated = value,
+            semiPersistent = semiPersistent
+        });
+    }
+
     private void SetupNewSceneData()
     {
         persistentBoolItems = new List<PersistentBoolData>();

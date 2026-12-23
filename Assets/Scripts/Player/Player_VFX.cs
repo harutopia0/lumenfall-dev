@@ -68,6 +68,8 @@ public class Player_VFX : MonoBehaviour
 
     [Header("Damage & Hazard VFX")]
     [SerializeField] private GameObject hurtCrackVfxPrefab;
+    [SerializeField] private Vector3 hurtCrackVfxOffset = new Vector3(0f, -0.5f, 0f);
+    [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
     [FormerlySerializedAs("superDashWallHitVfxPrefab")]
     [SerializeField] private GameObject astralSurgeWallHitVfxPrefab;
@@ -196,6 +198,16 @@ public class Player_VFX : MonoBehaviour
         {
             PoolManager.Instance.Prewarm(slashHitVfxPrefab, slashHitVfxPrewarmCount);
         }
+
+        if (PoolManager.HasInstance && hurtCrackVfxPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(hurtCrackVfxPrefab, 2);
+        }
+
+        if (PoolManager.HasInstance && hurtGhostDarkVfxPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 12);
+        }
     }
 
     private void OnEnable()
@@ -249,9 +261,37 @@ public class Player_VFX : MonoBehaviour
     private void HandlePlayerDamaged()
     {
         CancelActiveAstralWailBurst();
-        if (hurtCrackVfxPrefab == null) return;
-        Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z + zDepthSettings.impactEffectZOffset);
-        SpawnPooledVfx(hurtCrackVfxPrefab, pos, Quaternion.identity);
+        if (hurtCrackVfxPrefab != null)
+        {
+            Vector3 pos = transform.position + new Vector3(hurtCrackVfxOffset.x, hurtCrackVfxOffset.y, zDepthSettings.impactEffectZOffset);
+            Quaternion rot = Quaternion.Euler(0f, 0f, Random.Range(-15f, 15f));
+            SpawnPooledVfx(hurtCrackVfxPrefab, pos, rot);
+        }
+
+        if (hurtGhostDarkVfxPrefab != null)
+        {
+            SpawnHurtDarkGhostCone(140f, 220f, 0);
+            SpawnHurtDarkGhostCone(140f, 220f, 1);
+            SpawnHurtDarkGhostCone(-40f, 40f, 0);
+            SpawnHurtDarkGhostCone(-40f, 40f, 1);
+        }
+    }
+
+    private void SpawnHurtDarkGhostCone(float angleMinDeg, float angleMaxDeg, int variantIndex)
+    {
+        int count = Random.Range(2, 4);
+        Vector3 spawnPos = new Vector3(transform.position.x, transform.position.y, transform.position.z + zDepthSettings.impactEffectZOffset);
+        for (int i = 0; i < count; i++)
+        {
+            float rad = Random.Range(angleMinDeg, angleMaxDeg) * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            float speed = Random.Range(20f, 35f);
+            GameObject ghostObj = SpawnPooledVfx(hurtGhostDarkVfxPrefab, spawnPos, Quaternion.identity);
+            if (ghostObj != null)
+            {
+                ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, variantIndex);
+            }
+        }
     }
 
     private void CancelActiveAstralWailBurst()

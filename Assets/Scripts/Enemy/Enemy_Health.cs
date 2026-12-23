@@ -31,6 +31,9 @@ public class Enemy_Health : Entity_Health
     /// <summary>When true, incoming damage is ignored cleanly (e.g., hidden in bush or mid-teleport).</summary>
     public bool IsInvulnerable { get; set; }
 
+    /// <summary>Gets whether this enemy is currently in its post-hit evasion window.</summary>
+    public bool IsEvadingHit => evasionByHitRemaining > 0f;
+
     /// <summary>Gets the maximum hit point capacity.</summary>
     public float MaxHp => maxHp;
 
@@ -104,14 +107,23 @@ public class Enemy_Health : Entity_Health
     /// <param name="ignoreEvasion">When true, bypasses the post-hit evasion window.</param>
     public void TakeDamage(float damage, Transform damageDealer, bool ignoreEvasion)
     {
-        if (isDead || IsInvulnerable || damage <= 0f) return;
-        if (!ignoreEvasion && evasionByHitRemaining > 0f) return;
+        TakeDamageWithKnockback(damage, damageDealer, ignoreEvasion, knockbackMagnitude: 1f);
+    }
+
+    /// <summary>
+    /// Applies incoming damage with optional hit-evasion bypass and knockback magnitude scaling,
+    /// returning <c>true</c> if damage actually landed.
+    /// </summary>
+    public bool TakeDamageWithKnockback(float damage, Transform damageDealer, bool ignoreEvasion, float knockbackMagnitude)
+    {
+        if (isDead || IsInvulnerable || damage <= 0f) return false;
+        if (!ignoreEvasion && evasionByHitRemaining > 0f) return false;
 
         lastDamageDealer = damageDealer;
         GetComponent<Entity_VFX>()?.PlayOnDamageVfx();
         ReduceHp(damage);
 
-        if (isDead) return;
+        if (isDead) return true;
 
         if (!ignoreEvasion && hitEvasionDuration > 0f)
         {
@@ -120,8 +132,10 @@ public class Enemy_Health : Entity_Health
 
         bool airborne = enemy.rb != null && Mathf.Approximately(enemy.rb.gravityScale, 0f);
         enemy.ApplyHitKnockback(damageDealer, airborne);
+        enemy.ScaleActiveHitKnockback(knockbackMagnitude);
         OnHit?.Invoke(damageDealer);
         enemy.EnemyAudio?.PlayHit();
+        return true;
     }
 
     /// <summary>

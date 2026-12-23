@@ -10,7 +10,7 @@ public class Player_AstralSurgeState : PlayerState
     private int launchDir;
     private float cancelableTimer;
     private bool transitioningToAirBrake;
-    private readonly HashSet<Collider2D> hitEnemies = new HashSet<Collider2D>();
+    private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
 
     public override bool CanGaleStepDuringState => false;
 
@@ -30,7 +30,7 @@ public class Player_AstralSurgeState : PlayerState
         player.canSeraphJump = true;
         cancelableTimer = player.astralSurgeCancelableDelay;
         transitioningToAirBrake = false;
-        hitEnemies.Clear();
+        hitTargets.Clear();
 
         bool resumingTransition = ResumeFromSceneTransition;
         ResumeFromSceneTransition = false;
@@ -50,6 +50,7 @@ public class Player_AstralSurgeState : PlayerState
         {
             player.playerVfx.PlayAstralSurgeBurstVfx(player.transform.position, player.transform.rotation, launchDir);
             player.playerAudio?.PlayAstralSurgeBurst();
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.SuperDash));
         }
         else
         {
@@ -58,11 +59,6 @@ public class Player_AstralSurgeState : PlayerState
 
         player.playerVfx.SetAstralSurgeTrail(true);
         player.playerAudio?.SetAstralSurgeFlightLoop(true);
-
-        if (player.health != null)
-        {
-            player.health.OnDamaged += HandleDamagedWhileFlying;
-        }
 
         DealAstralSurgeContactDamage();
     }
@@ -104,11 +100,7 @@ public class Player_AstralSurgeState : PlayerState
     {
         base.Exit();
 
-        if (player.health != null)
-        {
-            player.health.OnDamaged -= HandleDamagedWhileFlying;
-        }
-        hitEnemies.Clear();
+        hitTargets.Clear();
 
         player.playerVfx.SetAstralSurgeTrail(false);
         player.playerAudio?.SetAstralSurgeFlightLoop(false);
@@ -118,37 +110,57 @@ public class Player_AstralSurgeState : PlayerState
         }
     }
 
+    /// <summary>
+    /// Resolves Super Dash contact damage against <paramref name="enemyCol"/> before enemy contact damage runs,
+    /// ensuring weak enemies (&lt;= 10 HP) die cleanly without interrupting flight.
+    /// </summary>
+    public void TryDamageEnemyBeforeContact(Collider2D enemyCol)
+    {
+        if (enemyCol == null || stateMachine.currentState != this) return;
+        TryDamageCollider(enemyCol);
+    }
+
     private void DealAstralSurgeContactDamage()
     {
         if (player.astralSurgeDamage <= 0f || player.astralSurgeWhatIsEnemy == 0) return;
 
-        Vector2 center = (Vector2)player.transform.position + new Vector2(player.astralSurgeHitboxOffset.x * launchDir, player.astralSurgeHitboxOffset.y);
-        Collider2D[] hits = Physics2D.OverlapBoxAll(center, player.astralSurgeHitboxSize, 0f, player.astralSurgeWhatIsEnemy);
+        float lead = Mathf.Abs(player.astralSurgeSpeed) * Time.fixedDeltaTime;
+        Vector2 sweptSize = new Vector2(player.astralSurgeHitboxSize.x + lead, player.astralSurgeHitboxSize.y);
+        Vector2 center = (Vector2)player.transform.position + new Vector2(
+            (player.astralSurgeHitboxOffset.x + lead * 0.5f) * launchDir,
+            player.astralSurgeHitboxOffset.y);
+        Collider2D[] hits = Physics2D.OverlapBoxAll(center, sweptSize, 0f, player.astralSurgeWhatIsEnemy);
         foreach (Collider2D col in hits)
         {
-            if (col == null || !hitEnemies.Add(col)) continue;
-
-            IDamageable damageable = col.GetComponent<IDamageable>();
-            if (damageable == null) continue;
-            if (damageable is Entity_Health h && h.IsDead) continue;
-
-            if (damageable is Enemy_Health enemyHealth)
-            {
-                enemyHealth.TakeDamage(player.astralSurgeDamage, player.transform, ignoreEvasion: true);
-            }
-            else
-            {
-                damageable.TakeDamage(player.astralSurgeDamage, player.transform);
-            }
-
-            EventBus.Publish(new CombatHitEvent(player.gameObject, col, col.bounds.center, new Vector2(launchDir, 0f), player.astralSurgeDamage));
+            TryDamageCollider(col);
         }
     }
 
-    private void HandleDamagedWhileFlying()
+    private bool TryDamageCollider(Collider2D col)
     {
-        if (stateMachine.currentState != this) return;
-        transitioningToAirBrake = false;
-        stateMachine.ChangeState(player.fallState);
+        if (col == null) return false;
+
+        IDamageable damageable = col.GetComponent<IDamageable>() ?? col.GetComponentInParent<IDamageable>();
+        if (damageable == null || !hitTargets.Add(damageable)) return false;
+        if (damageable is Entity_Health h && h.IsDead) return false;
+
+        if (damageable is Enemy_Health enemyHealth)
+        {
+            enemyHealth.TakeDamage(player.astralSurgeDamage, player.transform, ignoreEvasion: true);
+        }
+        else
+        {
+            damageable.TakeDamage(player.astralSurgeDamage, player.transform);
+        }
+
+        EventBus.Publish(new CombatHitEvent(player.gameObject, col, col.bounds.center, new Vector2(launchDir, 0f), player.astralSurgeDamage));
+
+        if (damageable is Entity_Health postHealth && postHealth.IsDead)
+        {
+            EventBus.Publish(new HitStopRequestedEvent(0.03f, 0f, 0.04f, 0.04f));
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+        }
+
+        return true;
     }
 }

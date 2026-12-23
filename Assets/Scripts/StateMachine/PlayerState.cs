@@ -33,8 +33,9 @@ public abstract class PlayerState : EntityState
     {
         base.Update();
 
-        if (!player.IsInputIgnored && input.Player.Dash.WasPressedThisFrame() && CanGaleStep())
+        if (!player.IsInputIgnored && (input.Player.Dash.WasPressedThisFrame() || player.dashBufferTimer > 0f) && CanGaleStep())
         {
+            player.dashBufferTimer = 0f;
             stateMachine.ChangeState(player.galeStepState);
         }
     }

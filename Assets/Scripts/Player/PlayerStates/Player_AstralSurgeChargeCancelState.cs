@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class Player_AstralSurgeChargeCancelState : PlayerState
 {
+    private const float MaxDuration = 0.40f;
+
     public override bool CanGaleStepDuringState => false;
 
     public Player_AstralSurgeChargeCancelState(Player player, StateMachine stateMachine, string animBoolName) : base(player, stateMachine, animBoolName)
@@ -11,6 +13,7 @@ public class Player_AstralSurgeChargeCancelState : PlayerState
     public override void Enter()
     {
         base.Enter();
+        stateTimer = MaxDuration;
         player.SetVelocity(0, rb.linearVelocity.y);
     }
 
@@ -18,9 +21,11 @@ public class Player_AstralSurgeChargeCancelState : PlayerState
     {
         base.Update();
 
-        if (triggerCalled)
+        if (stateMachine.currentState != this) return;
+
+        if (triggerCalled || stateTimer <= 0f)
         {
-            stateMachine.ChangeState(player.idleState);
+            stateMachine.ChangeState(player.groundDetected ? (EntityState)player.idleState : player.fallState);
         }
     }
 }

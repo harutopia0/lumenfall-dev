@@ -10,6 +10,7 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
 {
     [Header("Damage Settings")]
     [SerializeField] private float damage = 20f;
+    [SerializeField] private Player_Abilities.SpellTier spellTier = Player_Abilities.SpellTier.Base;
     [SerializeField] private bool activateHitboxOnSpawn = true;
     [SerializeField] private LayerMask whatIsTarget;
     [SerializeField] private LayerMask whatIsBreakable;
@@ -122,8 +123,14 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
                 Collider2D col = overlapBuffer[i];
                 if (col != null && hitBreakables.Add(col))
                 {
-                    IBreakable b = col.GetComponent<IBreakable>();
-                    b?.Break(col.bounds.center, Vector2.down);
+                    IBreakable b = col.GetComponentInParent<IBreakable>();
+                    b?.TryHit(new BreakHitInfo(
+                        BreakAttackSource.StarfallShockwave,
+                        spellTier,
+                        damage,
+                        col.bounds.center,
+                        Vector2.down,
+                        gameObject));
                 }
             }
         }

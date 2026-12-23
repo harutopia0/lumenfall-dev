@@ -1,11 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Drives Starfall Slam / Abyssal Cataclysm high-speed downward plunge with spell i-frames and contact damage until ground impact.
 /// </summary>
 public class Player_StarfallPlungeState : PlayerState
 {
+    public static bool IsAnyPlayerPlunging { get; private set; }
+    public static Player_Abilities.SpellTier ActivePlungeTier { get; private set; } = Player_Abilities.SpellTier.Base;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticPlungeState()
+    {
+        IsAnyPlayerPlunging = false;
+        ActivePlungeTier = Player_Abilities.SpellTier.Base;
+    }
+
     public override bool CanGaleStepDuringState => false;
 
     private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
@@ -38,6 +49,9 @@ public class Player_StarfallPlungeState : PlayerState
 
         player.health.SetInvincible(true);
         player.playerVfx.SetStarfallTrailVfx(true, activeTier);
+        IsAnyPlayerPlunging = true;
+        ActivePlungeTier = activeTier;
+        EventBus.Publish(new StarfallPlungeStateChangedEvent(true, activeTier));
         if (!resumingTransition)
         {
             player.playerAudio?.PlayStarfallPlunge();
@@ -103,5 +117,7 @@ public class Player_StarfallPlungeState : PlayerState
         player.playerVfx.SetStarfallTrailVfx(false);
         rb.gravityScale = player.defaultGravityScale;
         player.health.SetInvincible(false);
+        IsAnyPlayerPlunging = false;
+        EventBus.Publish(new StarfallPlungeStateChangedEvent(false, activeTier));
     }
 }

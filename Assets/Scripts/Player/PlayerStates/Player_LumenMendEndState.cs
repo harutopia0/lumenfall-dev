@@ -5,6 +5,8 @@ using UnityEngine;
 /// </summary>
 public class Player_LumenMendEndState : Player_LumenMendState
 {
+    private const float MaxDuration = 0.40f;
+
     public Player_LumenMendEndState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
     {
@@ -13,6 +15,7 @@ public class Player_LumenMendEndState : Player_LumenMendState
     public override void Enter()
     {
         base.Enter();
+        stateTimer = MaxDuration;
         player.playerVfx.SetLumenMendCharging(false);
     }
 
@@ -22,9 +25,9 @@ public class Player_LumenMendEndState : Player_LumenMendState
 
         if (stateMachine.currentState != this) return;
 
-        if (triggerCalled)
+        if (triggerCalled || stateTimer <= 0f)
         {
-            stateMachine.ChangeState(player.idleState);
+            stateMachine.ChangeState(player.groundDetected ? (EntityState)player.idleState : player.fallState);
         }
     }
 }

@@ -20,8 +20,10 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
 
     [Header("Damage & Collision")]
     [SerializeField] private float damage = 15f;
+    [SerializeField] private Player_Abilities.SpellTier spellTier = Player_Abilities.SpellTier.Base;
     [SerializeField] private LayerMask whatIsGround;
     [SerializeField] private LayerMask whatIsTarget;
+    [SerializeField] private LayerMask whatIsBreakable = 1 << 12;
 
     [Header("Impact VFX Prefabs")]
     [SerializeField] private GameObject hitImpactPrefab;
@@ -43,6 +45,7 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
     private bool isDestroyed;
 
     private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
+    private readonly HashSet<IBreakable> hitBreakables = new HashSet<IBreakable>();
 
     public float Speed => speed;
     public float Lifetime => lifetime;
@@ -80,6 +83,7 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
         isShrinking = false;
         isDestroyed = false;
         hitTargets.Clear();
+        hitBreakables.Clear();
     }
 
     private void Update()
@@ -124,6 +128,21 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
     private void HandleCollision(Collider2D collision)
     {
         if (isDestroyed || isShrinking) return;
+
+        if (whatIsBreakable != 0 && ((1 << collision.gameObject.layer) & whatIsBreakable) != 0)
+        {
+            IBreakable breakable = collision.GetComponentInParent<IBreakable>();
+            if (breakable != null && hitBreakables.Add(breakable))
+            {
+                breakable.TryHit(new BreakHitInfo(
+                    BreakAttackSource.LumenBolt,
+                    spellTier,
+                    damage,
+                    collision.ClosestPoint(transform.position),
+                    new Vector2(direction, 0f),
+                    gameObject));
+            }
+        }
 
         if (!pierceWalls && ((1 << collision.gameObject.layer) & whatIsGround) != 0)
         {
@@ -232,6 +251,7 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
             projCollider.enabled = true;
         }
         hitTargets.Clear();
+        hitBreakables.Clear();
     }
 
     public void OnReturnToPool()
@@ -247,5 +267,6 @@ public class LumenBolt_Projectile : MonoBehaviour, IPoolable
             projCollider.enabled = true;
         }
         hitTargets.Clear();
+        hitBreakables.Clear();
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lumenfall.Core;
 
 /// <summary>
 /// Channels the initial Focus mask heal while draining SOUL progressively over the channel clip.
@@ -44,7 +45,9 @@ public class Player_LumenMendChargeState : Player_LumenMendState
             {
                 player.health.Heal(1);
                 player.playerAudio?.PlayLumenMendHeal();
+                player.entityVfx?.PlayHealFlash();
                 player.playerVfx.PlayLumenMendBurstVfx(player.transform.position);
+                EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
                 stateMachine.ChangeState(player.lumenMendGetOnceState);
             }
             else

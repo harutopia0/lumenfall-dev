@@ -7,7 +7,6 @@ using UnityEngine;
 /// </summary>
 public class Player_GaleStepState : PlayerState
 {
-    private float originalGravityScale;
     private float dashTimer;
     private int dashDir;
     private bool hasSavedExcludeLayers;
@@ -44,7 +43,6 @@ public class Player_GaleStepState : PlayerState
             : (player.moveInput.x != 0 ? (int)Mathf.Sign(player.moveInput.x) : player.facingDir);
         dashTimer = player.galeStepDuration;
 
-        originalGravityScale = rb.gravityScale;
         rb.gravityScale = 0f;
 
         player.HandleFlip(dashDir);
@@ -96,6 +94,11 @@ public class Player_GaleStepState : PlayerState
 
         if (dashTimer <= 0f)
         {
+            if (player.bladeArts != null && player.bladeArts.TryConsumePendingGaleRend())
+            {
+                return;
+            }
+
             if (player.groundDetected)
             {
                 stateMachine.ChangeState(player.moveInput.x != 0
@@ -129,7 +132,7 @@ public class Player_GaleStepState : PlayerState
         {
             player.SetVelocity(player.moveInput.x * player.moveSpeed, 0f);
         }
-        rb.gravityScale = originalGravityScale;
+        rb.gravityScale = player.defaultGravityScale;
     }
 
     /// <summary>

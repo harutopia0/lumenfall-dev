@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// Manages debug slow-motion input and unscaled hit-stop pulses received via <see cref="EventBus"/>.
+/// Manages debug slow-motion input and unscaled 3-phase <c>FreezeMoment</c> hit-stop pulses received via <see cref="EventBus"/>.
 /// </summary>
 public class TimeController : MonoBehaviour
 {
@@ -14,8 +14,15 @@ public class TimeController : MonoBehaviour
     [SerializeField] private KeyCode slowMotionKey = KeyCode.T;
 
     private float originalFixedDeltaTime;
-    private float hitStopEndUnscaledTime;
-    private float hitStopScale = 0f;
+    private float freezeStartUnscaledTime;
+    private float freezeRampDownDuration;
+    private float freezeWaitDuration;
+    private float freezeRampUpDuration;
+    private float freezeTargetScale = 1f;
+    private bool isFreezeActive;
+
+    /// <summary>Gets whether a hit-stop / FreezeMoment pulse is currently active.</summary>
+    public bool IsHitStopActive => isFreezeActive;
 
     private void Awake()
     {
@@ -45,14 +52,26 @@ public class TimeController : MonoBehaviour
 
     private void OnHitStopRequested(HitStopRequestedEvent evt)
     {
-        if (evt.Duration <= 0f) return;
+        float totalIncoming = evt.RampDownDuration + evt.Duration + evt.RampUpDuration;
+        if (totalIncoming <= 0f) return;
 
-        float candidateEnd = Time.unscaledTime + evt.Duration;
-        if (candidateEnd > hitStopEndUnscaledTime)
+        float now = Time.unscaledTime;
+        if (isFreezeActive)
         {
-            hitStopEndUnscaledTime = candidateEnd;
-            hitStopScale = Mathf.Clamp01(evt.TimeScale);
+            float currentTotal = freezeRampDownDuration + freezeWaitDuration + freezeRampUpDuration;
+            float currentRemaining = (freezeStartUnscaledTime + currentTotal) - now;
+            if (currentRemaining > totalIncoming && freezeTargetScale <= evt.TimeScale)
+            {
+                return;
+            }
         }
+
+        isFreezeActive = true;
+        freezeStartUnscaledTime = now;
+        freezeRampDownDuration = Mathf.Max(0f, evt.RampDownDuration);
+        freezeWaitDuration = Mathf.Max(0f, evt.Duration);
+        freezeRampUpDuration = Mathf.Max(0f, evt.RampUpDuration);
+        freezeTargetScale = Mathf.Clamp01(evt.TimeScale);
 
         ApplyActiveTimeScale();
     }
@@ -66,17 +85,54 @@ public class TimeController : MonoBehaviour
             return;
         }
 
-        if (Time.unscaledTime < hitStopEndUnscaledTime)
+        if (isFreezeActive)
         {
-            Time.timeScale = hitStopScale;
-            Time.fixedDeltaTime = originalFixedDeltaTime;
-            return;
+            float elapsed = Time.unscaledTime - freezeStartUnscaledTime;
+            float total = freezeRampDownDuration + freezeWaitDuration + freezeRampUpDuration;
+            if (elapsed < total)
+            {
+                Time.timeScale = EvaluateFreezeScale(elapsed);
+                Time.fixedDeltaTime = originalFixedDeltaTime;
+                return;
+            }
+
+            isFreezeActive = false;
         }
 
-        hitStopEndUnscaledTime = 0f;
         Time.timeScale = 1f;
         Time.fixedDeltaTime = originalFixedDeltaTime;
     }
+
+    private float EvaluateFreezeScale(float elapsed)
+    {
+        if (freezeRampDownDuration > 0f && elapsed < freezeRampDownDuration)
+        {
+            if (freezeRampDownDuration <= 0.005f)
+            {
+                return ClampFreezeScale(freezeTargetScale);
+            }
+
+            float t = Mathf.Clamp01(elapsed / freezeRampDownDuration);
+            return ClampFreezeScale(Mathf.Lerp(1f, freezeTargetScale, t));
+        }
+
+        float afterDown = elapsed - freezeRampDownDuration;
+        if (afterDown < freezeWaitDuration)
+        {
+            return ClampFreezeScale(freezeTargetScale);
+        }
+
+        float afterWait = afterDown - freezeWaitDuration;
+        if (freezeRampUpDuration > 0f && afterWait < freezeRampUpDuration)
+        {
+            float t = Mathf.Clamp01(afterWait / freezeRampUpDuration);
+            return ClampFreezeScale(Mathf.Lerp(freezeTargetScale, 1f, t));
+        }
+
+        return 1f;
+    }
+
+    private static float ClampFreezeScale(float scale) => scale < 0.01f ? 0f : scale;
 
     private bool IsSlowMotionKeyHeld()
     {
@@ -91,7 +147,12 @@ public class TimeController : MonoBehaviour
 
     private void ResetTimeScale()
     {
-        hitStopEndUnscaledTime = 0f;
+        isFreezeActive = false;
+        freezeStartUnscaledTime = 0f;
+        freezeRampDownDuration = 0f;
+        freezeWaitDuration = 0f;
+        freezeRampUpDuration = 0f;
+        freezeTargetScale = 1f;
         Time.timeScale = 1f;
         Time.fixedDeltaTime = originalFixedDeltaTime > 0f ? originalFixedDeltaTime : 0.02f;
     }

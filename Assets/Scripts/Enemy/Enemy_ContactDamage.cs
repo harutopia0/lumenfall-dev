@@ -68,6 +68,13 @@ public class Enemy_ContactDamage : MonoBehaviour
         if (damageable == null) return false;
         if (damageable is Entity_Health targetHealth && targetHealth.IsDead) return false;
 
+        Player targetPlayer = hit.GetComponent<Player>() ?? hit.GetComponentInParent<Player>();
+        if (targetPlayer != null && targetPlayer.IsAstralSurging)
+        {
+            targetPlayer.astralSurgeState.TryDamageEnemyBeforeContact(bodyCollider);
+            if (health == null || health.IsDead) return false;
+        }
+
         damageable.TakeDamage(contactDamage, transform);
         return true;
     }
