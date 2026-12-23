@@ -264,6 +264,28 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(chestCol);
             Assert.IsFalse(chestCol.isTrigger, "WorldChest collider must be solid while closed (export_alt Chest parity).");
             Assert.IsNotNull(chest.transform.Find("IdleGlow"), "WorldChest must have IdleGlow child.");
+            Transform closedVis = chest.transform.Find("ClosedVisual");
+            Transform openedVis = chest.transform.Find("OpenedVisual");
+            Assert.LessOrEqual(closedVis.localPosition.y, -0.8f, "WorldChest ClosedVisual must sit flush on floor.");
+            Assert.Less(closedVis.GetComponent<SpriteRenderer>().sortingOrder, 0, "WorldChest ClosedVisual must render behind Player/map foreground.");
+            Assert.Less(openedVis.GetComponent<SpriteRenderer>().sortingOrder, 0, "WorldChest OpenedVisual must render behind Player/map foreground.");
+
+            string[] breakableFloors =
+            {
+                "Assets/Prefabs/World/Breakables/BreakableFloor_Glass_T1.prefab",
+                "Assets/Prefabs/World/Breakables/BreakableFloor_Stone_T1.prefab",
+                "Assets/Prefabs/World/Breakables/BreakableFloor_Stone_T2.prefab",
+            };
+            foreach (string bfPath in breakableFloors)
+            {
+                GameObject bf = AssetDatabase.LoadAssetAtPath<GameObject>(bfPath);
+                Assert.IsNotNull(bf, $"Missing {bfPath}");
+                Transform ptRocks = bf.transform.Find("Pt Rocks");
+                Assert.IsNotNull(ptRocks, $"{bfPath} missing Pt Rocks");
+                ParticleSystemRenderer psr = ptRocks.GetComponent<ParticleSystemRenderer>();
+                Assert.IsNotNull(psr);
+                Assert.IsNotNull(psr.sharedMaterial, $"{bfPath} Pt Rocks material must not be null (magenta squares).");
+            }
 
             string[] totems =
             {
@@ -326,6 +348,36 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(visual.Find("Deck_0"));
             Assert.IsNotNull(visual.Find("FrameLeft"));
             Assert.IsNotNull(visual.Find("CenterHook"));
+        }
+
+        [Test]
+        public void AllPrefabsInProject_HaveValidNonErrorMaterials()
+        {
+            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" });
+            Assert.Greater(prefabGuids.Length, 0);
+
+            foreach (string guid in prefabGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, $"Failed to load prefab {path}");
+
+                foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.GetType().Name.Contains("TextMeshPro")) continue;
+                    Material mat = r.sharedMaterial;
+                    Assert.IsNotNull(mat, $"Null material on {path} -> {r.gameObject.name} ({r.GetType().Name})");
+                    Assert.IsNotNull(mat.shader, $"Null shader on {path} -> {r.gameObject.name}");
+                    Assert.AreNotEqual("Hidden/InternalErrorShader", mat.shader.name, $"Error shader on {path} -> {r.gameObject.name}");
+                    if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer)
+                    {
+                        Assert.AreNotEqual("Lumenfall/Sprite-Unlit-LinearDodge", mat.shader.name,
+                            $"{r.GetType().Name} on {path} -> {r.gameObject.name} must not use Sprite-only LinearDodge shader");
+                        Assert.AreNotEqual("Particles/Standard Unlit", mat.shader.name,
+                            $"{r.GetType().Name} on {path} -> {r.gameObject.name} must use URP particle material");
+                    }
+                }
+            }
         }
 
         private static void AssertClipTiming(string path, float expectedFps, float expectedDuration, bool loop)
