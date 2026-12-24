@@ -80,9 +80,18 @@ public class Player_SeraphJumpState : Player_AiredState
             releaseQueued = true;
         }
 
-        if (elapsed > player.seraphJumpStartupDuration && !isHolding && rb.linearVelocity.y < 0f)
+        if (elapsed > player.seraphJumpStartupDuration && !isHolding)
         {
-            stateMachine.ChangeState(player.fallState);
+            if (player.groundDetected)
+            {
+                stateMachine.ChangeState(player.moveInput.x != 0 ? (EntityState)player.runState : player.landState);
+                return;
+            }
+
+            if (rb.linearVelocity.y < 0f)
+            {
+                stateMachine.ChangeState(player.fallState);
+            }
         }
     }
 }

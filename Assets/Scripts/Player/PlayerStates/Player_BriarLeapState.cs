@@ -125,9 +125,18 @@ public class Player_BriarLeapState : PlayerState
             return;
         }
 
-        if (!isJumpHolding && rb.linearVelocity.y < 0f)
+        if (!isJumpHolding)
         {
-            stateMachine.ChangeState(player.fallState);
+            if (player.groundDetected && (jumpElapsed > 0.02f || rb.linearVelocity.y <= 0.1f))
+            {
+                stateMachine.ChangeState(player.moveInput.x != 0 ? (EntityState)player.runState : player.landState);
+                return;
+            }
+
+            if (rb.linearVelocity.y < 0f)
+            {
+                stateMachine.ChangeState(player.fallState);
+            }
         }
     }
 }

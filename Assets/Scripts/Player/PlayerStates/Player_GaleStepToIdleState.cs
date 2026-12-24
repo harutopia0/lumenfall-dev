@@ -31,7 +31,7 @@ public class Player_GaleStepToIdleState : Player_GroundedState
             return;
         }
 
-        if (!player.groundDetected)
+        if (!player.groundDetected && !player.IsRidingLift)
         {
             stateMachine.ChangeState(player.fallState);
             return;

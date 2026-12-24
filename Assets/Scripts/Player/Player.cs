@@ -167,6 +167,11 @@ public class Player : Entity
     public bool IsSlashing => stateMachine != null && stateMachine.currentState == bladeSlashState;
     public bool IsUsingBladeArt => stateMachine != null && (stateMachine.currentState == sunderSlashState || stateMachine.currentState == galeRendState || stateMachine.currentState == tempestWhirlState);
     public bool IsCastingOrMending => stateMachine != null && (stateMachine.currentState == lumenBoltState || stateMachine.currentState == astralWailState || stateMachine.currentState == starfallAnticState || stateMachine.currentState == starfallLandState || stateMachine.currentState == lumenMendChargeState || stateMachine.currentState == lumenMendGetState || stateMachine.currentState == lumenMendGetOnceState || stateMachine.currentState == lumenMendEndState);
+    public BoneLift ActiveLift { get; private set; }
+    public bool IsRidingLift => ActiveLift != null && ActiveLift.IsMoving;
+    public float ActiveLiftVelocityY { get; private set; }
+    public void SetActiveLift(BoneLift lift, float velocityY) { ActiveLift = lift; ActiveLiftVelocityY = velocityY; }
+    public void ClearActiveLift(BoneLift lift) { if (ActiveLift == lift) { ActiveLift = null; ActiveLiftVelocityY = 0f; } }
     public Player_BladeSlashController bladeSlash { get; private set; }
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
@@ -679,7 +684,7 @@ public class Player : Entity
             umbralVeilTimer = Mathf.Max(0f, umbralVeilTimer - Time.deltaTime);
         }
 
-        if (groundDetected)
+        if (groundDetected || IsRidingLift)
             coyoteTimer = coyoteTime;
         else
             coyoteTimer -= Time.deltaTime;
@@ -766,7 +771,7 @@ public class Player : Entity
 
     private void UpdateFallTimer()
     {
-        if (stateMachine.currentState == briarClingState)
+        if (stateMachine.currentState == briarClingState || IsRidingLift)
         {
             fallTimer = 0f;
         }
@@ -880,7 +885,7 @@ public class Player : Entity
     {
         bool forced = ForceHardLandOnEntry;
         ForceHardLandOnEntry = false;
-        if (!forced && fallTimer < bigFallTime) return false;
+        if (!forced && (IsRidingLift || fallTimer < bigFallTime)) return false;
 
         Vector2 feet = GetFeetPosition();
         ContactFilter2D filter = new ContactFilter2D

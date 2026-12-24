@@ -26,8 +26,8 @@ Transform:
   m_GameObject: {fileID: 3463089837217385183}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3, z: 0}
-  m_LocalScale: {x: 0.37869823, y: 0.37869823, z: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0.0012}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7712103488017588658}
@@ -81,12 +81,12 @@ SpriteRenderer:
   m_SortingLayer: -1
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 081d9226be28e44488e2424ecca3dd3f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 8777cfef06744a03b65bf67e8908dd34, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 2.359375, y: 15.84375}
+  m_Size: {x: 2.7444444, y: 1.8444444}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -160,7 +160,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 3}
+  m_Offset: {x: 0, y: 1.25}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -170,7 +170,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1.6, y: 6}
+  m_Size: {x: 2.4, y: 2.5}
   m_EdgeRadius: 0
 --- !u!114 &6092615023306957127
 MonoBehaviour:
@@ -189,8 +189,9 @@ MonoBehaviour:
   nailOnly: 1
   hitCooldown: 0.35
   chainVisualRoot: {fileID: 7647231603209624058}
-  swingAngle: 14
-  swingDuration: 0.28
+  toggleLeverFlipOnHit: 1
+  swingAngle: 12
+  swingDuration: 0.16
   chainHitCue:
     clips:
     - {fileID: 8300000, guid: 73b2ecc9cd418264f98309c3b1a414bf, type: 3}

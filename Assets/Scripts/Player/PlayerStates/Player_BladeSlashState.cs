@@ -24,9 +24,10 @@ public class Player_BladeSlashState : PlayerState
         base.Enter();
         slashElapsed = 0f;
 
+        bool isGrounded = player.groundDetected || player.IsRidingLift;
         if (player.bladeSlash != null)
         {
-            BladeSlashType slashType = player.bladeSlash.ResolveSlashType(player.moveInput, player.groundDetected, isWallSliding: false);
+            BladeSlashType slashType = player.bladeSlash.ResolveSlashType(player.moveInput, isGrounded, isWallSliding: false);
             BladeSlashProfile profile = player.bladeSlash.StartSlash(slashType);
             anim.SetInteger("bladeSlashDirY", profile.slashDirY);
             anim.SetBool("bladeSlashAlt", profile.isAltAnim);
@@ -39,7 +40,7 @@ public class Player_BladeSlashState : PlayerState
             combat.currentAttackDir = Entity_Combat.AttackDirection.Up;
             anim.SetInteger("bladeSlashDirY", 1);
         }
-        else if (player.moveInput.y < -0.5f && !player.groundDetected)
+        else if (player.moveInput.y < -0.5f && !isGrounded)
         {
             combat.currentAttackDir = Entity_Combat.AttackDirection.Down;
             anim.SetInteger("bladeSlashDirY", -1);
@@ -144,7 +145,7 @@ public class Player_BladeSlashState : PlayerState
         float attackDuration = player.bladeSlash != null ? player.bladeSlash.AttackDuration : 0.35f;
         if (triggerCalled || slashElapsed >= attackDuration)
         {
-            if (player.groundDetected)
+            if (player.groundDetected || player.IsRidingLift)
             {
                 stateMachine.ChangeState(player.moveInput.x != 0 ? (EntityState)player.runState : player.idleState);
             }

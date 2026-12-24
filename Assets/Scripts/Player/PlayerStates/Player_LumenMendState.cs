@@ -79,7 +79,7 @@ public abstract class Player_LumenMendState : PlayerState
 
         if (stateMachine.currentState != this) return;
 
-        if (!player.groundDetected)
+        if (!player.groundDetected && !player.IsRidingLift)
         {
             stateMachine.ChangeState(player.fallState);
         }
