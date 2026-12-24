@@ -100,6 +100,10 @@ public class ArenaEncounterController : MonoBehaviour
     /// <summary>Gets whether the encounter is currently in progress.</summary>
     public bool IsActive => encounterActive;
 
+    /// <summary>Returns <c>true</c> if this encounter controller manages <paramref name="boss"/>.</summary>
+    public bool ManagesBoss(IArenaBossEncounter boss) =>
+        boss != null && (compositeBoss == boss || (compositeBossBehaviour as IArenaBossEncounter) == boss);
+
     private void Awake()
     {
         triggerCollider = GetComponent<Collider2D>();

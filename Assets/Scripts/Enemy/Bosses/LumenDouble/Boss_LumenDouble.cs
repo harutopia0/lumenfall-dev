@@ -127,7 +127,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         base.Start();
         ResolveTarget();
 
-        if (profile != null && profile.isEchoChallenge)
+        if (ShouldWaitInStandby())
         {
             EncounterStarted = false;
             SetChallengeStandby(true);
@@ -139,6 +139,17 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
             SetChallengeStandby(false);
             stateMachine.Initalize(NeutralState);
         }
+    }
+
+    private bool ShouldWaitInStandby()
+    {
+        if (profile != null && profile.isEchoChallenge) return true;
+        ArenaEncounterController[] arenas = FindObjectsByType<ArenaEncounterController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < arenas.Length; i++)
+        {
+            if (arenas[i] != null && arenas[i].ManagesBoss(this)) return true;
+        }
+        return false;
     }
 
     protected override void OnEnable()
@@ -214,7 +225,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         if (rb != null) rb.linearVelocity = Vector2.zero;
         if (Health != null) Health.ResetFullHealth();
 
-        if (profile != null && profile.isEchoChallenge)
+        if (ShouldWaitInStandby())
         {
             EncounterStarted = false;
             SetChallengeStandby(true);

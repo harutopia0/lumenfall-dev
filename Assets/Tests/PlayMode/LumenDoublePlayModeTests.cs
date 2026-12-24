@@ -264,5 +264,49 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(boss.DiveShockwaveHitbox.CanBeParried);
             Assert.IsFalse(boss.WailHitbox.CanBeParried);
         }
+
+        [UnityTest]
+        public IEnumerator ArenaManagedBoss_WaitsInStandbyUntilBeginEncounter_ThenResetsToStandbyOnDeath()
+        {
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(28f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+
+            var arenaGo = new GameObject("BossArena");
+            arenaGo.transform.SetParent(testRoot.transform);
+            arenaGo.transform.position = Origin + new Vector3(25f, 0f, 0f);
+            var arenaCol = arenaGo.AddComponent<BoxCollider2D>();
+            arenaCol.isTrigger = true;
+            arenaCol.size = new Vector2(16f, 8f);
+            var arena = arenaGo.AddComponent<ArenaEncounterController>();
+
+            SerializedObject aso = new SerializedObject(arena);
+            aso.FindProperty("startOnTriggerEnter").boolValue = true;
+            aso.FindProperty("compositeBossBehaviour").objectReferenceValue = boss;
+            aso.FindProperty("endWaitDuration").floatValue = 0f;
+            aso.FindProperty("enableIntroRoarLock").boolValue = false;
+            aso.ApplyModifiedPropertiesWithoutUndo();
+
+            yield return null;
+            yield return null;
+
+            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "Arena-managed Boss must wait in ChallengeIdleState before encounter starts");
+            Assert.IsTrue(boss.Health.IsInvulnerable, "Arena-managed Boss must be invulnerable in standby");
+            Assert.IsFalse(boss.ContactDamage.enabled, "Arena-managed Boss must not deal contact damage in standby");
+
+            arena.StartEncounter();
+            yield return null;
+            Assert.IsTrue(arena.IsActive);
+            Assert.AreSame(boss.NeutralState, boss.StateMachine.currentState, "StartEncounter must transition Boss to NeutralState");
+            Assert.IsFalse(boss.Health.IsInvulnerable);
+            Assert.IsTrue(boss.ContactDamage.enabled);
+
+            EventBus.Publish(new PlayerDeathEvent(player.transform.position));
+            yield return null;
+            Assert.IsFalse(arena.IsActive);
+            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "PlayerDeathEvent must reset arena-managed Boss to ChallengeIdleState");
+            Assert.IsTrue(boss.Health.IsInvulnerable);
+        }
     }
 }
