@@ -48,6 +48,13 @@ public class Enemy_Health : Entity_Health
         evasionByHitRemaining = 0f;
     }
 
+    /// <summary>Restores up to <paramref name="amount"/> HP without exceeding <see cref="MaxHp"/>.</summary>
+    public void Heal(float amount)
+    {
+        if (isDead || amount <= 0f) return;
+        currentHp = Mathf.Min(maxHp, currentHp + amount);
+    }
+
     /// <summary>
     /// Caches owning enemy reference and initializes full hit points.
     /// </summary>

@@ -1,0 +1,176 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27cb5e6b2d036d34da1ef7ab89de1b2e, type: 3}
+  m_Name: Profile_EchoGreat
+  m_EditorClassIdentifier: Lumenfall::LumenDoubleProfileSO
+  bossId: echo_great
+  displayName: Echo of Sunder
+  maxHp: 300
+  isEchoChallenge: 1
+  contactDamage: 1
+  runSpeed: 8.5
+  jumpVelocity: 18
+  doubleJumpVelocity: 16.5
+  dashSpeed: 24
+  dashDuration: 0.24
+  shadowDashCooldown: 1.5
+  wallSlideSpeed: 5
+  wallJumpVelocity: {x: 10, y: 17}
+  superDashChargeTime: 0.65
+  superDashSpeed: 28
+  preferredMinRange: 2.6
+  preferredMaxRange: 7.5
+  decisionIntervalMin: 0.35
+  decisionIntervalMax: 0.75
+  slashDamage: 1
+  bladeArtDamage: 1
+  fireballDamage: 1
+  diveDamage: 1
+  wailDamage: 1
+  superDashDamage: 1
+  allowWallCling: 1
+  allowShadowDash: 0
+  allowSuperDash: 0
+  allowDashSlash: 0
+  allowCycloneSlash: 0
+  allowGreatSlash: 1
+  allowFireball: 1
+  fireballTier: 1
+  allowDive: 1
+  diveTier: 1
+  allowWail: 1
+  wailTier: 1
+  maxFocusHeals: 1
+  focusHealAmount: 25
+  focusChargeDuration: 1.15
+  focusHpThresholdRatio: 0.6
+  fireballProjectilePrefab: {fileID: 2733218853311816821, guid: c1891577a419d22409d4fb06508e4f3b, type: 3}
+  fireballMuzzlePrefab: {fileID: 1070661401709183060, guid: 55e403c5631e4c045be10cb675f543a4, type: 3}
+  dashEffectPrefab: {fileID: 7226549859309340470, guid: 3be5ec5e0703db54c951a28998a82c68, type: 3}
+  shadowDashEffectPrefab: {fileID: 2053278153830524869, guid: ae7ae531b78186e4e98b60bb349bb7e6, type: 3}
+  diveShockwavePrefab: {fileID: 6441279148187456283, guid: a05f8629194beca48861e10752dfd793, type: 3}
+  diveMegaWavePrefab: {fileID: 5944062306181315600, guid: fb1fcc8650493a7479b3908c4c3b0e70, type: 3}
+  wailBurstPrefab: {fileID: 2172432086401538441, guid: 7dba1a0bc548d69429c1775b3a8eb51f, type: 3}
+  focusBurstPrefab: {fileID: 674474142290243480, guid: adf8c41a08f8de04ca542501ba86acb0, type: 3}
+  superDashBurstPrefab: {fileID: 2836962951029755433, guid: 9fca9461a7fe8c84e9e3f0b8897a36ae, type: 3}
+  slashCue:
+    clips:
+    - {fileID: 8300000, guid: db89d7359eae4d6f9a9e889a77a16c43, type: 3}
+    volume: 0.9
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  dashCue:
+    clips:
+    - {fileID: 8300000, guid: 609ae20db3514259a27a35e3ff3035e3, type: 3}
+    volume: 0.9
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  shadowDashCue:
+    clips:
+    - {fileID: 8300000, guid: 50121d70353a6cc45a18e7a4876f22e6, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  jumpCue:
+    clips:
+    - {fileID: 8300000, guid: a2e569b7ea574dde8bef2b8e0afd1997, type: 3}
+    volume: 0.85
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  doubleJumpCue:
+    clips:
+    - {fileID: 8300000, guid: 7db6137ba4a941eba110645453eed9fd, type: 3}
+    volume: 0.85
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  fireballCue:
+    clips:
+    - {fileID: 8300000, guid: a0e06d0732c84537a1189f06c4110e5c, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  diveAnticCue:
+    clips:
+    - {fileID: 8300000, guid: e41d39e3ebf8476cbf505a2b7b63bc03, type: 3}
+    volume: 0.9
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  diveImpactCue:
+    clips:
+    - {fileID: 8300000, guid: ed67683ee05547809db42a1392db6d86, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  wailCue:
+    clips:
+    - {fileID: 8300000, guid: 2556dbcbe9994e8e8b88ceb878ca3aa9, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  bladeArtChargeCue:
+    clips:
+    - {fileID: 8300000, guid: dc259c2f5d0ba2746ab4c1c547f59e0d, type: 3}
+    volume: 0.8
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  bladeArtReleaseCue:
+    clips:
+    - {fileID: 8300000, guid: 86ba51ecfc8eb7a4d8c1449334ae4e7b, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  focusCue:
+    clips:
+    - {fileID: 8300000, guid: beee37cfcfd8467c9bb7a4ceb51bc630, type: 3}
+    volume: 0.9
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  superDashChargeCue:
+    clips:
+    - {fileID: 8300000, guid: 7d11fe51c1d84e3f868d40f6768418e8, type: 3}
+    volume: 0.85
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03
+  superDashBurstCue:
+    clips:
+    - {fileID: 8300000, guid: 58cd331ca8de4334b31d34d1ed4cd46e, type: 3}
+    volume: 0.95
+    pitchMin: 0.96
+    pitchMax: 1.04
+    spatial3D: 1
+    cooldown: 0.03

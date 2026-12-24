@@ -45,6 +45,7 @@ public class Player_Audio : MonoBehaviour
     [SerializeField] private SoundCue slashSwingCue;
     [SerializeField] private SoundCue terrainThunkCue;
     [SerializeField] private SoundCue spikeTinkCue;
+    [SerializeField] private SoundCue parryCue;
 
     [Header("Spell & Astral Surge Cues")]
     [FormerlySerializedAs("focusHealCue")]
@@ -88,6 +89,7 @@ public class Player_Audio : MonoBehaviour
     private void OnEnable()
     {
         EventBus.Subscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Subscribe<NailParryEvent>(HandleNailParry);
         EventBus.Subscribe<PlayerDeathEvent>(HandlePlayerDeath);
         EventBus.Subscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
         if (playerHealth != null)
@@ -100,6 +102,7 @@ public class Player_Audio : MonoBehaviour
     {
         StopAllLoops();
         EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Unsubscribe<NailParryEvent>(HandleNailParry);
         EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
         EventBus.Unsubscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
         if (playerHealth != null)
@@ -192,6 +195,12 @@ public class Player_Audio : MonoBehaviour
     {
         if (evt.Attacker != gameObject) return;
         Play2D(evt.IsSpikeOrBlock ? spikeTinkCue : terrainThunkCue);
+    }
+
+    private void HandleNailParry(NailParryEvent evt)
+    {
+        if (evt.Attacker != gameObject) return;
+        Play2D(parryCue);
     }
 
     private void HandleDamaged()

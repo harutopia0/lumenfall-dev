@@ -32,10 +32,13 @@ public class Player_Health : Entity_Health, IHealable
     [SerializeField] private float normalHitStopDuration = 0.25f;
     [SerializeField] private float heavyHitStopDuration = 0.25f;
 
+    public const float DefaultParryInvulnDuration = 0.25f;
+
     private bool isInvincible;
     private bool isSpellInvincible;
     private bool isUmbralVeilInvincible;
     private float postSpellInvulnTimer;
+    private float parryInvulnTimer;
     private bool externalInvincible;
     private float lastDamageFreezeTotal;
     private SpriteRenderer sr;
@@ -86,6 +89,11 @@ public class Player_Health : Entity_Health, IHealable
         {
             postSpellInvulnTimer = Mathf.Max(0f, postSpellInvulnTimer - Time.deltaTime);
         }
+
+        if (parryInvulnTimer > 0f)
+        {
+            parryInvulnTimer = Mathf.Max(0f, parryInvulnTimer - Time.deltaTime);
+        }
     }
 
     /// <summary>
@@ -112,11 +120,15 @@ public class Player_Health : Entity_Health, IHealable
         || isSpellInvincible
         || isUmbralVeilInvincible
         || postSpellInvulnTimer > 0f
+        || parryInvulnTimer > 0f
         || externalInvincible
         || (ownerPlayer != null && (ownerPlayer.IsInSceneTransition || ownerPlayer.IsAcquiringAbility));
 
     /// <summary>Gets whether Umbral Veil shadow-dash invincibility is currently active.</summary>
     public bool IsUmbralVeilInvincible => isUmbralVeilInvincible;
+
+    /// <summary>Gets whether <c>export_alt</c> <c>NailParry</c> combat invulnerability is currently active.</summary>
+    public bool IsParryInvincible => parryInvulnTimer > 0f;
 
     /// <summary>
     /// Enables or disables external cutscene/roar-lock invincibility independently of spell i-frames.
@@ -158,6 +170,23 @@ public class Player_Health : Entity_Health, IHealable
     public void ClearPostSpellInvulnerability()
     {
         postSpellInvulnTimer = 0f;
+    }
+
+    /// <summary>
+    /// Grants <c>export_alt</c> <c>HeroController.NailParry()</c> combat invulnerability (<c>INVUL_TIME_PARRY = 0.25s</c>).
+    /// Blocks enemy combat hits via <see cref="IsInvincible"/>, while environmental hazards bypass via <see cref="ApplyHazardDamage"/>.
+    /// </summary>
+    public void GrantParryInvulnerability(float duration = DefaultParryInvulnDuration)
+    {
+        parryInvulnTimer = Mathf.Max(parryInvulnTimer, Mathf.Max(0f, duration));
+    }
+
+    /// <summary>
+    /// Clears any active nail parry invulnerability (<c>export_alt</c> <c>CancelParryInvuln()</c>).
+    /// </summary>
+    public void ClearParryInvulnerability()
+    {
+        parryInvulnTimer = 0f;
     }
 
     /// <summary>
@@ -245,6 +274,7 @@ public class Player_Health : Entity_Health, IHealable
         isSpellInvincible = false;
         isUmbralVeilInvincible = false;
         postSpellInvulnTimer = 0f;
+        parryInvulnTimer = 0f;
         lastDamageFreezeTotal = 0f;
         currentMasks = maxMasks;
         if (sr != null)
@@ -268,6 +298,7 @@ public class Player_Health : Entity_Health, IHealable
         isSpellInvincible = false;
         isUmbralVeilInvincible = false;
         postSpellInvulnTimer = 0f;
+        parryInvulnTimer = 0f;
         lastDamageFreezeTotal = 0f;
         currentMasks = maxMasks;
 

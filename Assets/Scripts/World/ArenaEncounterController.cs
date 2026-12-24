@@ -65,6 +65,7 @@ public class ArenaEncounterController : MonoBehaviour
     [SerializeField] private int maxConcurrentAlive = 6;
 
     [Header("Presentation, Roar & Audio (export_alt Parity)")]
+    [SerializeField] private bool startOnTriggerEnter = true;
     [Tooltip("Seconds to hold gates closed after defeat while boss death VFX finishes (< 0 uses ArenaPresentationConfig default).")]
     [SerializeField] private float endWaitDuration = -1f;
     [SerializeField] private bool enableIntroRoarLock = true;
@@ -138,12 +139,28 @@ public class ArenaEncounterController : MonoBehaviour
         }
     }
 
+    private IArenaBossEncounter ResolveCompositeBoss()
+    {
+        if (compositeBoss == null && compositeBossBehaviour != null)
+        {
+            compositeBoss = compositeBossBehaviour as IArenaBossEncounter;
+            if (compositeBoss != null && isActiveAndEnabled)
+            {
+                compositeBoss.OnEncounterDefeated -= HandleCompositeBossDefeated;
+                compositeBoss.OnEncounterDefeated += HandleCompositeBossDefeated;
+            }
+        }
+        return compositeBoss;
+    }
+
     private void OnEnable()
     {
         EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
-        if (compositeBoss != null)
+        IArenaBossEncounter cb = ResolveCompositeBoss();
+        if (cb != null)
         {
-            compositeBoss.OnEncounterDefeated += HandleCompositeBossDefeated;
+            cb.OnEncounterDefeated -= HandleCompositeBossDefeated;
+            cb.OnEncounterDefeated += HandleCompositeBossDefeated;
         }
     }
 
@@ -160,7 +177,7 @@ public class ArenaEncounterController : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (encounterActive || encounterCompleted) return;
+        if (!startOnTriggerEnter || encounterActive || encounterCompleted) return;
         if ((whatIsPlayer & (1 << collision.gameObject.layer)) == 0) return;
 
         StartEncounter();
@@ -190,10 +207,11 @@ public class ArenaEncounterController : MonoBehaviour
 
         EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss));
 
-        if (compositeBoss != null)
+        IArenaBossEncounter cb = ResolveCompositeBoss();
+        if (cb != null)
         {
-            compositeBoss.BeginEncounter();
-            TriggerIntroRoarIfBoss(compositeBoss.EncounterOrigin != null ? compositeBoss.EncounterOrigin.position : transform.position);
+            cb.BeginEncounter();
+            TriggerIntroRoarIfBoss(cb.EncounterOrigin != null ? cb.EncounterOrigin.position : transform.position);
             return;
         }
 
@@ -488,7 +506,7 @@ public class ArenaEncounterController : MonoBehaviour
             UnsubscribeAllActiveEnemies();
         }
 
-        compositeBoss?.ResetEncounter();
+        ResolveCompositeBoss()?.ResetEncounter();
     }
 
     private void ApplySavedClearedState(bool cleared)

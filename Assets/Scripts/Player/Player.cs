@@ -594,6 +594,49 @@ public class Player : Entity
     }
 
     /// <summary>
+    /// Schedules <c>export_alt</c> <c>NailParryRecover()</c> on the next frame
+    /// (<c>Pause Frame (NextFrameEvent) -> NailParryRecover</c>), resetting slash cooldown
+    /// and cleanly exiting <see cref="bladeSlashState"/> for immediate chain-parrying.
+    /// </summary>
+    public void ScheduleNailParryRecover()
+    {
+        if (!gameObject.activeInHierarchy)
+        {
+            ExecuteNailParryRecover();
+            return;
+        }
+
+        if (parryRecoverCo != null) StopCoroutine(parryRecoverCo);
+        parryRecoverCo = StartCoroutine(NailParryRecoverNextFrameCo());
+    }
+
+    private Coroutine parryRecoverCo;
+
+    private System.Collections.IEnumerator NailParryRecoverNextFrameCo()
+    {
+        yield return null;
+        parryRecoverCo = null;
+        ExecuteNailParryRecover();
+    }
+
+    private void ExecuteNailParryRecover()
+    {
+        bladeSlash?.ResetSlashCooldownForParry();
+
+        if (stateMachine != null && stateMachine.currentState == bladeSlashState)
+        {
+            if (groundDetected || IsRidingLift)
+            {
+                stateMachine.ChangeState(moveInput.x != 0 ? (EntityState)runState : idleState);
+            }
+            else
+            {
+                stateMachine.ChangeState(fallState);
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets the last recorded safe hazard respawn coordinate (updated by <see cref="HazardRespawnTrigger"/> and room entry gates).
     /// </summary>
     public Vector3? LastHazardRespawnPosition { get; private set; }
