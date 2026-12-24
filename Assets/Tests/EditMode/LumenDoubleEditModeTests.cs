@@ -101,6 +101,7 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsTrue(echoCyclone.allowWail);
             Assert.AreEqual(Player_Abilities.SpellTier.Base, echoCyclone.diveTier);
             Assert.AreEqual(1, echoCyclone.maxFocusHeals);
+            Assert.IsTrue(echoCyclone.fireballProjectilePrefab.name.Contains("FireballBolt") && AssetDatabase.GetAssetPath(echoCyclone.fireballProjectilePrefab).Contains("ZSmallBriquette"));
 
             var echoGreat = AssetDatabase.LoadAssetAtPath<LumenDoubleProfileSO>("Assets/Data/Bosses/LumenDouble/Profile_EchoGreat.asset");
             Assert.IsNotNull(echoGreat);
@@ -111,6 +112,7 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsFalse(echoGreat.allowCycloneSlash);
             Assert.IsTrue(echoGreat.allowGreatSlash);
             Assert.AreEqual(1, echoGreat.maxFocusHeals);
+            Assert.IsTrue(echoGreat.fireballProjectilePrefab.name.Contains("FireballBolt") && AssetDatabase.GetAssetPath(echoGreat.fireballProjectilePrefab).Contains("TheNovelist"));
 
             var finale = AssetDatabase.LoadAssetAtPath<LumenDoubleProfileSO>("Assets/Data/Bosses/LumenDouble/Profile_Finale.asset");
             Assert.IsNotNull(finale);

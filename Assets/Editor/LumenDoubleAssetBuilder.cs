@@ -115,12 +115,12 @@ public static class LumenDoubleAssetBuilder
         var profileEchoCyclone = BuildProfile("Profile_EchoCyclone", "echo_cyclone", "Echo of Tempest", 220f, true, false, false, false,
             allowDashSlash: false, allowCyclone: true, allowGreat: false,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: true, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["TheNovelist"]);
+            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["ZSmallBriquette"]);
 
         var profileEchoGreat = BuildProfile("Profile_EchoGreat", "echo_great", "Echo of Sunder", 300f, true, true, false, false,
             allowDashSlash: false, allowCyclone: false, allowGreat: true,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: true, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["ZSmallBriquette"]);
+            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["TheNovelist"]);
 
         var profileFinale = BuildProfile("Profile_Finale", "lumen_double_finale", "Lumen Double (Awakened)", 700f, false, true, true, true,
             allowDashSlash: true, allowCyclone: true, allowGreat: true,
@@ -129,8 +129,8 @@ public static class LumenDoubleAssetBuilder
 
         BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], spriteLitMat, isEcho: true);
         BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], spriteLitMat, isEcho: false);
-        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "TheNovelist", profileEchoCyclone, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], spriteLitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "ZSmallBriquette", profileEchoGreat, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], spriteLitMat, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], spriteLitMat, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], spriteLitMat, isEcho: true);
         BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], spriteLitMat, isEcho: false);
 
         WirePlayerAndMarrowDuelistPrefabs();

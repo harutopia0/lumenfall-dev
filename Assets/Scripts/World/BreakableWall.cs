@@ -89,7 +89,11 @@ public class BreakableWall : BreakableSurfaceBase
             (effectiveRequirement == BreakRequirement.LumenBoltT1OrHigher ||
              effectiveRequirement == BreakRequirement.LumenBoltT2Only ||
              effectiveRequirement == BreakRequirement.AstralWailT1OrHigher ||
-             effectiveRequirement == BreakRequirement.AstralWailT2Only))
+             effectiveRequirement == BreakRequirement.AstralWailT2Only ||
+             effectiveRequirement == BreakRequirement.NailArtAny ||
+             effectiveRequirement == BreakRequirement.NailArtGreat ||
+             effectiveRequirement == BreakRequirement.NailArtDash ||
+             effectiveRequirement == BreakRequirement.NailArtCyclone))
         {
             effectiveRequirement = BreakRequirement.AnyNailOrSpell;
         }
