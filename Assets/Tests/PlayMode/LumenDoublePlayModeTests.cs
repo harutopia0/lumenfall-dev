@@ -300,13 +300,172 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsTrue(arena.IsActive);
             Assert.AreSame(boss.NeutralState, boss.StateMachine.currentState, "StartEncounter must transition Boss to NeutralState");
             Assert.IsFalse(boss.Health.IsInvulnerable);
-            Assert.IsTrue(boss.ContactDamage.enabled);
+            Assert.IsFalse(boss.ContactDamage.enabled, "LumenDouble must NEVER deal contact damage");
 
             EventBus.Publish(new PlayerDeathEvent(player.transform.position));
             yield return null;
             Assert.IsFalse(arena.IsActive);
             Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "PlayerDeathEvent must reset arena-managed Boss to ChallengeIdleState");
             Assert.IsTrue(boss.Health.IsInvulnerable);
+        }
+
+        [UnityTest]
+        public IEnumerator LumenDouble_ZeroContactDamage_ForwardAttacksHitInBothDirections_HurtFeedback_AndDeathHidesBody()
+        {
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(12f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+            boss.SetDeathDurationForTest(0.12f);
+            yield return null;
+
+            Assert.IsFalse(boss.ContactDamage.enabled, "ContactDamage must remain disabled in NeutralState");
+            boss.StateMachine.ChangeState(boss.DashState);
+            yield return null;
+            Assert.IsFalse(boss.ContactDamage.enabled, "ContactDamage must remain disabled even during DashState");
+            boss.StateMachine.ChangeState(boss.NeutralState);
+            yield return null;
+
+            // FireballBolt flies toward & hits Player in right facing (test before melee recoil)
+            player.health.ResetToFullForNewSession();
+            if (player.rb != null) player.rb.linearVelocity = Vector2.zero;
+            boss.FaceDirection(1);
+            GameObject boltGo = PoolManager.Instance.Spawn(boss.Profile.fireballProjectilePrefab, boss.FireballOrigin.position, Quaternion.identity);
+            var bolt = boltGo.GetComponent<LumenDouble_BoltProjectile>();
+            player.transform.position = boss.FireballOrigin.position + new Vector3(1.5f, 0f, 0f);
+            Physics2D.SyncTransforms();
+            bolt.Launch(1, 1f);
+            yield return new WaitForSeconds(0.15f);
+            Assert.Less(player.health.CurrentMasks, player.health.MaxMasks, "FireballBolt must hit Player when fired forward");
+
+            // Forward SideSlashHitbox hits Player in BOTH Left (-1) and Right (+1) facing
+            player.health.ResetToFullForNewSession();
+            if (player.rb != null) player.rb.linearVelocity = Vector2.zero;
+            player.health.ClearParryInvulnerability();
+            boss.FaceDirection(-1);
+            player.transform.position = boss.transform.position + new Vector3(-2.0f, -0.2f, 0f);
+            Physics2D.SyncTransforms();
+            int masksBefore = player.health.CurrentMasks;
+            boss.SideSlashHitbox.Activate(1f);
+            yield return new WaitForFixedUpdate();
+            boss.SideSlashHitbox.Deactivate();
+            Assert.Less(player.health.CurrentMasks, masksBefore, "Left-facing SideSlashHitbox must hit Player at negative X");
+
+            yield return new WaitForSeconds(0.1f);
+            player.health.ResetToFullForNewSession();
+            if (player.rb != null) player.rb.linearVelocity = Vector2.zero;
+            boss.FaceDirection(1);
+            player.transform.position = boss.transform.position + new Vector3(2.0f, -0.2f, 0f);
+            Physics2D.SyncTransforms();
+            masksBefore = player.health.CurrentMasks;
+            boss.SideSlashHitbox.Activate(1f);
+            yield return new WaitForFixedUpdate();
+            boss.SideSlashHitbox.Deactivate();
+            Assert.Less(player.health.CurrentMasks, masksBefore, "Right-facing SideSlashHitbox must hit Player at positive X");
+
+            // Hurt feedback spawns HurtCrack_VFX & reduces Boss HP
+            float hpBefore = boss.Health.CurrentHp;
+            boss.Health.TakeDamage(15f, player.transform);
+            yield return null;
+            Assert.AreEqual(hpBefore - 15f, boss.Health.CurrentHp, 0.01f);
+            Assert.IsNotNull(Object.FindAnyObjectByType<AutoDestroyVFX>(), "Hitting Boss must spawn HurtCrack_VFX");
+
+            // Killing Boss hides body cleanly after DeathAnimDuration (no frozen last frame)
+            boss.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+            yield return null;
+            Assert.AreSame(boss.DeathState, boss.StateMachine.currentState);
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsFalse(bossGo.activeSelf, "Boss must hide/deactivate cleanly after DeathAnimDuration");
+        }
+
+        [UnityTest]
+        public IEnumerator SharedArenaRewardLightStream_SpawnsAndConvergesIntoAbilityPickup_AndSkipsNonSkillArena()
+        {
+            var svcGo = new GameObject("ArenaPresentationService");
+            svcGo.transform.SetParent(testRoot.transform);
+            var svc = svcGo.AddComponent<ArenaPresentationService>();
+            var svcSo = new SerializedObject(svc);
+            svcSo.FindProperty("config").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ArenaPresentationConfig>("Assets/Data/ArenaPresentationConfig.asset");
+            svcSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Arena A: real non-LumenDouble boss (MarrowDuelist) + AbilityPickup in onVictoryActivate -> spawns BossRewardLightStreamVFX
+            GameObject duelistPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_MarrowDuelist.prefab");
+            GameObject duelistAGo = Object.Instantiate(duelistPrefab, Origin + new Vector3(40f, 0f, 0f), Quaternion.identity);
+            duelistAGo.transform.SetParent(testRoot.transform);
+            Enemy duelistA = duelistAGo.GetComponent<Enemy>();
+
+            var pickupGo = new GameObject("TestSkillPickup");
+            pickupGo.transform.SetParent(testRoot.transform);
+            pickupGo.transform.position = Origin + new Vector3(45f, 1f, 0f);
+            pickupGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            pickupGo.AddComponent<AbilityPickup>();
+            pickupGo.SetActive(false);
+
+            var arenaAGo = new GameObject("SkillArenaA");
+            arenaAGo.transform.SetParent(testRoot.transform);
+            arenaAGo.transform.position = Origin + new Vector3(40f, 0f, 0f);
+            arenaAGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            var arenaA = arenaAGo.AddComponent<ArenaEncounterController>();
+
+            SerializedObject soA = new SerializedObject(arenaA);
+            soA.FindProperty("startOnTriggerEnter").boolValue = false;
+            soA.FindProperty("enableIntroRoarLock").boolValue = false;
+            soA.FindProperty("endWaitDuration").floatValue = 0.35f;
+            var enemiesPropA = soA.FindProperty("sceneEnemies");
+            enemiesPropA.arraySize = 1;
+            enemiesPropA.GetArrayElementAtIndex(0).objectReferenceValue = duelistA;
+            var victoryPropA = soA.FindProperty("onVictoryActivate");
+            victoryPropA.arraySize = 1;
+            victoryPropA.GetArrayElementAtIndex(0).objectReferenceValue = pickupGo;
+            soA.ApplyModifiedPropertiesWithoutUndo();
+
+            yield return null;
+            arenaA.StartEncounter();
+            duelistA.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+
+            yield return new WaitForSeconds(0.1f);
+            BossRewardLightStreamVFX[] streams = Object.FindObjectsByType<BossRewardLightStreamVFX>(FindObjectsInactive.Exclude);
+            Assert.GreaterOrEqual(streams.Length, 1, "Skill-dropping Arena must spawn BossRewardLightStreamVFX");
+            Assert.IsFalse(pickupGo.activeSelf, "AbilityPickup must stay hidden while light streams converge");
+
+            yield return new WaitForSeconds(0.35f);
+            Assert.IsTrue(arenaA.IsCompleted);
+            Assert.IsTrue(pickupGo.activeSelf, "AbilityPickup must activate once light streams converge");
+
+            // Arena B: NO AbilityPickup in onVictoryActivate -> must NOT spawn BossRewardLightStreamVFX
+            GameObject duelistBGo = Object.Instantiate(duelistPrefab, Origin + new Vector3(60f, 0f, 0f), Quaternion.identity);
+            duelistBGo.transform.SetParent(testRoot.transform);
+            Enemy duelistB = duelistBGo.GetComponent<Enemy>();
+
+            var nonSkillGate = new GameObject("NonSkillObj");
+            nonSkillGate.transform.SetParent(testRoot.transform);
+            nonSkillGate.SetActive(false);
+
+            var arenaBGo = new GameObject("NonSkillArenaB");
+            arenaBGo.transform.SetParent(testRoot.transform);
+            arenaBGo.transform.position = Origin + new Vector3(60f, 0f, 0f);
+            arenaBGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            var arenaB = arenaBGo.AddComponent<ArenaEncounterController>();
+
+            SerializedObject soB = new SerializedObject(arenaB);
+            soB.FindProperty("startOnTriggerEnter").boolValue = false;
+            soB.FindProperty("enableIntroRoarLock").boolValue = false;
+            soB.FindProperty("endWaitDuration").floatValue = 0.25f;
+            var enemiesPropB = soB.FindProperty("sceneEnemies");
+            enemiesPropB.arraySize = 1;
+            enemiesPropB.GetArrayElementAtIndex(0).objectReferenceValue = duelistB;
+            var victoryPropB = soB.FindProperty("onVictoryActivate");
+            victoryPropB.arraySize = 1;
+            victoryPropB.GetArrayElementAtIndex(0).objectReferenceValue = nonSkillGate;
+            soB.ApplyModifiedPropertiesWithoutUndo();
+
+            yield return null;
+            arenaB.StartEncounter();
+            duelistB.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+
+            yield return new WaitForSeconds(0.08f);
+            BossRewardLightStreamVFX[] streamsB = Object.FindObjectsByType<BossRewardLightStreamVFX>(FindObjectsInactive.Exclude);
+            Assert.AreEqual(0, streamsB.Length, "Non-skill Arena must NOT spawn BossRewardLightStreamVFX");
         }
     }
 }

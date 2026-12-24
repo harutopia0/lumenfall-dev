@@ -174,7 +174,8 @@ public class LumenDouble_SpellCastState : EnemyState
                     boss.PlayCue(p.wailCue);
                     if (p.wailBurstPrefab != null)
                     {
-                        boss.SpawnPooledVfx(p.wailBurstPrefab, boss.transform.position + new Vector3(0f, 1.5f, 0f), false, -0.02f);
+                        float wailY = p.wailTier == Player_Abilities.SpellTier.Upgraded ? 4.74f : 3.25f;
+                        boss.SpawnPooledVfx(p.wailBurstPrefab, boss.transform.position + new Vector3(0f, wailY, 0f), false, -0.02f);
                     }
                 }
             }

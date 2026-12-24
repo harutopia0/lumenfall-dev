@@ -2,12 +2,17 @@ using UnityEngine;
 
 public class LumenDouble_DashState : EnemyState
 {
+    private enum Phase { Dash, ToIdle }
+
     private readonly Boss_LumenDouble boss;
+    private Phase phase;
     private float elapsed;
     private float dashDuration;
     private float dashSpeed;
     private int dashDir = 1;
     private bool isShadowDash;
+
+    private const float DashToIdleDuration = 0.14f;
 
     public LumenDouble_DashState(Boss_LumenDouble boss, StateMachine stateMachine, string animBoolName)
         : base(boss, stateMachine, animBoolName)
@@ -17,10 +22,11 @@ public class LumenDouble_DashState : EnemyState
 
     public override void Enter()
     {
+        phase = Phase.Dash;
         elapsed = 0f;
         LumenDoubleProfileSO p = boss.Profile;
-        dashDuration = p != null ? p.dashDuration : 0.24f;
-        dashSpeed = p != null ? p.dashSpeed : 24f;
+        dashDuration = p != null ? p.dashDuration : 0.22f;
+        dashSpeed = p != null ? p.dashSpeed : 22f;
 
         isShadowDash = p != null && p.allowShadowDash && Time.time >= boss.ShadowDashReadyTime;
         if (isShadowDash)
@@ -54,6 +60,7 @@ public class LumenDouble_DashState : EnemyState
     public override void Exit()
     {
         boss.SetAnimBoolSafe("dash", false);
+        boss.SetAnimBoolSafe("dashToIdle", false);
         boss.SetAnimBoolSafe("shadowDash", false);
         if (isShadowDash) boss.SetShadowDashInvulnerable(false);
         if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
@@ -65,20 +72,42 @@ public class LumenDouble_DashState : EnemyState
         base.PhysicsUpdate();
         if (rb == null) return;
 
-        float vx = dashDir * dashSpeed;
-        if (boss.UseArenaBounds && boss.ArenaBounds.IsResolved)
+        if (phase == Phase.Dash)
         {
-            if (boss.transform.position.x <= boss.ArenaBounds.MinX + 0.4f && vx < 0f) vx = 0f;
-            if (boss.transform.position.x >= boss.ArenaBounds.MaxX - 0.4f && vx > 0f) vx = 0f;
+            float vx = dashDir * dashSpeed;
+            if (boss.UseArenaBounds && boss.ArenaBounds.IsResolved)
+            {
+                if (boss.transform.position.x <= boss.ArenaBounds.MinX + 0.4f && vx < 0f) vx = 0f;
+                if (boss.transform.position.x >= boss.ArenaBounds.MaxX - 0.4f && vx > 0f) vx = 0f;
+            }
+            rb.linearVelocity = new Vector2(vx, 0f);
         }
-        rb.linearVelocity = new Vector2(vx, 0f);
+        else
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        }
     }
 
     public override void Update()
     {
         elapsed += Time.deltaTime;
         base.Update();
-        if (elapsed >= dashDuration)
+
+        if (phase == Phase.Dash && elapsed >= dashDuration)
+        {
+            if (boss.groundDetected && !isShadowDash)
+            {
+                phase = Phase.ToIdle;
+                elapsed = 0f;
+                boss.SetAnimBoolSafe("dash", false);
+                boss.SetAnimBoolSafe("dashToIdle", true);
+            }
+            else
+            {
+                stateMachine.ChangeState(boss.NeutralState);
+            }
+        }
+        else if (phase == Phase.ToIdle && elapsed >= DashToIdleDuration)
         {
             stateMachine.ChangeState(boss.NeutralState);
         }

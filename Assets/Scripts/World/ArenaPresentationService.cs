@@ -27,5 +27,13 @@ public class ArenaPresentationService : PersistentSingleton<ArenaPresentationSer
         {
             PoolManager.Instance.Prewarm(config.defaultRoarWaveVfxPrefab, 2);
         }
+        if (config.defaultRewardLightStreamPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(config.defaultRewardLightStreamPrefab, Mathf.Max(1, config.defaultRewardStreamCount));
+        }
+        if (config.defaultRewardConvergeBurstPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(config.defaultRewardConvergeBurstPrefab, 1);
+        }
     }
 }

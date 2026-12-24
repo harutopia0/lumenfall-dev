@@ -17,6 +17,8 @@ public class LumenDouble_NeutralState : EnemyState
 
     private readonly Boss_LumenDouble boss;
     private float decisionTimer;
+    private float landAnimTimer;
+    private bool wasGrounded;
     private bool usedAirDoubleJump;
     private ActionKind lastAction = ActionKind.Slash;
     private int repeatCount;
@@ -31,17 +33,28 @@ public class LumenDouble_NeutralState : EnemyState
     {
         base.Enter();
         LumenDoubleProfileSO p = boss.Profile;
-        float minD = p != null ? p.decisionIntervalMin : 0.35f;
-        float maxD = p != null ? p.decisionIntervalMax : 0.75f;
+        float minD = p != null ? p.decisionIntervalMin : 0.65f;
+        float maxD = p != null ? p.decisionIntervalMax : 1.15f;
         decisionTimer = Random.Range(minD, maxD);
         usedAirDoubleJump = false;
-        boss.SetAnimBoolSafe("run", false);
+        wasGrounded = boss.groundDetected;
+        landAnimTimer = 0f;
+        ClearLocomotionBools();
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("run", false);
+        ClearLocomotionBools();
         base.Exit();
+    }
+
+    private void ClearLocomotionBools()
+    {
+        boss.SetAnimBoolSafe("run", false);
+        boss.SetAnimBoolSafe("jump", false);
+        boss.SetAnimBoolSafe("fall", false);
+        boss.SetAnimBoolSafe("land", false);
+        boss.SetAnimBoolSafe("wallSlide", false);
     }
 
     public override void PhysicsUpdate()
@@ -52,13 +65,13 @@ public class LumenDouble_NeutralState : EnemyState
         Transform target = boss.ResolveTarget();
         LumenDoubleProfileSO p = boss.Profile;
         float speed = p != null ? p.runSpeed : 8.5f;
-        float minRange = p != null ? p.preferredMinRange : 2.6f;
+        float minRange = p != null ? p.preferredMinRange : 2.8f;
         float maxRange = p != null ? p.preferredMaxRange : 7.5f;
 
         if (target == null)
         {
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
-            boss.SetAnimBoolSafe("run", false);
+            UpdateLocomotionAnims(0f);
             return;
         }
 
@@ -71,9 +84,9 @@ public class LumenDouble_NeutralState : EnemyState
         {
             moveX = Mathf.Sign(dx) * speed;
         }
-        else if (absDx < minRange * 0.65f)
+        else if (absDx < minRange * 0.6f)
         {
-            moveX = -Mathf.Sign(dx) * speed * 0.85f;
+            moveX = -Mathf.Sign(dx) * speed * 0.8f;
         }
 
         if (boss.UseArenaBounds && boss.ArenaBounds.IsResolved)
@@ -83,7 +96,6 @@ public class LumenDouble_NeutralState : EnemyState
         }
 
         rb.linearVelocity = new Vector2(moveX, rb.linearVelocity.y);
-        boss.SetAnimBoolSafe("run", Mathf.Abs(moveX) > 0.2f && boss.groundDetected);
 
         if (boss.groundDetected)
         {
@@ -93,6 +105,36 @@ public class LumenDouble_NeutralState : EnemyState
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Max(rb.linearVelocity.y, -p.wallSlideSpeed));
         }
+
+        UpdateLocomotionAnims(moveX);
+    }
+
+    private void UpdateLocomotionAnims(float moveX)
+    {
+        bool grounded = boss.groundDetected;
+        if (grounded && !wasGrounded)
+        {
+            landAnimTimer = 0.16f;
+        }
+        wasGrounded = grounded;
+
+        if (landAnimTimer > 0f)
+        {
+            landAnimTimer -= Time.fixedDeltaTime;
+        }
+
+        LumenDoubleProfileSO p = boss.Profile;
+        bool wallSliding = !grounded && p != null && p.allowWallCling && boss.wallDetected && rb.linearVelocity.y <= 0.1f;
+        bool jumping = !grounded && !wallSliding && rb.linearVelocity.y > 0.5f;
+        bool falling = !grounded && !wallSliding && rb.linearVelocity.y <= 0.5f;
+        bool landing = grounded && landAnimTimer > 0f;
+        bool running = grounded && !landing && Mathf.Abs(moveX) > 0.25f;
+
+        boss.SetAnimBoolSafe("wallSlide", wallSliding);
+        boss.SetAnimBoolSafe("jump", jumping);
+        boss.SetAnimBoolSafe("fall", falling);
+        boss.SetAnimBoolSafe("land", landing);
+        boss.SetAnimBoolSafe("run", running);
     }
 
     public override void Update()
@@ -103,7 +145,6 @@ public class LumenDouble_NeutralState : EnemyState
         Transform target = boss.ResolveTarget();
         if (target == null) return;
 
-        // Opportunistic jump / double jump when player is elevated
         LumenDoubleProfileSO p = boss.Profile;
         float dy = target.position.y - boss.transform.position.y;
         if (dy > 2.2f && rb != null)
@@ -120,6 +161,11 @@ public class LumenDouble_NeutralState : EnemyState
                 float djv = p != null ? p.doubleJumpVelocity : 16.5f;
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, djv);
                 boss.PlayCue(p != null ? p.doubleJumpCue : default);
+                if (boss.WingsVfxAnim != null)
+                {
+                    boss.WingsVfxAnim.gameObject.SetActive(true);
+                    boss.WingsVfxAnim.Play(0, 0, 0f);
+                }
             }
         }
 
@@ -137,20 +183,24 @@ public class LumenDouble_NeutralState : EnemyState
 
         List<ActionKind> candidates = new List<ActionKind>(8);
 
-        if (dx <= 3.6f)
+        if (dx <= 3.8f)
         {
             candidates.Add(ActionKind.Slash);
             candidates.Add(ActionKind.Slash);
         }
 
-        candidates.Add(ActionKind.Dash);
+        // Dash only on cooldown and for tactical gap-closing or point-blank evasion (no spam)
+        if (Time.time >= boss.NextDashAllowedTime && (dx > 6.5f || dx < 2.0f))
+        {
+            candidates.Add(ActionKind.Dash);
+        }
 
         if (p != null && (p.allowDashSlash || p.allowCycloneSlash || p.allowGreatSlash))
         {
             candidates.Add(ActionKind.BladeArt);
         }
 
-        if (p != null && p.allowFireball && dx >= 3.2f)
+        if (p != null && p.allowFireball && dx >= 4.2f)
         {
             candidates.Add(ActionKind.Fireball);
         }
@@ -165,7 +215,7 @@ public class LumenDouble_NeutralState : EnemyState
             candidates.Add(ActionKind.Wail);
         }
 
-        if (p != null && p.allowSuperDash && boss.groundDetected && dx >= 6.5f)
+        if (p != null && p.allowSuperDash && boss.groundDetected && dx >= 7.0f)
         {
             candidates.Add(ActionKind.SuperDash);
         }
@@ -180,7 +230,7 @@ public class LumenDouble_NeutralState : EnemyState
 
         if (candidates.Count == 0)
         {
-            candidates.Add(ActionKind.Slash);
+            candidates.Add(dx <= 4.5f ? ActionKind.Slash : ActionKind.Fireball);
         }
 
         ActionKind picked = candidates[Random.Range(0, candidates.Count)];
@@ -204,7 +254,7 @@ public class LumenDouble_NeutralState : EnemyState
         {
             case ActionKind.Slash:
                 LumenDouble_SlashState.SlashVariant variant = LumenDouble_SlashState.SlashVariant.Side;
-                if (dy > 1.8f && dx < 2.2f) variant = LumenDouble_SlashState.SlashVariant.Up;
+                if (dy > 1.8f && dx < 2.4f) variant = LumenDouble_SlashState.SlashVariant.Up;
                 else if (!boss.groundDetected && dy < -1.2f && dx < 2.4f) variant = LumenDouble_SlashState.SlashVariant.Down;
                 else if (p != null && p.allowWallCling && boss.wallDetected && !boss.groundDetected) variant = LumenDouble_SlashState.SlashVariant.Wall;
                 boss.SlashState.Prepare(variant);
@@ -212,6 +262,7 @@ public class LumenDouble_NeutralState : EnemyState
                 break;
 
             case ActionKind.Dash:
+                boss.NextDashAllowedTime = Time.time + (p != null ? p.dashCooldown : 2.6f);
                 stateMachine.ChangeState(boss.DashState);
                 break;
 

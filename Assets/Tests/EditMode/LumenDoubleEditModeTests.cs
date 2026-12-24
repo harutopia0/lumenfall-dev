@@ -38,13 +38,63 @@ namespace Lumenfall.Tests.EditMode
                 Assert.AreEqual(0.8494f, cap.size.x, 0.001f);
                 Assert.AreEqual(1.953f, cap.size.y, 0.001f);
 
-                SpriteRenderer bodySr = prefab.GetComponent<SpriteRenderer>();
-                Assert.IsNotNull(bodySr, $"Missing body SpriteRenderer on {path}");
+                Transform animChild = prefab.transform.Find("Animator");
+                Assert.IsNotNull(animChild, $"Missing child 'Animator' on {path}");
+                Assert.AreEqual(1.25f, animChild.localScale.x, 0.001f, $"{path} Animator child scale.x must be 1.25");
+                Assert.AreEqual(1.25f, animChild.localScale.y, 0.001f, $"{path} Animator child scale.y must be 1.25");
+
+                SpriteRenderer bodySr = animChild.GetComponent<SpriteRenderer>();
+                Assert.IsNotNull(bodySr, $"Missing body SpriteRenderer on Animator child of {path}");
                 Assert.AreEqual("Gameplay", bodySr.sortingLayerName, $"{path} body must use Gameplay sorting layer");
                 Assert.AreEqual(0, bodySr.sortingOrder, $"{path} body must have Sorting Order 0");
                 Assert.IsNotNull(bodySr.sharedMaterial, $"{path} body material must not be null");
+                Assert.IsTrue(bodySr.sharedMaterial.name.Contains("Player_SpriteLitFlash_Mat"), $"{path} body must use Player_SpriteLitFlash_Mat");
                 Assert.IsNotNull(bodySr.sprite, $"{path} body initial sprite must not be null");
                 Assert.AreEqual(0f, prefab.transform.localPosition.z, 0.0001f);
+
+                Animator bodyAnim = animChild.GetComponent<Animator>();
+                Assert.IsNotNull(bodyAnim, $"Missing Animator on child 'Animator' of {path}");
+                AnimatorOverrideController ov = bodyAnim.runtimeAnimatorController as AnimatorOverrideController;
+                Assert.IsNotNull(ov, $"{path} Animator must use AnimatorOverrideController");
+                var clipPairs = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>>();
+                ov.GetOverrides(clipPairs);
+                Assert.Greater(clipPairs.Count, 30, $"{path} override controller must map all body clips");
+                foreach (var pair in clipPairs)
+                {
+                    Assert.IsNotNull(pair.Value, $"{path} has null override clip for {pair.Key?.name}");
+                }
+
+                // Sensors, negative-X forward hitboxes, zero contact damage, hurt/death VFX & audio
+                SerializedObject bossSo = new SerializedObject(boss);
+                Transform groundCheck = bossSo.FindProperty("groundCheck").objectReferenceValue as Transform;
+                Transform primaryWall = bossSo.FindProperty("primaryWallCheck").objectReferenceValue as Transform;
+                Transform secondaryWall = bossSo.FindProperty("secondaryWallCheck").objectReferenceValue as Transform;
+                Assert.IsNotNull(groundCheck, $"{path} missing groundCheck");
+                Assert.IsNotNull(primaryWall, $"{path} missing primaryWallCheck");
+                Assert.IsNotNull(secondaryWall, $"{path} missing secondaryWallCheck");
+                Assert.AreEqual(0.5f, primaryWall.localPosition.y, 0.001f);
+                Assert.AreEqual(-0.85f, secondaryWall.localPosition.y, 0.001f);
+
+                Assert.Less(boss.SideSlashHitbox.transform.localPosition.x, 0f, $"{path} SideSlashHitbox must be at negative X");
+                Assert.Less(boss.DashSlashHitbox.transform.localPosition.x, 0f, $"{path} DashSlashHitbox must be at negative X");
+                Assert.Less(boss.GreatSlashHitbox.transform.localPosition.x, 0f, $"{path} GreatSlashHitbox must be at negative X");
+                Assert.Less(boss.SuperDashHitbox.transform.localPosition.x, 0f, $"{path} SuperDashHitbox must be at negative X");
+                Assert.Less(boss.FireballOrigin.localPosition.x, 0f, $"{path} FireballOrigin must be at negative X");
+
+                Enemy_ContactDamage contactDmg = prefab.GetComponent<Enemy_ContactDamage>();
+                Assert.IsNotNull(contactDmg);
+                Assert.IsFalse(contactDmg.enabled, $"{path} ContactDamage must be disabled");
+                Assert.AreEqual(0f, boss.Profile.contactDamage, 0.0001f, $"{path} profile.contactDamage must be 0");
+
+                Assert.IsNotNull(bossSo.FindProperty("hurtCrackVfxPrefab").objectReferenceValue, $"{path} missing hurtCrackVfxPrefab");
+                Assert.IsNotNull(bossSo.FindProperty("hurtGhostDarkVfxPrefab").objectReferenceValue, $"{path} missing hurtGhostDarkVfxPrefab");
+                Assert.IsNotNull(bossSo.FindProperty("deathCrackVfxPrefab").objectReferenceValue, $"{path} missing deathCrackVfxPrefab");
+
+                Enemy_Audio ea = prefab.GetComponent<Enemy_Audio>();
+                Assert.IsNotNull(ea, $"{path} missing Enemy_Audio");
+                SerializedObject eaSo = new SerializedObject(ea);
+                Assert.Greater(eaSo.FindProperty("hitCue").FindPropertyRelative("clips").arraySize, 0, $"{path} missing hitCue");
+                Assert.Greater(eaSo.FindProperty("deathCue").FindPropertyRelative("clips").arraySize, 0, $"{path} missing deathCue");
 
                 foreach (SpriteRenderer sr in prefab.GetComponentsInChildren<SpriteRenderer>(true))
                 {
@@ -150,7 +200,45 @@ namespace Lumenfall.Tests.EditMode
                 Assert.AreEqual(0, sr.sortingOrder, $"Non-zero sorting order on {path}");
                 Assert.IsNotNull(sr.sharedMaterial, $"Null material on {path}");
                 Assert.IsNotNull(sr.sprite, $"Null initial sprite on {path}");
+
+                Animator vfxAnim = p.GetComponentInChildren<Animator>(true);
+                if (vfxAnim != null && vfxAnim.runtimeAnimatorController != null)
+                {
+                    foreach (AnimationClip c in vfxAnim.runtimeAnimatorController.animationClips)
+                    {
+                        Assert.IsNotNull(c, $"Null AnimationClip on VFX prefab {path}");
+                    }
+                }
             }
+        }
+
+        [Test]
+        public void SharedBossRewardLightStream_PrefabAndArenaPresentationConfig_AreValid()
+        {
+            const string streamPath = "Assets/Prefabs/VFX/BossReward_LightStream.prefab";
+            GameObject streamPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(streamPath);
+            Assert.IsNotNull(streamPrefab, $"Missing {streamPath}");
+            Assert.IsNotNull(streamPrefab.GetComponent<PooledObject>(), "BossReward_LightStream missing PooledObject");
+            Assert.IsNotNull(streamPrefab.GetComponent<BossRewardLightStreamVFX>(), "BossReward_LightStream missing BossRewardLightStreamVFX");
+
+            SpriteRenderer sr = streamPrefab.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(sr);
+            Assert.AreEqual("Gameplay", sr.sortingLayerName);
+            Assert.AreEqual(0, sr.sortingOrder);
+            Assert.IsNotNull(sr.sharedMaterial);
+            Assert.IsNotNull(sr.sprite);
+
+            TrailRenderer tr = streamPrefab.GetComponent<TrailRenderer>();
+            Assert.IsNotNull(tr);
+            Assert.AreEqual("Gameplay", tr.sortingLayerName);
+            Assert.AreEqual(0, tr.sortingOrder);
+            Assert.IsNotNull(tr.sharedMaterial);
+
+            ArenaPresentationConfig cfg = AssetDatabase.LoadAssetAtPath<ArenaPresentationConfig>("Assets/Data/ArenaPresentationConfig.asset");
+            Assert.IsNotNull(cfg, "Missing Assets/Data/ArenaPresentationConfig.asset");
+            Assert.IsNotNull(cfg.defaultRewardLightStreamPrefab, "ArenaPresentationConfig missing defaultRewardLightStreamPrefab");
+            Assert.IsNotNull(cfg.defaultRewardConvergeBurstPrefab, "ArenaPresentationConfig missing defaultRewardConvergeBurstPrefab");
+            Assert.IsTrue(cfg.defaultRewardConvergeCue.IsValid, "ArenaPresentationConfig missing defaultRewardConvergeCue");
         }
 
         [Test]

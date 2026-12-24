@@ -55,7 +55,8 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
         lifetimeTimer = maxLifetime;
         hasImpacted = false;
 
-        if (sr != null) sr.flipX = moveDir < 0;
+        // 002-ball & 012-ball-lv2 face LEFT (-X) natively: flipX when moving RIGHT (+X)
+        if (sr != null) sr.flipX = moveDir > 0;
         if (rb != null) rb.linearVelocity = new Vector2(moveDir * speed, 0f);
     }
 
@@ -72,6 +73,17 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
         if (rb != null) rb.linearVelocity = Vector2.zero;
     }
 
+    private void FixedUpdate()
+    {
+        if (hasImpacted) return;
+        float r = col is CircleCollider2D cc ? cc.radius : 0.55f;
+        Collider2D hit = Physics2D.OverlapCircle(transform.position, r, whatIsPlayer);
+        if (hit != null)
+        {
+            HandleOverlap(hit);
+        }
+    }
+
     private void Update()
     {
         if (hasImpacted) return;
@@ -83,6 +95,16 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
     }
 
     private void OnTriggerEnter2D(Collider2D other)
+    {
+        HandleOverlap(other);
+    }
+
+    private void OnTriggerStay2D(Collider2D other)
+    {
+        HandleOverlap(other);
+    }
+
+    private void HandleOverlap(Collider2D other)
     {
         if (hasImpacted || other == null) return;
 

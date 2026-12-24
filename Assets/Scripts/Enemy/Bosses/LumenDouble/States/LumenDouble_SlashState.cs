@@ -18,8 +18,8 @@ public class LumenDouble_SlashState : EnemyState
     private EnemyMeleeHitbox activeHitbox;
     private string activeBool = "slashSide";
 
-    private const float WindupTime = 0.08f;
-    private const float ActiveEndTime = 0.22f;
+    private const float WindupTime = 0.05f;
+    private const float ActiveEndTime = 0.20f;
     private const float TotalDuration = 0.34f;
 
     public LumenDouble_SlashState(Boss_LumenDouble boss, StateMachine stateMachine, string animBoolName)

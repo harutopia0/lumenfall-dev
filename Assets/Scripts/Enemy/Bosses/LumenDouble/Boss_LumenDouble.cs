@@ -5,7 +5,8 @@ using Lumenfall.Core;
 
 /// <summary>
 /// Mirror Boss (<c>Boss_LumenDouble</c>) shared across all 5 encounters (3 Echo Shrines, Guardian, Finale).
-/// Behavior, stats, skill locks, and per-skin VFX/audio are driven by <see cref="LumenDoubleProfileSO"/>.
+/// Uses 1:1 <see cref="Player"/> visual hierarchy (<c>Animator</c> child at scale 1.25, negative-X forward facing),
+/// zero contact damage, Player-matched hurt feedback, smart AI pacing, and clean dissolve death.
 /// </summary>
 public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 {
@@ -32,7 +33,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private EnemyMeleeHitbox wailHitbox;
     [SerializeField] private EnemyMeleeHitbox superDashHitbox;
 
-    [Header("Child Visuals & Origins")]
+    [Header("Child Visuals & Origins (Player.prefab Parity)")]
     [SerializeField] private Transform fireballOrigin;
     [SerializeField] private Animator slashVfxAnim;
     [SerializeField] private Animator wingsVfxAnim;
@@ -42,6 +43,15 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private GameObject superDashChargeObj;
     [SerializeField] private GameObject superDashTrailObj;
     [SerializeField] private GameObject nailArtChargeObj;
+    [SerializeField] private GameObject galeRendVfxObj;
+    [SerializeField] private GameObject sunderSlashVfxObj;
+    [SerializeField] private GameObject tempestWhirlVfxObj;
+
+    [Header("Hurt & Death VFX (Pooled)")]
+    [SerializeField] private GameObject hurtCrackVfxPrefab;
+    [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
+    [SerializeField] private GameObject deathCrackVfxPrefab;
+    [SerializeField] private float deathAnimDuration = 1.0f;
 
     public event Action OnEncounterDefeated;
 
@@ -79,17 +89,26 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public GameObject SuperDashChargeObj => superDashChargeObj;
     public GameObject SuperDashTrailObj => superDashTrailObj;
     public GameObject NailArtChargeObj => nailArtChargeObj;
+    public GameObject GaleRendVfxObj => galeRendVfxObj;
+    public GameObject SunderSlashVfxObj => sunderSlashVfxObj;
+    public GameObject TempestWhirlVfxObj => tempestWhirlVfxObj;
     public Transform FireballOrigin => fireballOrigin != null ? fireballOrigin : transform;
+
+    public GameObject DeathCrackVfxPrefab => deathCrackVfxPrefab;
+    public float DeathAnimDuration => deathAnimDuration;
 
     public int FocusHealsUsed { get; set; }
     public float ShadowDashReadyTime { get; set; }
+    public float NextDashAllowedTime { get; set; }
     public bool EncounterStarted { get; private set; }
 
     private bool encounterFinished;
+    private SpriteRenderer bodySpriteRenderer;
 
     protected override void Awake()
     {
         base.Awake();
+        bodySpriteRenderer = anim != null ? anim.GetComponent<SpriteRenderer>() : GetComponentInChildren<SpriteRenderer>();
 
         if (rb != null)
         {
@@ -101,7 +120,13 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         {
             moveSpeed = profile.runSpeed;
             if (Health != null) Health.InitializeDefaultHp(profile.maxHp);
-            if (ContactDamage != null) ContactDamage.SetContactDamage(profile.contactDamage);
+        }
+
+        // Zero contact damage on Lumen Double at all times (user design decision)
+        if (ContactDamage != null)
+        {
+            ContactDamage.SetContactDamage(0f);
+            ContactDamage.enabled = false;
         }
 
         ConfigureHitboxParryFlags();
@@ -126,6 +151,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     {
         base.Start();
         ResolveTarget();
+        PrewarmHurtAndDeathPools();
 
         if (ShouldWaitInStandby())
         {
@@ -139,6 +165,13 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
             SetChallengeStandby(false);
             stateMachine.Initalize(NeutralState);
         }
+    }
+
+    private void PrewarmHurtAndDeathPools()
+    {
+        if (!PoolManager.HasInstance) return;
+        if (hurtCrackVfxPrefab != null) PoolManager.Instance.Prewarm(hurtCrackVfxPrefab, 2);
+        if (hurtGhostDarkVfxPrefab != null) PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 8);
     }
 
     private bool ShouldWaitInStandby()
@@ -175,8 +208,12 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         {
             moveSpeed = profile.runSpeed;
             if (Health != null) Health.InitializeDefaultHp(profile.maxHp);
-            if (ContactDamage != null) ContactDamage.SetContactDamage(profile.contactDamage);
         }
+    }
+
+    public void SetDeathDurationForTest(float deathDuration)
+    {
+        deathAnimDuration = Mathf.Max(0.01f, deathDuration);
     }
 
     public void RefreshArenaBounds()
@@ -207,6 +244,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         ResolveTarget();
         EncounterStarted = true;
         SetChallengeStandby(false);
+        SetBodyVisible(true);
         if (stateMachine != null)
         {
             stateMachine.ChangeState(NeutralState);
@@ -218,11 +256,17 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         encounterFinished = false;
         FocusHealsUsed = 0;
         ShadowDashReadyTime = 0f;
+        NextDashAllowedTime = 0f;
         DeactivateAllHitboxes();
         DeactivateAllChildVfx();
         gameObject.SetActive(true);
+        SetBodyVisible(true);
         transform.position = SpawnPosition;
-        if (rb != null) rb.linearVelocity = Vector2.zero;
+        if (rb != null)
+        {
+            rb.gravityScale = 1f * ExportAltGravityScale;
+            rb.linearVelocity = Vector2.zero;
+        }
         if (Health != null) Health.ResetFullHealth();
 
         if (ShouldWaitInStandby())
@@ -243,13 +287,38 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public void SetChallengeStandby(bool standby)
     {
         if (Health != null) Health.IsInvulnerable = standby;
-        if (ContactDamage != null) ContactDamage.enabled = !standby;
+        if (ContactDamage != null) ContactDamage.enabled = false;
     }
 
     public void SetShadowDashInvulnerable(bool active)
     {
         if (Health != null) Health.IsInvulnerable = active;
-        if (ContactDamage != null) ContactDamage.enabled = !active;
+        if (ContactDamage != null) ContactDamage.enabled = false;
+    }
+
+    public new void SetBodyVisible(bool visible)
+    {
+        if (bodySpriteRenderer != null) bodySpriteRenderer.enabled = visible;
+    }
+
+    public void NotifyEncounterDefeated()
+    {
+        if (encounterFinished) return;
+        encounterFinished = true;
+        EncounterStarted = false;
+        DeactivateAllHitboxes();
+        DeactivateAllChildVfx();
+        echoInteractable?.MarkCompleted();
+        OnEncounterDefeated?.Invoke();
+    }
+
+    public void FinishDeathDissolve()
+    {
+        SetAnimBoolSafe("death", false);
+        SetBodyVisible(false);
+        DeactivateAllHitboxes();
+        DeactivateAllChildVfx();
+        gameObject.SetActive(false);
     }
 
     public void ConfigureHitboxParryFlags()
@@ -289,6 +358,9 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         if (superDashChargeObj != null) superDashChargeObj.SetActive(false);
         if (superDashTrailObj != null) superDashTrailObj.SetActive(false);
         if (nailArtChargeObj != null) nailArtChargeObj.SetActive(false);
+        if (galeRendVfxObj != null) galeRendVfxObj.SetActive(false);
+        if (sunderSlashVfxObj != null) sunderSlashVfxObj.SetActive(false);
+        if (tempestWhirlVfxObj != null) tempestWhirlVfxObj.SetActive(false);
     }
 
     public GameObject SpawnPooledVfx(GameObject prefab, Vector3 worldPos, bool flipWithFacing = true, float zOffset = -0.01f)
@@ -301,8 +373,9 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 
         if (obj != null && flipWithFacing)
         {
+            // Player/Knight directional sprites face LEFT (-1) natively
             Vector3 s = obj.transform.localScale;
-            s.x = Mathf.Abs(s.x) * (facingDir >= 0 ? 1f : -1f);
+            s.x = Mathf.Abs(s.x) * (facingDir < 0 ? 1f : -1f);
             obj.transform.localScale = s;
         }
         return obj;
@@ -361,20 +434,46 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 
     private void HandleBossHit(Transform attacker)
     {
+        SpawnHurtFeedback(attacker);
         if (stateMachine != null && stateMachine.currentState == FocusState)
         {
             FocusState.InterruptByDamage();
         }
     }
 
+    private void SpawnHurtFeedback(Transform attacker)
+    {
+        if (hurtCrackVfxPrefab != null)
+        {
+            Vector3 pos = transform.position + new Vector3(0f, -0.35f, -0.01f);
+            Quaternion rot = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(-15f, 15f));
+            GameObject crack = PoolManager.HasInstance
+                ? PoolManager.Instance.Spawn(hurtCrackVfxPrefab, pos, rot)
+                : Instantiate(hurtCrackVfxPrefab, pos, rot);
+        }
+
+        if (hurtGhostDarkVfxPrefab != null)
+        {
+            float baseDeg = (attacker != null && attacker.position.x > transform.position.x) ? 180f : 0f;
+            for (int i = 0; i < 6; i++)
+            {
+                float rad = (baseDeg + UnityEngine.Random.Range(-42f, 42f)) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                float speed = UnityEngine.Random.Range(18f, 32f);
+                Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z - 0.01f);
+                GameObject ghostObj = PoolManager.HasInstance
+                    ? PoolManager.Instance.Spawn(hurtGhostDarkVfxPrefab, pos, Quaternion.identity)
+                    : Instantiate(hurtGhostDarkVfxPrefab, pos, Quaternion.identity);
+                if (ghostObj != null)
+                {
+                    ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, i % 2);
+                }
+            }
+        }
+    }
+
     private void HandleBossDefeated(Enemy _)
     {
-        if (encounterFinished) return;
-        encounterFinished = true;
-        EncounterStarted = false;
-        DeactivateAllHitboxes();
-        DeactivateAllChildVfx();
-        echoInteractable?.MarkCompleted();
-        OnEncounterDefeated?.Invoke();
+        NotifyEncounterDefeated();
     }
 }

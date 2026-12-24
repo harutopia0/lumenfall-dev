@@ -17,25 +17,26 @@ public class LumenDoubleProfileSO : ScriptableObject
     public string displayName = "Lumen Double";
     public float maxHp = 150f;
     public bool isEchoChallenge = false;
-    public float contactDamage = 1f;
+    public float contactDamage = 0f;
 
     [Header("Movement & Physics")]
     public float runSpeed = 8.5f;
     public float jumpVelocity = 18f;
     public float doubleJumpVelocity = 16.5f;
-    public float dashSpeed = 24f;
-    public float dashDuration = 0.24f;
-    public float shadowDashCooldown = 1.5f;
+    public float dashSpeed = 22f;
+    public float dashDuration = 0.22f;
+    public float dashCooldown = 2.6f;
+    public float shadowDashCooldown = 2.6f;
     public float wallSlideSpeed = 5f;
     public Vector2 wallJumpVelocity = new Vector2(10f, 17f);
     public float superDashChargeTime = 0.65f;
     public float superDashSpeed = 28f;
 
     [Header("Combat & Decision")]
-    public float preferredMinRange = 2.6f;
+    public float preferredMinRange = 2.8f;
     public float preferredMaxRange = 7.5f;
-    public float decisionIntervalMin = 0.35f;
-    public float decisionIntervalMax = 0.75f;
+    public float decisionIntervalMin = 0.65f;
+    public float decisionIntervalMax = 1.15f;
     public float slashDamage = 1f;
     public float bladeArtDamage = 1f;
     public float fireballDamage = 1f;
