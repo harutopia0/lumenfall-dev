@@ -255,7 +255,7 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SpellBarriers_LumenBolt_And_AstralWail_RespectTiers()
+        public IEnumerator BreakableWallsAndCeilings_MatchExportAlt_BreakWithNailOrSpell()
         {
             GameObject boltWallT1 = TrackGo(Object.Instantiate(
                 AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableWall_LumenBolt_T1.prefab"),
@@ -269,6 +269,10 @@ namespace Lumenfall.Tests.PlayMode
             GameObject wailCeilT2 = TrackGo(Object.Instantiate(
                 AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableCeiling_VoidTempest_T2.prefab"),
                 new Vector3(15f, 0f, 0f), Quaternion.identity));
+            GameObject staleOverrideWall = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableWall_Standard.prefab"),
+                new Vector3(20f, 0f, 0f), Quaternion.identity));
+            SetField(staleOverrideWall.GetComponent<BreakableWall>(), "breakRequirement", BreakRequirement.LumenBoltT1OrHigher);
 
             yield return null;
 
@@ -276,20 +280,30 @@ namespace Lumenfall.Tests.PlayMode
             BreakableWall w2 = boltWallT2.GetComponent<BreakableWall>();
             BreakableWall c1 = wailCeilT1.GetComponent<BreakableWall>();
             BreakableWall c2 = wailCeilT2.GetComponent<BreakableWall>();
+            BreakableWall stale = staleOverrideWall.GetComponent<BreakableWall>();
 
-            // Nail rejected by spell-gated barriers
-            Assert.AreEqual(BreakHitResult.Rejected, w1.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right)));
-            Assert.AreEqual(BreakHitResult.Rejected, c1.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.up)));
+            // export_alt parity: ALL breakable walls/ceilings accept regular Nail hits (only Dive floors are spell-gated)
+            BreakHitResult rw1 = w1.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right));
+            BreakHitResult rw2 = w2.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right));
+            BreakHitResult rc1 = c1.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.up));
+            BreakHitResult rc2 = c2.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.up));
+            BreakHitResult rstale = stale.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right));
+            Assert.IsTrue(rw1 == BreakHitResult.Damaged || rw1 == BreakHitResult.Broken);
+            Assert.IsTrue(rw2 == BreakHitResult.Damaged || rw2 == BreakHitResult.Broken);
+            Assert.IsTrue(rc1 == BreakHitResult.Damaged || rc1 == BreakHitResult.Broken);
+            Assert.IsTrue(rc2 == BreakHitResult.Damaged || rc2 == BreakHitResult.Broken);
+            Assert.IsTrue(rstale == BreakHitResult.Damaged || rstale == BreakHitResult.Broken);
 
-            // Lv1 LumenBolt breaks T1 but not T2
-            Assert.AreEqual(BreakHitResult.Broken, w1.TryHit(new BreakHitInfo(BreakAttackSource.LumenBolt, Player_Abilities.SpellTier.Base, 15f, Vector2.zero, Vector2.right)));
-            Assert.AreEqual(BreakHitResult.Rejected, w2.TryHit(new BreakHitInfo(BreakAttackSource.LumenBolt, Player_Abilities.SpellTier.Base, 15f, Vector2.zero, Vector2.right)));
-            Assert.AreEqual(BreakHitResult.Broken, w2.TryHit(new BreakHitInfo(BreakAttackSource.LumenBolt, Player_Abilities.SpellTier.Upgraded, 30f, Vector2.zero, Vector2.right)));
-
-            // Lv1 AstralWail breaks T1 but not T2
-            Assert.AreEqual(BreakHitResult.Broken, c1.TryHit(new BreakHitInfo(BreakAttackSource.AstralWail, Player_Abilities.SpellTier.Base, 13f, Vector2.zero, Vector2.up)));
-            Assert.AreEqual(BreakHitResult.Rejected, c2.TryHit(new BreakHitInfo(BreakAttackSource.AstralWail, Player_Abilities.SpellTier.Base, 13f, Vector2.zero, Vector2.up)));
-            Assert.AreEqual(BreakHitResult.Broken, c2.TryHit(new BreakHitInfo(BreakAttackSource.AstralWail, Player_Abilities.SpellTier.Upgraded, 20f, Vector2.zero, Vector2.up)));
+            // Spells still one-shot fresh walls/ceilings cleanly
+            GameObject boltWallT1Spell = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableWall_LumenBolt_T1.prefab"),
+                new Vector3(25f, 0f, 0f), Quaternion.identity));
+            GameObject wailCeilT1Spell = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Breakables/BreakableCeiling_AstralWail_T1.prefab"),
+                new Vector3(30f, 0f, 0f), Quaternion.identity));
+            yield return null;
+            Assert.AreEqual(BreakHitResult.Broken, boltWallT1Spell.GetComponent<BreakableWall>().TryHit(new BreakHitInfo(BreakAttackSource.LumenBolt, Player_Abilities.SpellTier.Base, 15f, Vector2.zero, Vector2.right)));
+            Assert.AreEqual(BreakHitResult.Broken, wailCeilT1Spell.GetComponent<BreakableWall>().TryHit(new BreakHitInfo(BreakAttackSource.AstralWail, Player_Abilities.SpellTier.Base, 13f, Vector2.zero, Vector2.up)));
         }
 
         [UnityTest]

@@ -746,4 +746,24 @@ namespace Lumenfall.Core
             IsStateB = isStateB;
         }
     }
+
+    /// <summary>
+    /// Published when a player melee slash clashes with a parryable <see cref="EnemyMeleeHitbox"/>
+    /// (<c>export_alt</c> <c>nail_clash_tink</c> parity).
+    /// </summary>
+    public readonly struct NailParryEvent
+    {
+        public readonly GameObject Attacker;
+        public readonly Vector2 ParryOrigin;
+        public readonly Vector2 AttackDirection;
+        public readonly EnemyMeleeHitbox ParriedHitbox;
+
+        public NailParryEvent(GameObject attacker, Vector2 parryOrigin, Vector2 attackDirection, EnemyMeleeHitbox parriedHitbox)
+        {
+            Attacker = attacker;
+            ParryOrigin = parryOrigin;
+            AttackDirection = attackDirection;
+            ParriedHitbox = parriedHitbox;
+        }
+    }
 }

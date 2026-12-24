@@ -345,8 +345,9 @@ public class CameraController : Singleton<CameraController>
         bool isQuaking = player != null && player.IsStarfallPlunging;
         bool isTransitioning = player != null && player.IsInSceneTransition;
         bool isWallSliding = player != null && player.IsBriarClinging;
+        bool isRidingLift = player != null && player.IsRidingLift;
         bool isFalling = targetRb != null && targetRb.linearVelocity.y < -0.5f &&
-            (player == null || (!player.groundDetected && !isWallSliding && !isDashing && !isSuperDashing && !isQuaking));
+            (player == null || (!player.groundDetected && !isRidingLift && !isWallSliding && !isDashing && !isSuperDashing && !isQuaking));
 
         Vector2 heroAimPos = GetHeroAimPos();
 

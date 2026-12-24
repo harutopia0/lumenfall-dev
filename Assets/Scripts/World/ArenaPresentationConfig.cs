@@ -28,4 +28,11 @@ public class ArenaPresentationConfig : ScriptableObject
 
     [Header("Boss Arena Camera Zoom")]
     public float defaultArenaCameraDistanceZ = -12.85f;
+
+    [Header("Boss Skill Orb Reveal (Shared)")]
+    public GameObject defaultRewardLightStreamPrefab;
+    public GameObject defaultRewardConvergeBurstPrefab;
+    public SoundCue defaultRewardConvergeCue;
+    public int defaultRewardStreamCount = 10;
+    public float defaultRewardStreamDuration = 0.75f;
 }

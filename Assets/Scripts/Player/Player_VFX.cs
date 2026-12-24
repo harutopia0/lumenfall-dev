@@ -65,6 +65,7 @@ public class Player_VFX : MonoBehaviour
     [SerializeField] private int slashHitVfxPrewarmCount = 6;
     [SerializeField] private GameObject terrainThunkVfxPrefab;
     [SerializeField] private GameObject blockHitVfxPrefab;
+    [SerializeField] private GameObject nailClashVfxPrefab;
 
     [Header("Damage & Hazard VFX")]
     [SerializeField] private GameObject hurtCrackVfxPrefab;
@@ -208,12 +209,18 @@ public class Player_VFX : MonoBehaviour
         {
             PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 12);
         }
+
+        if (PoolManager.HasInstance && nailClashVfxPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(nailClashVfxPrefab, 2);
+        }
     }
 
     private void OnEnable()
     {
         EventBus.Subscribe<CombatHitEvent>(HandleCombatHit);
         EventBus.Subscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Subscribe<NailParryEvent>(HandleNailParry);
         EventBus.Subscribe<PlayerDeathEvent>(HandlePlayerDeath);
         if (playerHealth != null)
         {
@@ -226,6 +233,7 @@ public class Player_VFX : MonoBehaviour
         activeAstralWailBurst = null;
         EventBus.Unsubscribe<CombatHitEvent>(HandleCombatHit);
         EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
+        EventBus.Unsubscribe<NailParryEvent>(HandleNailParry);
         EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
         if (playerHealth != null)
         {
@@ -256,6 +264,13 @@ public class Player_VFX : MonoBehaviour
             if (terrainThunkVfxPrefab == null) return;
             SpawnPooledVfx(terrainThunkVfxPrefab, spawnPos, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
         }
+    }
+
+    private void HandleNailParry(NailParryEvent evt)
+    {
+        if (evt.Attacker != gameObject || nailClashVfxPrefab == null) return;
+        Vector3 spawnPos = new Vector3(evt.ParryOrigin.x, evt.ParryOrigin.y, transform.position.z + zDepthSettings.impactEffectZOffset);
+        SpawnPooledVfx(nailClashVfxPrefab, spawnPos, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
     }
 
     private void HandlePlayerDamaged()

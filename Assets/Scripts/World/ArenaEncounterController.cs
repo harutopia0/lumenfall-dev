@@ -65,6 +65,7 @@ public class ArenaEncounterController : MonoBehaviour
     [SerializeField] private int maxConcurrentAlive = 6;
 
     [Header("Presentation, Roar & Audio (export_alt Parity)")]
+    [SerializeField] private bool startOnTriggerEnter = true;
     [Tooltip("Seconds to hold gates closed after defeat while boss death VFX finishes (< 0 uses ArenaPresentationConfig default).")]
     [SerializeField] private float endWaitDuration = -1f;
     [SerializeField] private bool enableIntroRoarLock = true;
@@ -98,6 +99,10 @@ public class ArenaEncounterController : MonoBehaviour
 
     /// <summary>Gets whether the encounter is currently in progress.</summary>
     public bool IsActive => encounterActive;
+
+    /// <summary>Returns <c>true</c> if this encounter controller manages <paramref name="boss"/>.</summary>
+    public bool ManagesBoss(IArenaBossEncounter boss) =>
+        boss != null && (compositeBoss == boss || (compositeBossBehaviour as IArenaBossEncounter) == boss);
 
     private void Awake()
     {
@@ -138,12 +143,28 @@ public class ArenaEncounterController : MonoBehaviour
         }
     }
 
+    private IArenaBossEncounter ResolveCompositeBoss()
+    {
+        if (compositeBoss == null && compositeBossBehaviour != null)
+        {
+            compositeBoss = compositeBossBehaviour as IArenaBossEncounter;
+            if (compositeBoss != null && isActiveAndEnabled)
+            {
+                compositeBoss.OnEncounterDefeated -= HandleCompositeBossDefeated;
+                compositeBoss.OnEncounterDefeated += HandleCompositeBossDefeated;
+            }
+        }
+        return compositeBoss;
+    }
+
     private void OnEnable()
     {
         EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
-        if (compositeBoss != null)
+        IArenaBossEncounter cb = ResolveCompositeBoss();
+        if (cb != null)
         {
-            compositeBoss.OnEncounterDefeated += HandleCompositeBossDefeated;
+            cb.OnEncounterDefeated -= HandleCompositeBossDefeated;
+            cb.OnEncounterDefeated += HandleCompositeBossDefeated;
         }
     }
 
@@ -160,7 +181,7 @@ public class ArenaEncounterController : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (encounterActive || encounterCompleted) return;
+        if (!startOnTriggerEnter || encounterActive || encounterCompleted) return;
         if ((whatIsPlayer & (1 << collision.gameObject.layer)) == 0) return;
 
         StartEncounter();
@@ -190,10 +211,11 @@ public class ArenaEncounterController : MonoBehaviour
 
         EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss));
 
-        if (compositeBoss != null)
+        IArenaBossEncounter cb = ResolveCompositeBoss();
+        if (cb != null)
         {
-            compositeBoss.BeginEncounter();
-            TriggerIntroRoarIfBoss(compositeBoss.EncounterOrigin != null ? compositeBoss.EncounterOrigin.position : transform.position);
+            cb.BeginEncounter();
+            TriggerIntroRoarIfBoss(cb.EncounterOrigin != null ? cb.EncounterOrigin.position : transform.position);
             return;
         }
 
@@ -424,9 +446,90 @@ public class ArenaEncounterController : MonoBehaviour
         }
     }
 
+    private void CollectVictoryAbilityPickups(List<AbilityPickup> results)
+    {
+        results.Clear();
+        if (onVictoryActivate == null) return;
+        for (int i = 0; i < onVictoryActivate.Length; i++)
+        {
+            GameObject go = onVictoryActivate[i];
+            if (go == null) continue;
+            AbilityPickup pickup = go.GetComponentInChildren<AbilityPickup>(true);
+            if (pickup != null && !results.Contains(pickup))
+            {
+                results.Add(pickup);
+            }
+        }
+    }
+
     private IEnumerator EndWaitAndUnlockRoutine(float waitSeconds, Vector3 defeatPos)
     {
-        yield return new WaitForSeconds(waitSeconds);
+        List<AbilityPickup> pickups = new List<AbilityPickup>(2);
+        CollectVictoryAbilityPickups(pickups);
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+
+        if (pickups.Count > 0 && cfg != null && cfg.defaultRewardLightStreamPrefab != null)
+        {
+            float streamDur = Mathf.Clamp(cfg.defaultRewardStreamDuration, 0.2f, Mathf.Max(0.2f, waitSeconds));
+            float preStreamDelay = Mathf.Max(0f, waitSeconds - streamDur);
+            if (preStreamDelay > 0f)
+            {
+                yield return new WaitForSeconds(preStreamDelay);
+            }
+
+            int streamCount = Mathf.Max(1, cfg.defaultRewardStreamCount);
+            Vector3 origin = defeatPos + new Vector3(0f, -0.2f, -0.02f);
+
+            for (int p = 0; p < pickups.Count; p++)
+            {
+                AbilityPickup pickup = pickups[p];
+                if (pickup == null) continue;
+                Vector3 targetPos = pickup.transform.position;
+
+                for (int i = 0; i < streamCount; i++)
+                {
+                    float angle = (i / (float)streamCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.22f, 0.22f);
+                    float radius = UnityEngine.Random.Range(2.4f, 4.2f);
+                    Vector3 ctrlOffset = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius + 0.8f, 0f);
+                    GameObject streamGo = PoolManager.HasInstance
+                        ? PoolManager.Instance.Spawn(cfg.defaultRewardLightStreamPrefab, origin, Quaternion.identity)
+                        : Instantiate(cfg.defaultRewardLightStreamPrefab, origin, Quaternion.identity);
+
+                    if (streamGo != null && streamGo.TryGetComponent(out BossRewardLightStreamVFX stream))
+                    {
+                        Color tint = i % 2 == 0 ? Color.white : new Color(0.72f, 0.94f, 1f, 1f);
+                        stream.Launch(origin, ctrlOffset, targetPos, streamDur, tint);
+                    }
+                }
+            }
+
+            yield return new WaitForSeconds(streamDur);
+
+            for (int p = 0; p < pickups.Count; p++)
+            {
+                AbilityPickup pickup = pickups[p];
+                if (pickup == null || cfg.defaultRewardConvergeBurstPrefab == null) continue;
+                Vector3 burstPos = pickup.transform.position + new Vector3(0f, 0f, -0.02f);
+                if (PoolManager.HasInstance)
+                {
+                    PoolManager.Instance.Spawn(cfg.defaultRewardConvergeBurstPrefab, burstPos, Quaternion.identity);
+                }
+                else
+                {
+                    Instantiate(cfg.defaultRewardConvergeBurstPrefab, burstPos, Quaternion.identity);
+                }
+            }
+
+            if (cfg.defaultRewardConvergeCue.IsValid && AudioManager.HasInstance)
+            {
+                AudioManager.Instance.Play2D(cfg.defaultRewardConvergeCue);
+            }
+        }
+        else
+        {
+            yield return new WaitForSeconds(waitSeconds);
+        }
+
         endWaitRoutine = null;
         FinishEncounterUnlock(defeatPos);
     }
@@ -488,7 +591,7 @@ public class ArenaEncounterController : MonoBehaviour
             UnsubscribeAllActiveEnemies();
         }
 
-        compositeBoss?.ResetEncounter();
+        ResolveCompositeBoss()?.ResetEncounter();
     }
 
     private void ApplySavedClearedState(bool cleared)

@@ -3,11 +3,8 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Dual-mode optical Prism Beam emitter:
-/// <list type="bullet">
-///   <item><description><see cref="PrismBeamMode.ContinuousPuzzle"/>: bounces across <see cref="PrismMirror"/>s to charge <see cref="PrismCrystalReceiver"/> (TS10).</description></item>
-///   <item><description><see cref="PrismBeamMode.TimedHazard"/>: cycles Charge -> Fire -> Cooldown with configurable phase offset and Umbral Veil bypass (TS14).</description></item>
-/// </list>
+/// Optical Prism Beam emitter supporting <see cref="PrismBeamMode.TimedHazard"/>
+/// (Charge -> Fire -> Cooldown cycle with Umbral Veil bypass in TS14).
 /// </summary>
 public class PrismBeamEmitter : MonoBehaviour
 {
@@ -230,7 +227,6 @@ public class PrismBeamEmitter : MonoBehaviour
         beamPoints.Add(origin);
 
         int combinedMask = blockingLayers | mirrorAndReceiverLayers;
-        Collider2D ignoredCollider = null;
 
         for (int bounce = 0; bounce < Mathf.Max(1, maxBounces); bounce++)
         {
@@ -241,11 +237,7 @@ public class PrismBeamEmitter : MonoBehaviour
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider2D col = hits[i].collider;
-                if (col == null || col == ignoredCollider) continue;
-                if (col.isTrigger && col.GetComponentInParent<PrismMirror>() == null && col.GetComponentInParent<PrismCrystalReceiver>() == null)
-                {
-                    continue;
-                }
+                if (col == null || col.isTrigger) continue;
 
                 validHit = hits[i];
                 found = true;
@@ -267,22 +259,6 @@ public class PrismBeamEmitter : MonoBehaviour
             if (applyHazardDamage)
             {
                 CheckHazardSegment(origin, dir, segLen);
-            }
-
-            PrismCrystalReceiver receiver = validHit.collider.GetComponentInParent<PrismCrystalReceiver>();
-            if (receiver != null)
-            {
-                receiver.NotifyBeamHit();
-                break;
-            }
-
-            PrismMirror mirror = validHit.collider.GetComponentInParent<PrismMirror>();
-            if (mirror != null)
-            {
-                origin = hitPoint + mirror.ActiveReflectDirection * 0.05f;
-                dir = mirror.ActiveReflectDirection;
-                ignoredCollider = validHit.collider;
-                continue;
             }
 
             break;

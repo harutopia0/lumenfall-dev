@@ -23,8 +23,8 @@ public class BoneLift : MonoBehaviour
     [SerializeField] private string liftStateGlobalFlagKey = "";
 
     [Header("Motion & Feel")]
-    [SerializeField] private float rideSpeed = 24f;
-    [SerializeField] private float callSpeed = 36f;
+    [SerializeField] private float rideSpeed = 10f;
+    [SerializeField] private float callSpeed = 18f;
     [SerializeField] private float easeDuration = 0.45f;
     [SerializeField] private float startDelay = 0.15f;
     [SerializeField] private float arrivalPauseDuration = 0.25f;
@@ -39,6 +39,7 @@ public class BoneLift : MonoBehaviour
 
     [Header("Optional Shaft Chains (export_alt RuinsLift)")]
     [SerializeField] private Transform shaftChainsParent;
+    [SerializeField] private float shaftChainAttachOffsetY = 7.5f;
 
     [Header("Unlock Gates on Reaching Top")]
     [SerializeField] private ShortcutGate[] linkedGatesOnReachTop;
@@ -76,6 +77,7 @@ public class BoneLift : MonoBehaviour
     private bool isCarryingPassenger;
     private float lastAppliedLiftVelY;
     private Player carriedPassenger;
+    private bool chainsMoveWithCabin;
 
     public bool IsMoving => isMoving || isWaitingStartDelay;
     public bool IsAtTop => isAtTop;
@@ -165,9 +167,7 @@ public class BoneLift : MonoBehaviour
         {
             SceneData.Instance.SetGlobalBool(liftStateGlobalFlagKey, movingToTop);
         }
-        isCarryingPassenger = false;
-        lastAppliedLiftVelY = 0f;
-        carriedPassenger = null;
+        ReleaseCarriedPassenger();
         StopMovingAudio();
     }
 
@@ -265,9 +265,7 @@ public class BoneLift : MonoBehaviour
         isWaitingStartDelay = false;
         isAtTop = atTop;
         movingToTop = atTop;
-        isCarryingPassenger = false;
-        lastAppliedLiftVelY = 0f;
-        carriedPassenger = null;
+        ReleaseCarriedPassenger();
         StopMovingAudio();
 
         float targetY = atTop ? topStopY : bottomStopY;
@@ -350,9 +348,7 @@ public class BoneLift : MonoBehaviour
                 carriedPassenger.rb.position = new Vector2(carriedPassenger.rb.position.x, expectedY);
             }
         }
-        isCarryingPassenger = false;
-        lastAppliedLiftVelY = 0f;
-        carriedPassenger = null;
+        ReleaseCarriedPassenger();
 
         isAtTop = movingToTop;
         isMoving = false;
@@ -370,22 +366,37 @@ public class BoneLift : MonoBehaviour
         }
     }
 
+    private void ReleaseCarriedPassenger()
+    {
+        if (carriedPassenger != null)
+        {
+            carriedPassenger.ClearActiveLift(this);
+        }
+        isCarryingPassenger = false;
+        lastAppliedLiftVelY = 0f;
+        carriedPassenger = null;
+    }
+
     private void CarryPassenger(Player passenger, float currentY, float deltaY)
     {
-        if (passenger == null || passenger.rb == null || passenger.IsSittingOnBench || IsPassengerActivelyLeaving(passenger))
+        float dt = Time.fixedDeltaTime;
+        float liftVelY = dt > 0.00001f ? deltaY / dt : 0f;
+
+        if (passenger == null || passenger.rb == null || passenger.IsSittingOnBench || IsPassengerActivelyLeaving(passenger, liftVelY))
         {
-            isCarryingPassenger = false;
-            lastAppliedLiftVelY = 0f;
-            carriedPassenger = null;
+            ReleaseCarriedPassenger();
             return;
         }
         if (Mathf.Abs(deltaY) <= 0.00001f) return;
 
+        if (carriedPassenger != null && carriedPassenger != passenger)
+        {
+            carriedPassenger.ClearActiveLift(this);
+        }
+
         isCarryingPassenger = true;
         carriedPassenger = passenger;
 
-        float dt = Time.fixedDeltaTime;
-        float liftVelY = deltaY / dt;
         float gravityStep = Physics2D.gravity.y * passenger.rb.gravityScale * dt;
         float expectedY = currentY + passenger.GetColliderFeetOffset();
         float posError = expectedY - passenger.rb.position.y;
@@ -393,10 +404,11 @@ public class BoneLift : MonoBehaviour
         float targetVelY = liftVelY + correctionVel - gravityStep;
 
         passenger.rb.linearVelocity = new Vector2(passenger.rb.linearVelocity.x, targetVelY);
+        passenger.SetActiveLift(this, liftVelY);
         lastAppliedLiftVelY = liftVelY;
     }
 
-    private bool IsPassengerActivelyLeaving(Player passenger)
+    private bool IsPassengerActivelyLeaving(Player passenger, float currentLiftVelY = 0f)
     {
         if (passenger == null || passenger.rb == null) return true;
 
@@ -413,7 +425,7 @@ public class BoneLift : MonoBehaviour
             return true;
         }
 
-        return passenger.rb.linearVelocity.y > Mathf.Max(1.5f, lastAppliedLiftVelY + 3.0f);
+        return passenger.rb.linearVelocity.y > Mathf.Max(1.5f, Mathf.Max(lastAppliedLiftVelY, currentLiftVelY) + 3.0f);
     }
 
     private Player DetectPassenger()
@@ -505,7 +517,10 @@ public class BoneLift : MonoBehaviour
     private void CollectShaftChains()
     {
         shaftChains.Clear();
+        chainsMoveWithCabin = false;
         if (shaftChainsParent == null) return;
+
+        chainsMoveWithCabin = shaftChainsParent.IsChildOf(transform);
 
         for (int i = 0; i < shaftChainsParent.childCount; i++)
         {
@@ -524,15 +539,28 @@ public class BoneLift : MonoBehaviour
         if (shaftChains.Count == 0 || Mathf.Approximately(currentY, lastShaftChainY)) return;
         lastShaftChainY = currentY;
 
-        float span = Mathf.Max(0.001f, topStopY - bottomStopY);
-        float normalized = Mathf.Clamp01((currentY - bottomStopY) / span);
-        int hideCount = Mathf.FloorToInt(normalized * shaftChains.Count);
+        if (chainsMoveWithCabin)
+        {
+            float span = Mathf.Max(0.001f, topStopY - bottomStopY);
+            float normalized = Mathf.Clamp01((currentY - bottomStopY) / span);
+            int hideCount = Mathf.FloorToInt(normalized * shaftChains.Count);
 
+            for (int i = 0; i < shaftChains.Count; i++)
+            {
+                if (shaftChains[i] != null)
+                {
+                    shaftChains[i].gameObject.SetActive(i >= hideCount);
+                }
+            }
+            return;
+        }
+
+        float hideBelowY = currentY + shaftChainAttachOffsetY;
         for (int i = 0; i < shaftChains.Count; i++)
         {
             if (shaftChains[i] != null)
             {
-                shaftChains[i].gameObject.SetActive(i >= hideCount);
+                shaftChains[i].gameObject.SetActive(shaftChains[i].position.y >= hideBelowY);
             }
         }
     }

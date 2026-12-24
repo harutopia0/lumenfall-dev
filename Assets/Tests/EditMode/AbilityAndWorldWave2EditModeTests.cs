@@ -118,11 +118,7 @@ namespace Lumenfall.Tests.EditMode
             AssertWorldPrefab<AbilityGate>("AbilityGate.prefab");
             AssertWorldPrefab<FountainLockSwitch>("FountainLockSwitch.prefab");
             AssertWorldPrefab<FountainGate>("FountainGate.prefab");
-            AssertWorldPrefab<PrismBeamEmitter>("PrismBeam_Puzzle.prefab");
             AssertWorldPrefab<PrismBeamEmitter>("PrismBeam_TimedHazard.prefab");
-            AssertWorldPrefab<PrismMirror>("PrismMirror.prefab");
-            AssertWorldPrefab<PrismMirrorBell>("PrismMirror_Bell.prefab");
-            AssertWorldPrefab<PrismCrystalReceiver>("PrismCrystalReceiver.prefab");
             AssertWorldPrefab<PracticeTurret>("PracticeTurret.prefab");
             GameObject hedge = AssertWorldPrefab<VeilHedge>("VeilHedge.prefab");
             Assert.AreEqual(LayerMask.NameToLayer("Enemy"), hedge.layer);
@@ -138,11 +134,7 @@ namespace Lumenfall.Tests.EditMode
                 "Assets/Prefabs/World/Interactables/AbilityGate.prefab",
                 "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
                 "Assets/Prefabs/World/Interactables/FountainGate.prefab",
-                "Assets/Prefabs/World/Interactables/PrismBeam_Puzzle.prefab",
                 "Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab",
-                "Assets/Prefabs/World/Interactables/PrismMirror.prefab",
-                "Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab",
-                "Assets/Prefabs/World/Interactables/PrismCrystalReceiver.prefab",
                 "Assets/Prefabs/World/Interactables/PracticeTurret.prefab",
                 "Assets/Prefabs/World/Interactables/VeilHedge.prefab",
                 "Assets/Prefabs/World/Interactables/WorldChest.prefab",
@@ -363,11 +355,7 @@ namespace Lumenfall.Tests.EditMode
                     "Assets/Prefabs/VFX/PracticeTurret_Projectile.prefab",
                     "Assets/Prefabs/World/Interactables/WorldChest.prefab",
                     "Assets/Prefabs/World/Interactables/PracticeTurret.prefab",
-                    "Assets/Prefabs/World/Interactables/PrismBeam_Puzzle.prefab",
                     "Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab",
-                    "Assets/Prefabs/World/Interactables/PrismMirror.prefab",
-                    "Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab",
-                    "Assets/Prefabs/World/Interactables/PrismCrystalReceiver.prefab",
                     "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
                     "Assets/Prefabs/World/Interactables/FountainGate.prefab",
                     "Assets/Prefabs/World/Interactables/AbilityGate.prefab",

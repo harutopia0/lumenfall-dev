@@ -216,6 +216,21 @@ public class Player_BladeSlashController : MonoBehaviour
         playerVfx?.StopSlashVfx();
     }
 
+    /// <summary>
+    /// Resets slash cooldown immediately so the player can chain-parry fast boss combos
+    /// (<c>export_alt</c> <c>HeroController.NailParryRecover()</c>).
+    /// </summary>
+    public void ResetSlashCooldownForParry()
+    {
+        EnsureReferences();
+        lastSlashTime = -10f;
+        if (player != null)
+        {
+            player.lastAttackTime = -10f;
+        }
+        StopSlash();
+    }
+
     private void EnsureReferences()
     {
         if (player == null) player = GetComponent<Player>();

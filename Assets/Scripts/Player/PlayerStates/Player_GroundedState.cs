@@ -88,7 +88,7 @@ public class Player_GroundedState : PlayerState
             return;
         }
 
-        if (rb.linearVelocity.y < 0 && !player.groundDetected)
+        if (rb.linearVelocity.y < 0 && !player.groundDetected && !player.IsRidingLift)
         {
             stateMachine.ChangeState(player.fallState);
             return;

@@ -28,6 +28,7 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     [SerializeField] private bool nailOnly = true;
     [SerializeField] private float hitCooldown = 0.35f;
     [SerializeField] private Transform chainVisualRoot;
+    [SerializeField] private bool toggleLeverFlipOnHit = true;
     [SerializeField] private float swingAngle = 14f;
     [SerializeField] private float swingDuration = 0.28f;
     [SerializeField] private SoundCue chainHitCue;
@@ -36,6 +37,8 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     private float swingTimer;
     private float swingDirection = 1f;
     private Quaternion visualBaseRotation;
+    private Vector3 visualBaseScale = Vector3.one;
+    private bool leverFlipped;
 
     public bool IsBroken => false;
     public ChainAction Action => action;
@@ -55,6 +58,7 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
         }
 
         visualBaseRotation = chainVisualRoot.localRotation;
+        visualBaseScale = chainVisualRoot.localScale;
     }
 
     private void Update()
@@ -93,6 +97,16 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
         hitCooldownTimer = hitCooldown;
         swingDirection = hit.HitDirection.x < 0f ? -1f : 1f;
         swingTimer = swingDuration;
+
+        if (toggleLeverFlipOnHit && chainVisualRoot != null)
+        {
+            leverFlipped = !leverFlipped;
+            float baseAbsX = Mathf.Abs(visualBaseScale.x) > 0.0001f ? Mathf.Abs(visualBaseScale.x) : 1f;
+            chainVisualRoot.localScale = new Vector3(
+                baseAbsX * (leverFlipped ? -1f : 1f),
+                visualBaseScale.y,
+                visualBaseScale.z);
+        }
 
         if (chainHitCue.IsValid && AudioManager.HasInstance)
         {

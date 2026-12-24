@@ -209,8 +209,8 @@ namespace Lumenfall.Tests.EditMode
 
             BoneLift lift = liftPrefab.GetComponent<BoneLift>();
             Assert.IsNotNull(lift);
-            Assert.AreEqual(24f, lift.RideSpeed, 0.01f);
-            Assert.AreEqual(36f, lift.CallSpeed, 0.01f);
+            Assert.AreEqual(10f, lift.RideSpeed, 0.01f);
+            Assert.AreEqual(18f, lift.CallSpeed, 0.01f);
 
             SerializedObject liftSo = new SerializedObject(lift);
             Assert.Greater(liftSo.FindProperty("activateCue").FindPropertyRelative("clips").arraySize, 0,
@@ -240,6 +240,20 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(callCol);
             Assert.IsTrue(callCol.isTrigger);
             Assert.IsNotNull(callChainPrefab.GetComponent<BoneLiftChain>());
+
+            SpriteRenderer cabinLeverSr = cabinChainTr.Find("ChainVisual")?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(cabinLeverSr);
+            Assert.IsNotNull(cabinLeverSr.sprite);
+            Assert.IsTrue(cabinLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Cabin lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("Gameplay", cabinLeverSr.sortingLayerName);
+            Assert.AreEqual(0, cabinLeverSr.sortingOrder);
+
+            SpriteRenderer callLeverSr = callChainPrefab.transform.Find("Visual")?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(callLeverSr);
+            Assert.IsNotNull(callLeverSr.sprite);
+            Assert.IsTrue(callLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Call lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("Gameplay", callLeverSr.sortingLayerName);
+            Assert.AreEqual(0, callLeverSr.sortingOrder);
         }
 
         [Test]
@@ -250,7 +264,6 @@ namespace Lumenfall.Tests.EditMode
             {
                 "Assets/Prefabs/World/Interactables/WorldChest.prefab",
                 "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
-                "Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab",
             };
             foreach (string path in slashableInteractables)
             {

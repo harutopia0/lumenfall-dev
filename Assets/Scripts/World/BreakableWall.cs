@@ -10,6 +10,7 @@ public class BreakableWall : BreakableSurfaceBase
     [Header("Wall Durability")]
     [SerializeField] private int hitsToBreak = 4;
     [SerializeField] private bool oneShotBySpells = true;
+    [SerializeField] private bool allowAnyNailOrSpellForSpellGatedOverrides = true;
     [SerializeField] private BreakAllowedDirection allowedHitDirections = BreakAllowedDirection.Any;
 
     [Header("Hit Feedback")]
@@ -83,7 +84,20 @@ public class BreakableWall : BreakableSurfaceBase
     public override BreakHitResult TryHit(in BreakHitInfo hit)
     {
         if (IsBroken) return BreakHitResult.Ignored;
-        if (!BreakRequirementUtility.Matches(breakRequirement, hit.Source, hit.SpellTier))
+        BreakRequirement effectiveRequirement = breakRequirement;
+        if (allowAnyNailOrSpellForSpellGatedOverrides &&
+            (effectiveRequirement == BreakRequirement.LumenBoltT1OrHigher ||
+             effectiveRequirement == BreakRequirement.LumenBoltT2Only ||
+             effectiveRequirement == BreakRequirement.AstralWailT1OrHigher ||
+             effectiveRequirement == BreakRequirement.AstralWailT2Only ||
+             effectiveRequirement == BreakRequirement.NailArtAny ||
+             effectiveRequirement == BreakRequirement.NailArtGreat ||
+             effectiveRequirement == BreakRequirement.NailArtDash ||
+             effectiveRequirement == BreakRequirement.NailArtCyclone))
+        {
+            effectiveRequirement = BreakRequirement.AnyNailOrSpell;
+        }
+        if (!BreakRequirementUtility.Matches(effectiveRequirement, hit.Source, hit.SpellTier))
         {
             return BreakHitResult.Rejected;
         }

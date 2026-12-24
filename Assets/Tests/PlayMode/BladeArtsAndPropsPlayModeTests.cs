@@ -495,6 +495,94 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BoneLift_JumpWhileRising_AndStationaryShaftChains_CleanLandingNoDangle()
+        {
+            GameObject shaftParentGo = TrackGo(new GameObject("Test_ShaftChainsParent"));
+            Transform[] links = new Transform[6];
+            for (int i = 0; i < links.Length; i++)
+            {
+                GameObject linkGo = new GameObject($"Chain_{i}");
+                linkGo.transform.SetParent(shaftParentGo.transform, false);
+                linkGo.transform.position = new Vector3(0f, 10f + i * 5f, 0f);
+                links[i] = linkGo.transform;
+            }
+
+            GameObject liftGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/BoneLift.prefab"),
+                new Vector3(0f, 0f, 0f), Quaternion.identity));
+            liftGo.name = "Test_BoneLift_JumpAndChains";
+            BoneLift lift = liftGo.GetComponent<BoneLift>();
+            SetField(lift, "travelDistance", 30f);
+            SetField(lift, "rideSpeed", 10f);
+            SetField(lift, "easeDuration", 0.05f);
+            SetField(lift, "startDelay", 0.01f);
+            SetField(lift, "arrivalPauseDuration", 0.02f);
+            SetField(lift, "shaftChainsParent", shaftParentGo.transform);
+
+            GameObject pGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath),
+                new Vector3(0f, 1.3f, 0f), Quaternion.identity));
+            Player player = pGo.GetComponent<Player>();
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            BoneLiftChain cabinChain = liftGo.transform.Find("CabinChain").GetComponent<BoneLiftChain>();
+            SetField(cabinChain, "hitCooldown", 0f);
+            Assert.AreEqual(BreakHitResult.Damaged, cabinChain.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, cabinChain.transform.position, Vector2.right, player.gameObject)));
+
+            // Wait until cabin is actively rising around y = 6..10
+            float waitStart = 1.5f;
+            while (lift.transform.position.y < 6f && waitStart > 0f)
+            {
+                waitStart -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsMoving && !lift.IsAtTop, "Lift must still be rising when testing jump recovery.");
+
+            // Trigger JumpState while lift is rising at +10 u/s (export_alt RuinsLift parity)
+            FieldInfo smField = typeof(Entity).GetField("stateMachine", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.IsNotNull(smField);
+            StateMachine sm = (StateMachine)smField.GetValue(player);
+            sm.ChangeState(player.jumpState);
+            yield return new WaitForSeconds(0.6f);
+
+            Assert.IsFalse(lift.IsAtTop, "Lift should still be rising to verify mid-ride landing.");
+            Assert.AreNotEqual(player.jumpState, player.CurrentState, "Player must NOT stay stuck in JumpState while lift is rising.");
+            Assert.AreNotEqual(player.fallState, player.CurrentState, "Player must land cleanly on the rising lift instead of falling.");
+
+            // Wait for arrival at top (y = 30 -> hideBelowY = 37.5 -> all 6 links at y=10..35 hidden)
+            float waitTop = 4f;
+            while (!lift.IsAtTop && waitTop > 0f)
+            {
+                waitTop -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtTop, "Lift must reach top stop.");
+            for (int i = 0; i < links.Length; i++)
+            {
+                Assert.IsFalse(links[i].gameObject.activeSelf, $"Stationary shaft chain link {i} below cabin hook must be hidden at top.");
+            }
+
+            // Ride back down: fallTimer must stay < 0.1f and never trigger hardLandState
+            yield return new WaitForSeconds(0.05f);
+            Assert.AreEqual(BreakHitResult.Damaged, cabinChain.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, cabinChain.transform.position, Vector2.right, player.gameObject)));
+
+            float waitBottom = 4f;
+            while (!lift.IsAtBottom && waitBottom > 0f)
+            {
+                Assert.Less(player.fallTimer, 0.1f, "Riding down on BoneLift must not accumulate fallTimer.");
+                Assert.AreNotEqual(player.hardLandState, player.CurrentState, "Riding down on BoneLift must never trigger HardLandState.");
+                waitBottom -= Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsAtBottom, "Lift must return to bottom stop.");
+            Assert.IsTrue(links[links.Length - 1].gameObject.activeSelf, "Upper shaft chain links must reappear when lift returns to bottom.");
+        }
+
+        [UnityTest]
         public IEnumerator BladeArts_DamageAndMultiHitCadence_MatchExportAlt()
         {
             Player player = SpawnGroundedPlayer(Vector3.zero);

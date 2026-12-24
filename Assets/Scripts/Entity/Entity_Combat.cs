@@ -71,8 +71,12 @@ public class Entity_Combat : MonoBehaviour
     private bool hasStartedTerrainCheckThisSwing;
     private bool hasAppliedHitFeedbackThisSwing;
     private bool hasHandledTinkThisSwing;
+    private bool hasParriedThisSwing;
     private bool hasCustomStrikeSpec;
     private BladeSlashStrikeSpec activeStrikeSpec;
+
+    /// <summary>Gets whether the player's basic nail slash parry window is currently open.</summary>
+    public bool IsParryWindowActive => slashWindowActive && !hasParriedThisSwing && entity is Player;
 
     private void Awake()
     {
@@ -181,6 +185,7 @@ public class Entity_Combat : MonoBehaviour
         hitBreakablesThisSwing.Clear();
         hasAppliedHitFeedbackThisSwing = false;
         hasHandledTinkThisSwing = false;
+        hasParriedThisSwing = false;
         hasEvaluatedThisSwing = false;
         hasStartedTerrainCheckThisSwing = false;
     }
@@ -190,6 +195,8 @@ public class Entity_Combat : MonoBehaviour
         hasEvaluatedThisSwing = true;
         Vector2 attackOrigin = ResolveActiveAttackOrigin();
         Vector2 boxSize = hasCustomStrikeSpec ? activeStrikeSpec.BoxSize : GetCurrentBoxSize();
+
+        CheckParryClashes(attackOrigin, boxSize);
 
         Collider2D[] targets = Physics2D.OverlapBoxAll(attackOrigin, boxSize, 0f, whatIsTarget);
         bool hitLivingTarget = DamageLivingTargets(targets, attackOrigin);
@@ -229,6 +236,93 @@ public class Entity_Combat : MonoBehaviour
                 ApplyPogo();
             }
         }
+    }
+
+    /// <summary>
+    /// Checks whether the active player slash box overlaps <paramref name="hitbox"/> and triggers
+    /// <c>export_alt</c> <c>nail_clash_tink</c> parry feedback when matched.
+    /// </summary>
+    public bool TryParryAgainstHitbox(EnemyMeleeHitbox hitbox)
+    {
+        if (!IsParryWindowActive || hitbox == null || !hitbox.IsParryableActive) return false;
+        Collider2D hitboxCol = hitbox.TriggerCollider;
+        if (hitboxCol == null) return false;
+
+        Vector2 attackOrigin = ResolveActiveAttackOrigin();
+        Vector2 boxSize = hasCustomStrikeSpec ? activeStrikeSpec.BoxSize : GetCurrentBoxSize();
+        if (!DoesSlashOverlapCollider(attackOrigin, boxSize, hitboxCol)) return false;
+
+        TriggerNailParry(hitbox);
+        return true;
+    }
+
+    private void CheckParryClashes(Vector2 attackOrigin, Vector2 boxSize)
+    {
+        if (!IsParryWindowActive) return;
+
+        var activeList = EnemyMeleeHitbox.ActiveParryableHitboxes;
+        for (int i = activeList.Count - 1; i >= 0; i--)
+        {
+            if (i >= activeList.Count) continue;
+            EnemyMeleeHitbox hb = activeList[i];
+            if (hb == null || !hb.IsParryableActive) continue;
+            Collider2D hbCol = hb.TriggerCollider;
+            if (hbCol == null) continue;
+
+            if (DoesSlashOverlapCollider(attackOrigin, boxSize, hbCol))
+            {
+                TriggerNailParry(hb);
+                break;
+            }
+        }
+    }
+
+    private static bool DoesSlashOverlapCollider(Vector2 attackOrigin, Vector2 boxSize, Collider2D col)
+    {
+        Vector2 half = boxSize * 0.5f;
+        Vector2 closest = col.ClosestPoint(attackOrigin);
+        return Mathf.Abs(closest.x - attackOrigin.x) <= half.x + 0.001f
+            && Mathf.Abs(closest.y - attackOrigin.y) <= half.y + 0.001f;
+    }
+
+    private void TriggerNailParry(EnemyMeleeHitbox hitbox)
+    {
+        if (!(entity is Player player)) return;
+
+        hasParriedThisSwing = true;
+        hasHandledTinkThisSwing = true;
+        hitbox.NotifyParried();
+
+        player.health?.GrantParryInvulnerability(Player_Health.DefaultParryInvulnDuration);
+        EventBus.Publish(new HitStopRequestedEvent(0.25f, 0f, 0.01f, 0.10f));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
+
+        Vector2 clashDir;
+        switch (currentAttackDir)
+        {
+            case AttackDirection.Down:
+                clashDir = Vector2.down;
+                ApplyPogo();
+                break;
+            case AttackDirection.Up:
+                clashDir = Vector2.up;
+                ApplyRecoilDown();
+                break;
+            case AttackDirection.Side:
+            default:
+                Vector2 strikeDir = ResolveAttackDirectionVector();
+                int dirX = strikeDir.x >= 0f ? 1 : -1;
+                clashDir = new Vector2(dirX, 0f);
+                if (recoilPower != Vector2.zero)
+                {
+                    player.BeginHorizontalRecoil(-dirX, recoilPower.x, recoilSteps);
+                }
+                break;
+        }
+
+        Vector2 clashOrigin = (Vector2)player.transform.position + clashDir * 1.5f;
+        EventBus.Publish(new NailParryEvent(player.gameObject, clashOrigin, clashDir, hitbox));
+        player.ScheduleNailParryRecover();
     }
 
     private Vector2 ResolveActiveAttackOrigin()
