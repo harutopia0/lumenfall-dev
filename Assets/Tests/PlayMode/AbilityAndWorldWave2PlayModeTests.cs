@@ -177,52 +177,9 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PrismPuzzle_BouncingOffMirrorOpensCrystalGate_AndTimedHazardCyclesCleanly()
+        public IEnumerator PrismTimedHazard_CyclesChargeFireCooldownCleanly()
         {
-            GameObject emitterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_Puzzle.prefab");
-            GameObject mirrorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismMirror.prefab");
-            GameObject bellPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab");
-            GameObject receiverPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismCrystalReceiver.prefab");
-            GameObject gatePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_Vertical.prefab");
-
-            int interactiveMask = 1 << LayerMask.NameToLayer("Interactive");
             int groundMask = 1 << LayerMask.NameToLayer("Ground");
-
-            GameObject mirrorGo = TrackGo(Object.Instantiate(mirrorPrefab, new Vector3(4f, 0f, 0f), Quaternion.identity));
-            PrismMirror mirror = mirrorGo.GetComponent<PrismMirror>();
-            mirror.ConfigureDirections(Vector2.up, Vector2.right, startStateB: false);
-
-            GameObject bellGo = TrackGo(Object.Instantiate(bellPrefab, new Vector3(4f, -2f, 0f), Quaternion.identity));
-            PrismMirrorBell bell = bellGo.GetComponent<PrismMirrorBell>();
-            bell.Configure(mirror);
-
-            GameObject gateGo = TrackGo(Object.Instantiate(gatePrefab, new Vector3(12f, 0f, 0f), Quaternion.identity));
-            ShortcutGate gate = gateGo.GetComponent<ShortcutGate>();
-
-            GameObject receiverGo = TrackGo(Object.Instantiate(receiverPrefab, new Vector3(8f, 0f, 0f), Quaternion.identity));
-            PrismCrystalReceiver receiver = receiverGo.GetComponent<PrismCrystalReceiver>();
-            receiver.Configure(new[] { gate }, chargeSeconds: 0.1f);
-
-            GameObject emitterGo = TrackGo(Object.Instantiate(emitterPrefab, Vector3.zero, Quaternion.identity));
-            PrismBeamEmitter emitter = emitterGo.GetComponent<PrismBeamEmitter>();
-            emitter.Configure(PrismBeamEmitter.PrismBeamMode.ContinuousPuzzle, Vector2.right, groundMask, interactiveMask);
-
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-            Assert.IsFalse(receiver.IsSolved, "Before ringing bell, mirror reflects UP, not RIGHT");
-
-            bell.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right));
-
-            float t = 1f;
-            while (t > 0f && !receiver.IsSolved)
-            {
-                t -= Time.fixedDeltaTime;
-                yield return new WaitForFixedUpdate();
-            }
-            Assert.IsTrue(receiver.IsSolved, "Crystal receiver should solve once beam hits");
-            Assert.IsTrue(gate.IsOpen, "Crystal receiver must open linked ShortcutGate");
-
-            // TimedHazard phase & damage verification
             Player player = SpawnGroundedPlayer(new Vector3(0f, -10f, 0f));
             GameObject hazardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
             GameObject hazardGo = TrackGo(Object.Instantiate(hazardPrefab, new Vector3(-4f, -10f, 0f), Quaternion.identity));

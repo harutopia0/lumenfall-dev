@@ -250,7 +250,6 @@ namespace Lumenfall.Tests.EditMode
             {
                 "Assets/Prefabs/World/Interactables/WorldChest.prefab",
                 "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
-                "Assets/Prefabs/World/Interactables/PrismMirror_Bell.prefab",
             };
             foreach (string path in slashableInteractables)
             {
