@@ -23,6 +23,7 @@ public static class LumenDoubleAssetBuilder
     private const string PlayerFlashMatPath = "Assets/Materials/VFX/Player_SpriteLitFlash_Mat.mat";
     private const string WhiteFlashMatPath = "Assets/Materials/VFX/WhiteFlash.mat";
     private const string SpellAdditiveMatPath = "Assets/Materials/VFX/Spell_Additive_Mat.mat";
+    private const string SpellScreenMatPath = "Assets/Materials/VFX/Spell_Screen_Mat.mat";
     private const string SpellUnlitAlphaMatPath = "Assets/Materials/VFX/Spell_UnlitAlpha_Mat.mat";
 
     private struct ClipMap
@@ -101,6 +102,7 @@ public static class LumenDoubleAssetBuilder
         Material playerFlashMat = LoadMaterialOrFallback(PlayerFlashMatPath, spriteLitMat);
         Material whiteFlashMat = LoadMaterialOrFallback(WhiteFlashMatPath, spriteLitMat);
         Material spellAdditiveMat = LoadMaterialOrFallback(SpellAdditiveMatPath, spriteLitMat);
+        Material spellScreenMat = LoadMaterialOrFallback(SpellScreenMatPath, spellAdditiveMat);
         Material spellUnlitMat = LoadMaterialOrFallback(SpellUnlitAlphaMatPath, spriteLitMat);
 
         AnimatorController baseCtrl = BuildBaseBodyController();
@@ -118,7 +120,7 @@ public static class LumenDoubleAssetBuilder
             Dictionary<string, string> skinGuidMap = BuildSkinRelPathToGuidMap(skin);
             bodyOverrides[skin] = BuildSkinBodyClipsAndOverride(skin, baseCtrl, skinGuidMap);
             slashOverrides[skin] = BuildSkinSlashVfxClipsAndOverride(skin, slashVfxCtrl, skinGuidMap);
-            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spriteLitMat, spellAdditiveMat, spellUnlitMat, skinGuidMap);
+            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spellScreenMat, spellAdditiveMat, spellUnlitMat, skinGuidMap);
         }
 
         var profileEchoDash = BuildProfile("Profile_EchoDash", "echo_dash", "Echo of Swift Step", 150f, true, false, false, false,
@@ -146,11 +148,11 @@ public static class LumenDoubleAssetBuilder
             fireballTier: Player_Abilities.SpellTier.Upgraded, allowDive: true, diveTier: Player_Abilities.SpellTier.Upgraded,
             allowWail: true, wailTier: Player_Abilities.SpellTier.Upgraded, maxFocus: 2, vfxBundles["WindElfWendy"]);
 
-        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellUnlitMat, isEcho: false);
-        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellUnlitMat, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: false);
 
         WirePlayerAndMarrowDuelistPrefabs();
 
@@ -170,6 +172,7 @@ public static class LumenDoubleAssetBuilder
         public GameObject wailBurst;
         public GameObject focusBurst;
         public GameObject superDashBurst;
+        public GameObject superDashTrailEnd;
     }
 
     private static void EnsureDirectories()
@@ -404,7 +407,7 @@ public static class LumenDoubleAssetBuilder
         return ov;
     }
 
-    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material spriteLitMat, Material additiveMat, Material unlitMat, Dictionary<string, string> skinGuidMap)
+    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material screenMat, Material additiveMat, Material unlitMat, Dictionary<string, string> skinGuidMap)
     {
         string dir = $"{VfxPrefabRoot}/{skin}";
         Directory.CreateDirectory(dir);
@@ -415,27 +418,116 @@ public static class LumenDoubleAssetBuilder
             fireballProjectile = CreateBoltPrefab($"{dir}/FireballBolt.prefab", skin,
                 isVoid ? "Assets/Animations/Spells/eclipseLanceFlyLoop.anim" : "Assets/Animations/Spells/lumenBoltFly.anim",
                 isVoid ? "Spells Anim/012-ball-lv2.png" : "Spells Anim/002-ball.png",
-                spriteLitMat, skinGuidMap),
+                isVoid ? unlitMat : screenMat, skinGuidMap),
             fireballMuzzle = CreateClonedVfxPrefab($"{dir}/FireballMuzzle.prefab", skin,
                 isVoid ? "Assets/Animations/Spells/eclipseLanceMuzzle.anim" : "Assets/Animations/Spells/lumenBoltBlast.anim",
-                isVoid ? "Spells Anim/013-blast-lv2.png" : "Spells Anim/001-blast.png", 0.25f, unlitMat, skinGuidMap),
+                isVoid ? "Spells Anim/013-blast-lv2.png" : "Spells Anim/001-blast.png", 0.25f,
+                isVoid ? unlitMat : screenMat,
+                isVoid ? new Vector3(1.5f, 1.5f, 1f) : Vector3.one,
+                skinGuidMap),
             dashEffect = CreateClonedVfxPrefab($"{dir}/DashEffect.prefab", skin, "Assets/Animations/VFX/galeStepEffect.anim",
-                "Knight/082-dash-effect.png", 0.25f, unlitMat, skinGuidMap),
+                "Knight/082-dash-effect.png", 0.25f, unlitMat, new Vector3(-1.6f, 1.6f, 1f), skinGuidMap),
             shadowDashEffect = CreateClonedVfxPrefab($"{dir}/ShadowDashEffect.prefab", skin, "Assets/Animations/VFX/umbralVeilBurst.anim",
-                "Knight/122-shadow-dash-burst.png", 0.30f, unlitMat, skinGuidMap),
-            diveShockwave = CreateClonedVfxPrefab($"{dir}/DiveShockwave.prefab", skin,
-                isVoid ? "Assets/Animations/Spells/cataclysmBlast.anim" : "Assets/Animations/Spells/starfallBlast.anim",
-                "Spells Anim/008-quake-blast.png", 0.35f, additiveMat, skinGuidMap),
-            diveMegaWave = CreateClonedVfxPrefab($"{dir}/DiveMegaWave.prefab", skin, "Assets/Animations/Spells/cataclysmMega.anim",
-                "Spells Anim/015-quake-2-mega.png", 0.40f, additiveMat, skinGuidMap),
+                "Knight/122-shadow-dash-burst.png", 0.30f, unlitMat, new Vector3(1.92f, 1.92f, 1f), skinGuidMap),
+            diveShockwave = CreateDiveShockwavePrefab($"{dir}/DiveShockwave.prefab", skin, isVoid, screenMat, unlitMat, skinGuidMap),
+            diveMegaWave = CreateDiveMegaWavePrefab($"{dir}/DiveMegaWave.prefab", skin, unlitMat, skinGuidMap),
             wailBurst = CreateClonedVfxPrefab($"{dir}/WailBurst.prefab", skin,
                 isVoid ? "Assets/Animations/Spells/voidTempestBurst.anim" : "Assets/Animations/Spells/astralWailBurst.anim",
-                isVoid ? "Spells Anim/020-scream2.png" : "Spells Anim/018-scream1.png", 0.42f, unlitMat, skinGuidMap),
+                isVoid ? "Spells Anim/020-scream2.png" : "Spells Anim/018-scream1.png", 0.42f,
+                isVoid ? unlitMat : additiveMat,
+                isVoid ? new Vector3(2.48f, 2.34f, 1f) : new Vector3(1.86f, 2.29f, 1f),
+                skinGuidMap),
             focusBurst = CreateClonedVfxPrefab($"{dir}/FocusBurst.prefab", skin, "Assets/Animations/VFX/lumenMendBurstEffect.anim",
-                "Light Effects/005-burst-effect.png", 0.32f, additiveMat, skinGuidMap),
+                "Light Effects/005-burst-effect.png", 0.32f, screenMat, new Vector3(2.5f, 2.5f, 2.5f), skinGuidMap),
             superDashBurst = CreateClonedVfxPrefab($"{dir}/SuperDashBurst.prefab", skin, "Assets/Animations/VFX/astralSurgeBurst.anim",
-                "Knight/090-sd-fx-burst.png", 0.32f, unlitMat, skinGuidMap),
+                "Knight/090-sd-fx-burst.png", 0.32f, unlitMat, new Vector3(3f, 3f, 3f), skinGuidMap),
+            superDashTrailEnd = CreateClonedVfxPrefab($"{dir}/SuperDashTrailEnd.prefab", skin, "Assets/Animations/VFX/astralSurgeTrailEnd.anim",
+                "Knight/119-sd-trail.png", 0.30f, unlitMat, new Vector3(-1f, 1f, 1f), skinGuidMap),
         };
+    }
+
+    private static Sprite ExtractFirstSpriteFromClip(AnimationClip clip, string fallbackSheetPath)
+    {
+        if (clip != null)
+        {
+            foreach (EditorCurveBinding binding in AnimationUtility.GetObjectReferenceCurveBindings(clip))
+            {
+                if (binding.propertyName == "m_Sprite")
+                {
+                    ObjectReferenceKeyframe[] keys = AnimationUtility.GetObjectReferenceCurve(clip, binding);
+                    if (keys != null && keys.Length > 0 && keys[0].value is Sprite s) return s;
+                }
+            }
+        }
+        return !string.IsNullOrEmpty(fallbackSheetPath) ? LoadFirstSprite(fallbackSheetPath) : null;
+    }
+
+    private static GameObject CreateDiveShockwavePrefab(string prefabPath, string skin, bool isVoid, Material screenMat, Material unlitMat, Dictionary<string, string> skinGuidMap)
+    {
+        GameObject root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        root.AddComponent<PooledObject>();
+        AutoDestroyVFX adv = root.AddComponent<AutoDestroyVFX>();
+        SerializedObject so = new SerializedObject(adv);
+        so.FindProperty("autoDespawnAfterSeconds").floatValue = 0.45f;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        if (isVoid)
+        {
+            CreateShockwaveChild(root.transform, "Blast_VFX", new Vector3(0.085f, -0.8f, -0.0014f), new Vector3(2.88f, 3.29f, 1f),
+                screenMat, skin, "Assets/Animations/Spells/cataclysmBlast.anim", $"{AnimRoot}/{skin}/vfx_CataclysmBlast.anim",
+                $"{GraphicsRoot}/{skin}/Spells Anim/008-quake-blast.png", skinGuidMap);
+        }
+        else
+        {
+            CreateShockwaveChild(root.transform, "Blast_VFX", new Vector3(0.03f, -0.58f, -0.0014f), new Vector3(2.07f, 2.05f, 1f),
+                unlitMat, skin, "Assets/Animations/Spells/starfallBlast.anim", $"{AnimRoot}/{skin}/vfx_StarfallBlast.anim",
+                $"{GraphicsRoot}/{skin}/Spells Anim/008-quake-blast.png", skinGuidMap);
+            CreateShockwaveChild(root.transform, "Pillar_VFX", new Vector3(0f, -0.2f, -0.001f), new Vector3(2.6f, 2.6f, 1f),
+                screenMat, skin, "Assets/Animations/Spells/starfallPillar.anim", $"{AnimRoot}/{skin}/vfx_StarfallPillar.anim",
+                $"{GraphicsRoot}/{skin}/Spells Anim/008-quake-blast.png", skinGuidMap);
+        }
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        UnityEngine.Object.DestroyImmediate(root);
+        return saved;
+    }
+
+    private static GameObject CreateDiveMegaWavePrefab(string prefabPath, string skin, Material unlitMat, Dictionary<string, string> skinGuidMap)
+    {
+        GameObject root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        root.AddComponent<PooledObject>();
+        AutoDestroyVFX adv = root.AddComponent<AutoDestroyVFX>();
+        SerializedObject so = new SerializedObject(adv);
+        so.FindProperty("autoDespawnAfterSeconds").floatValue = 0.45f;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        CreateShockwaveChild(root.transform, "Mega_VFX", new Vector3(0f, -0.55f, -0.0014f), new Vector3(1.6f, 2.02f, 1f),
+            unlitMat, skin, "Assets/Animations/Spells/cataclysmMega.anim", $"{AnimRoot}/{skin}/vfx_CataclysmMega.anim",
+            $"{GraphicsRoot}/{skin}/Spells Anim/015-quake-2-mega.png", skinGuidMap);
+        CreateShockwaveChild(root.transform, "Pillar_VFX", new Vector3(-0.14f, -4.27f, -0.0005f), new Vector3(1.29f, 2.47f, 1f),
+            unlitMat, skin, "Assets/Animations/Spells/cataclysmPillar.anim", $"{AnimRoot}/{skin}/vfx_CataclysmPillar.anim",
+            $"{GraphicsRoot}/{skin}/Spells Anim/015-quake-2-mega.png", skinGuidMap);
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        UnityEngine.Object.DestroyImmediate(root);
+        return saved;
+    }
+
+    private static void CreateShockwaveChild(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat, string skin, string sourceAnim, string destAnim, string fallbackSheet, Dictionary<string, string> skinGuidMap)
+    {
+        AnimationClip clip = CloneClipForSkin(sourceAnim, destAnim, skinGuidMap);
+        AnimatorController ctrl = CreateSingleClipController(destAnim.Replace(".anim", ".controller"), clip);
+        GameObject child = new GameObject(name);
+        child.transform.SetParent(parent, false);
+        child.transform.localPosition = localPos;
+        child.transform.localScale = localScale;
+        SpriteRenderer sr = child.AddComponent<SpriteRenderer>();
+        sr.sharedMaterial = mat;
+        sr.sortingLayerName = "Gameplay";
+        sr.sortingOrder = 0;
+        sr.sprite = ExtractFirstSpriteFromClip(clip, fallbackSheet);
+        Animator anim = child.AddComponent<Animator>();
+        anim.runtimeAnimatorController = ctrl;
     }
 
     private static GameObject CreateBoltPrefab(string prefabPath, string skin, string sourceAnim, string fallbackSheet, Material mat, Dictionary<string, string> skinGuidMap)
@@ -475,20 +567,19 @@ public static class LumenDoubleAssetBuilder
         return saved;
     }
 
-    private static GameObject CreateClonedVfxPrefab(string prefabPath, string skin, string sourceAnim, string fallbackSheet, float lifetime, Material mat, Dictionary<string, string> skinGuidMap)
+    private static GameObject CreateClonedVfxPrefab(string prefabPath, string skin, string sourceAnim, string fallbackSheet, float lifetime, Material mat, Vector3 localScale, Dictionary<string, string> skinGuidMap)
     {
         string clipPath = $"{AnimRoot}/{skin}/vfx_{Path.GetFileNameWithoutExtension(prefabPath)}.anim";
-        AnimationClip clip = File.Exists(sourceAnim)
-            ? CloneClipForSkin(sourceAnim, clipPath, skinGuidMap)
-            : null;
+        AnimationClip clip = CloneClipForSkin(sourceAnim, clipPath, skinGuidMap);
         AnimatorController ctrl = CreateSingleClipController(prefabPath.Replace(".prefab", ".controller"), clip);
 
         GameObject go = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        go.transform.localScale = localScale;
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sharedMaterial = mat;
         sr.sortingLayerName = "Gameplay";
         sr.sortingOrder = 0;
-        sr.sprite = LoadFirstSprite($"{GraphicsRoot}/{skin}/{fallbackSheet}");
+        sr.sprite = ExtractFirstSpriteFromClip(clip, $"{GraphicsRoot}/{skin}/{fallbackSheet}");
 
         Animator anim = go.AddComponent<Animator>();
         anim.runtimeAnimatorController = ctrl;
@@ -565,12 +656,14 @@ public static class LumenDoubleAssetBuilder
         p.fireballProjectilePrefab = vfx.fireballProjectile;
         p.fireballMuzzlePrefab = vfx.fireballMuzzle;
         p.dashEffectPrefab = vfx.dashEffect;
+        p.dashPuffPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/GaleStepPuff_VFX.prefab");
         p.shadowDashEffectPrefab = vfx.shadowDashEffect;
         p.diveShockwavePrefab = vfx.diveShockwave;
         p.diveMegaWavePrefab = vfx.diveMegaWave;
         p.wailBurstPrefab = vfx.wailBurst;
         p.focusBurstPrefab = vfx.focusBurst;
         p.superDashBurstPrefab = vfx.superDashBurst;
+        p.superDashTrailEndPrefab = vfx.superDashTrailEnd;
 
         p.slashCue = LoadCue("Assets/Audio/SFX/Combat/Slash_Swing_01.ogg", 0.9f, true);
         p.dashCue = LoadCue("Assets/Audio/SFX/Player/Player_Dash.ogg", 0.9f, true);
@@ -605,7 +698,7 @@ public static class LumenDoubleAssetBuilder
         };
     }
 
-    private static GameObject CreateChildVfxObject(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat, string sourceAnim, string skin, Dictionary<string, string> skinGuidMap, string fallbackSheet)
+    private static GameObject CreateChildVfxObject(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat, string sourceAnim, string skin, Dictionary<string, string> skinGuidMap, string fallbackSheet, Color? tint = null)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -616,22 +709,94 @@ public static class LumenDoubleAssetBuilder
         sr.sharedMaterial = mat;
         sr.sortingLayerName = "Gameplay";
         sr.sortingOrder = 0;
-        if (!string.IsNullOrEmpty(fallbackSheet))
-        {
-            sr.sprite = LoadFirstSprite($"{GraphicsRoot}/{skin}/{fallbackSheet}");
-        }
+        if (tint.HasValue) sr.color = tint.Value;
 
         if (!string.IsNullOrEmpty(sourceAnim) && File.Exists(sourceAnim))
         {
             string clipPath = $"{AnimRoot}/{skin}/child_{name}.anim";
             AnimationClip clip = CloneClipForSkin(sourceAnim, clipPath, skinGuidMap);
+            sr.sprite = ExtractFirstSpriteFromClip(clip, !string.IsNullOrEmpty(fallbackSheet) ? $"{GraphicsRoot}/{skin}/{fallbackSheet}" : null);
             AnimatorController ctrl = CreateSingleClipController($"{AnimRoot}/{skin}/child_{name}.controller", clip);
             Animator anim = go.AddComponent<Animator>();
             anim.runtimeAnimatorController = ctrl;
         }
+        else if (!string.IsNullOrEmpty(fallbackSheet))
+        {
+            sr.sprite = LoadFirstSprite($"{GraphicsRoot}/{skin}/{fallbackSheet}");
+        }
 
         go.SetActive(false);
         return go;
+    }
+
+    private static GameObject CreateTempestWhirlChild(Transform parent, string skin, Material unlitMat, Dictionary<string, string> skinGuidMap)
+    {
+        GameObject go = new GameObject("TempestWhirl_VFX");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(-0.258f, 0.028f, -0.0013f);
+        go.transform.localScale = new Vector3(1.4403f, 1.9107f, 1f);
+
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sharedMaterial = unlitMat;
+        sr.sortingLayerName = "Gameplay";
+        sr.sortingOrder = 0;
+
+        AnimationClip loopClip = CloneClipForSkin("Assets/Animations/VFX/tempestWhirlVfx.anim", $"{AnimRoot}/{skin}/child_TempestWhirl_VFX.anim", skinGuidMap);
+        AnimationClip endClip = CloneClipForSkin("Assets/Animations/VFX/tempestWhirlVfxEnd.anim", $"{AnimRoot}/{skin}/child_TempestWhirl_End_VFX.anim", skinGuidMap);
+        sr.sprite = ExtractFirstSpriteFromClip(loopClip, $"{GraphicsRoot}/{skin}/Knight/127-cyclone-effect.png");
+
+        string ctrlPath = $"{AnimRoot}/{skin}/child_TempestWhirl_VFX.controller";
+        AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+        ctrl.AddParameter("ending", AnimatorControllerParameterType.Bool);
+        AnimatorState playSt = ctrl.layers[0].stateMachine.AddState("Play");
+        playSt.motion = loopClip;
+        AnimatorState endSt = ctrl.layers[0].stateMachine.AddState("End");
+        endSt.motion = endClip;
+        ctrl.layers[0].stateMachine.defaultState = playSt;
+
+        AnimatorStateTransition toEnd = playSt.AddTransition(endSt);
+        toEnd.hasExitTime = false;
+        toEnd.duration = 0f;
+        toEnd.AddCondition(AnimatorConditionMode.If, 0f, "ending");
+
+        AnimatorStateTransition toPlay = endSt.AddTransition(playSt);
+        toPlay.hasExitTime = false;
+        toPlay.duration = 0f;
+        toPlay.AddCondition(AnimatorConditionMode.IfNot, 0f, "ending");
+        EditorUtility.SetDirty(ctrl);
+
+        Animator anim = go.AddComponent<Animator>();
+        anim.runtimeAnimatorController = ctrl;
+        go.SetActive(false);
+        return go;
+    }
+
+    private static ParticleSystem CloneUmbralVeilParticlesFromPlayer(Transform parent)
+    {
+        GameObject playerRoot = PrefabUtility.LoadPrefabContents("Assets/Prefabs/Player.prefab");
+        if (playerRoot == null) return null;
+        try
+        {
+            Transform src = playerRoot.transform.Find("VFX/UmbralVeil_Particles");
+            if (src == null) return null;
+            GameObject copy = UnityEngine.Object.Instantiate(src.gameObject, parent, false);
+            copy.name = "UmbralVeil_Particles";
+            copy.transform.localPosition = src.localPosition;
+            copy.transform.localRotation = src.localRotation;
+            copy.transform.localScale = src.localScale;
+            ParticleSystemRenderer psr = copy.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.sortingLayerName = "Gameplay";
+                psr.sortingOrder = 0;
+            }
+            copy.SetActive(false);
+            return copy.GetComponent<ParticleSystem>();
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(playerRoot);
+        }
     }
 
     private static void BuildBossPrefab(
@@ -642,6 +807,8 @@ public static class LumenDoubleAssetBuilder
         AnimatorOverrideController slashOverride,
         Material playerFlashMat,
         Material whiteFlashMat,
+        Material screenMat,
+        Material additiveMat,
         Material unlitMat,
         bool isEcho)
     {
@@ -719,9 +886,9 @@ public static class LumenDoubleAssetBuilder
 
         Transform fireballOrigin = new GameObject("FireballOrigin").transform;
         fireballOrigin.SetParent(root.transform, false);
-        fireballOrigin.localPosition = new Vector3(-1.13f, 0f, -0.02f);
+        fireballOrigin.localPosition = new Vector3(-2.0f, -0.2f, 0f);
 
-        // Exact Player.prefab child VFX transforms & scales
+        // Exact Player.prefab child VFX transforms, materials, alphas & scales
         GameObject slashVfxGo = new GameObject("Slash_VFX");
         slashVfxGo.transform.SetParent(root.transform, false);
         slashVfxGo.transform.localPosition = new Vector3(0f, 0f, -0.001f);
@@ -736,20 +903,24 @@ public static class LumenDoubleAssetBuilder
 
         GameObject galeRendVfx = CreateChildVfxObject(root.transform, "GaleRend_VFX", new Vector3(-0.724f, 0.246f, -0.001f), new Vector3(1.3162f, 1.3162f, 1f), unlitMat, "Assets/Animations/VFX/galeRendVfx.anim", skin, skinGuidMap, "Knight/151-na-dash-slash-effect.png");
         GameObject sunderSlashVfx = CreateChildVfxObject(root.transform, "SunderSlash_VFX", new Vector3(-0.426f, 0.668f, -0.001f), new Vector3(1.3162f, 1.3162f, 1f), unlitMat, "Assets/Animations/VFX/sunderSlashVfx.anim", skin, skinGuidMap, "Knight/104-na-big-slash-effect.png");
-        GameObject tempestWhirlVfx = CreateChildVfxObject(root.transform, "TempestWhirl_VFX", new Vector3(-0.258f, 0.028f, -0.0013f), new Vector3(1.4403f, 1.9107f, 1f), unlitMat, "Assets/Animations/VFX/tempestWhirlVfx.anim", skin, skinGuidMap, "Knight/127-cyclone-effect.png");
+        GameObject tempestWhirlVfx = CreateTempestWhirlChild(root.transform, skin, unlitMat, skinGuidMap);
         GameObject bladeArtChargeVfx = CreateChildVfxObject(root.transform, "BladeArt_Charge_VFX", new Vector3(0.002f, 0.656f, -0.001f), new Vector3(1.5044f, 1.5044f, 1f), unlitMat, "Assets/Animations/VFX/bladeArtCharge.anim", skin, skinGuidMap, "Knight/106-na-charged-effect.png");
-        GameObject diveChargeVfx = CreateChildVfxObject(root.transform, "Dive_Charge_VFX", new Vector3(-0.36f, -0.21f, -0.0013f), new Vector3(3f, 3f, 1f), unlitMat, "Assets/Animations/Spells/starfallCharge.anim", skin, skinGuidMap, "Spells Anim/010-quake-charge.png");
+        GameObject bladeArtReadyVfx = CreateChildVfxObject(root.transform, "BladeArt_Ready_VFX", new Vector3(-0.031f, -0.241f, -0.001f), new Vector3(1.5044f, 1.5044f, 1f), unlitMat, "Assets/Animations/VFX/bladeArtReady.anim", skin, skinGuidMap, null, new Color(1f, 1f, 1f, 0.791f));
+        GameObject bladeArtFlashVfx = CreateChildVfxObject(root.transform, "BladeArt_Flash_VFX", new Vector3(0.705f, -0.101f, -0.02f), new Vector3(8.8426f, 8.8425f, 1f), screenMat, "Assets/Animations/VFX/bladeArtSharpFlash.anim", skin, skinGuidMap, null);
+        GameObject diveChargeVfx = CreateChildVfxObject(root.transform, "Dive_Charge_VFX", new Vector3(-0.36f, -0.21f, -0.0013f), new Vector3(3f, 3f, 1f), screenMat, "Assets/Animations/Spells/starfallCharge.anim", skin, skinGuidMap, "Spells Anim/010-quake-charge.png", new Color(1f, 1f, 1f, 0.728f));
         bool isVoid = skin == "WindElfWendy";
         GameObject diveTrailVfx = CreateChildVfxObject(root.transform, "Dive_Trail_VFX",
             isVoid ? new Vector3(0.09f, 1.65f, -0.001f) : new Vector3(0.05f, 0.85f, -0.0013f),
             isVoid ? new Vector3(1.45f, 1.45f, 1f) : new Vector3(1.2f, 1.7f, 1f),
-            unlitMat,
+            isVoid ? unlitMat : screenMat,
             isVoid ? "Assets/Animations/Spells/cataclysmTrail.anim" : "Assets/Animations/Spells/starfallTrail.anim",
-            skin, skinGuidMap, isVoid ? "Spells Anim/017-quake-2-trail.png" : "Spells Anim/011-quake-dash.png");
-        GameObject focusChargeObj = CreateChildVfxObject(root.transform, "Focus_Charge", new Vector3(0f, 0.3f, -0.0001f), new Vector3(1.25f, 1.25f, 1.25f), unlitMat, "Assets/Animations/VFX/lumenMendChargeEffect.anim", skin, skinGuidMap, "Light Effects/003-focus-effect.png");
+            skin, skinGuidMap, isVoid ? "Spells Anim/017-quake-2-trail.png" : "Spells Anim/011-quake-dash.png",
+            isVoid ? Color.white : new Color(1f, 1f, 1f, 0.716f));
+        GameObject focusChargeObj = CreateChildVfxObject(root.transform, "Focus_Charge", new Vector3(0f, 0.3f, -0.0001f), new Vector3(1.25f, 1.25f, 1.25f), screenMat, "Assets/Animations/VFX/lumenMendChargeEffect.anim", skin, skinGuidMap, "Light Effects/003-focus-effect.png");
         GameObject sdChargeObj = CreateChildVfxObject(root.transform, "SD_Charge", new Vector3(-0.25f, 0.85f, 0.0001f), new Vector3(2f, 2f, 2f), unlitMat, "Assets/Animations/VFX/astralSurgeFxCharge.anim", skin, skinGuidMap, "Knight/087-sd-fx-charge.png");
         GameObject sdTrailObj = CreateChildVfxObject(root.transform, "SD_Trail", new Vector3(0f, -0.25f, -0.0001f), new Vector3(-1f, 1f, 1f), unlitMat, "Assets/Animations/VFX/astralSurgeTrail.anim", skin, skinGuidMap, "Knight/119-sd-trail.png");
-        GameObject wingsObj = CreateChildVfxObject(root.transform, "DoubleJump_Wings", new Vector3(0f, 0f, 0.0001f), Vector3.one, unlitMat, "Assets/Animations/VFX/seraphWings.anim", skin, skinGuidMap, "Knight/100-double-jump-wings-2.png");
+        GameObject wingsObj = CreateChildVfxObject(root.transform, "DoubleJump_Wings", new Vector3(0f, 0f, 0.0001f), Vector3.one, additiveMat, "Assets/Animations/VFX/seraphWings.anim", skin, skinGuidMap, "Knight/100-double-jump-wings-2.png");
+        ParticleSystem umbralVeilPs = CloneUmbralVeilParticlesFromPlayer(root.transform);
 
         EchoChallengeInteractable echoInteractable = null;
         if (isEcho)
@@ -807,9 +978,12 @@ public static class LumenDoubleAssetBuilder
         bso.FindProperty("superDashChargeObj").objectReferenceValue = sdChargeObj;
         bso.FindProperty("superDashTrailObj").objectReferenceValue = sdTrailObj;
         bso.FindProperty("nailArtChargeObj").objectReferenceValue = bladeArtChargeVfx;
+        bso.FindProperty("bladeArtReadyObj").objectReferenceValue = bladeArtReadyVfx;
+        bso.FindProperty("bladeArtFlashObj").objectReferenceValue = bladeArtFlashVfx;
         bso.FindProperty("galeRendVfxObj").objectReferenceValue = galeRendVfx;
         bso.FindProperty("sunderSlashVfxObj").objectReferenceValue = sunderSlashVfx;
         bso.FindProperty("tempestWhirlVfxObj").objectReferenceValue = tempestWhirlVfx;
+        bso.FindProperty("umbralVeilParticles").objectReferenceValue = umbralVeilPs;
 
         bso.FindProperty("hurtCrackVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HurtCrack_VFX.prefab");
         bso.FindProperty("hurtGhostDarkVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HurtGhostDark_VFX.prefab");

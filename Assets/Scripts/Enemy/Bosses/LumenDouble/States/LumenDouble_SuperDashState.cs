@@ -77,7 +77,7 @@ public class LumenDouble_SuperDashState : EnemyState
                 boss.PlayCue(p.superDashBurstCue);
                 if (p.superDashBurstPrefab != null)
                 {
-                    boss.SpawnPooledVfx(p.superDashBurstPrefab, boss.transform.position, true, -0.02f);
+                    boss.SpawnDirectionalVfx(p.superDashBurstPrefab, new Vector3(0f, 0f, -0.0005f));
                 }
             }
         }
@@ -96,6 +96,10 @@ public class LumenDouble_SuperDashState : EnemyState
                 if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(false);
                 boss.SuperDashHitbox?.Deactivate();
                 if (rb != null) rb.linearVelocity = Vector2.zero;
+                if (p != null && p.superDashTrailEndPrefab != null)
+                {
+                    boss.SpawnDirectionalVfx(p.superDashTrailEndPrefab, new Vector3(0f, 0f, -0.0001f));
+                }
             }
         }
         else if (phase == Phase.End && elapsed >= 0.25f)

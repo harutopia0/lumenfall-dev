@@ -69,7 +69,12 @@ public class LumenDouble_SlashState : EnemyState
     {
         boss.SetAnimBoolSafe(activeBool, false);
         activeHitbox?.Deactivate();
-        if (boss.SlashVfxAnim != null) boss.SlashVfxAnim.gameObject.SetActive(false);
+        if (boss.SlashVfxAnim != null)
+        {
+            boss.SlashVfxAnim.transform.localPosition = new Vector3(0f, 0f, -0.001f);
+            boss.SlashVfxAnim.transform.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+            boss.SlashVfxAnim.gameObject.SetActive(false);
+        }
         base.Exit();
     }
 
@@ -85,6 +90,27 @@ public class LumenDouble_SlashState : EnemyState
             activeHitbox?.Activate(dmg);
             if (boss.SlashVfxAnim != null)
             {
+                Transform vfxT = boss.SlashVfxAnim.transform;
+                switch (variant)
+                {
+                    case SlashVariant.Up:
+                        vfxT.localPosition = new Vector3(0f, 2.5f, -0.001f);
+                        vfxT.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+                        break;
+                    case SlashVariant.Down:
+                        vfxT.localPosition = new Vector3(0f, -3.0f, -0.001f);
+                        vfxT.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+                        break;
+                    case SlashVariant.Wall:
+                        vfxT.localPosition = new Vector3(2.0f, -0.25f, -0.001f);
+                        vfxT.localScale = new Vector3(-1.25f, 1.25f, 1.25f);
+                        break;
+                    case SlashVariant.Side:
+                    default:
+                        vfxT.localPosition = new Vector3(-2.0f, -0.25f, -0.001f);
+                        vfxT.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+                        break;
+                }
                 boss.SlashVfxAnim.gameObject.SetActive(true);
                 boss.SlashVfxAnim.Play(activeBool, 0, 0f);
             }

@@ -68,12 +68,14 @@ public class LumenDoubleProfileSO : ScriptableObject
     public GameObject fireballProjectilePrefab;
     public GameObject fireballMuzzlePrefab;
     public GameObject dashEffectPrefab;
+    public GameObject dashPuffPrefab;
     public GameObject shadowDashEffectPrefab;
     public GameObject diveShockwavePrefab;
     public GameObject diveMegaWavePrefab;
     public GameObject wailBurstPrefab;
     public GameObject focusBurstPrefab;
     public GameObject superDashBurstPrefab;
+    public GameObject superDashTrailEndPrefab;
 
     [Header("Audio Cues")]
     public SoundCue slashCue;

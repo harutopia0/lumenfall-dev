@@ -326,7 +326,7 @@ namespace Lumenfall.Tests.PlayMode
             boss.StateMachine.ChangeState(boss.NeutralState);
             yield return null;
 
-            // FireballBolt flies toward & hits Player in right facing (test before melee recoil)
+            // FireballBolt flies toward & hits Player in right facing AND matches LumenBolt_Projectile scale sign (+X Right, -X Left)
             player.health.ResetToFullForNewSession();
             if (player.rb != null) player.rb.linearVelocity = Vector2.zero;
             boss.FaceDirection(1);
@@ -335,8 +335,48 @@ namespace Lumenfall.Tests.PlayMode
             player.transform.position = boss.FireballOrigin.position + new Vector3(1.5f, 0f, 0f);
             Physics2D.SyncTransforms();
             bolt.Launch(1, 1f);
+            Assert.Greater(bolt.transform.localScale.x, 0f, "Right-flying FireballBolt must have positive localScale.x (matching LumenBolt_Projectile)");
             yield return new WaitForSeconds(0.15f);
             Assert.Less(player.health.CurrentMasks, player.health.MaxMasks, "FireballBolt must hit Player when fired forward");
+
+            // Left-flying FireballBolt must have negative localScale.x
+            GameObject boltLeftGo = PoolManager.Instance.Spawn(boss.Profile.fireballProjectilePrefab, boss.FireballOrigin.position + new Vector3(-3f, 3f, 0f), Quaternion.identity);
+            var boltLeft = boltLeftGo.GetComponent<LumenDouble_BoltProjectile>();
+            boltLeft.Launch(-1, 1f);
+            Assert.Less(boltLeft.transform.localScale.x, 0f, "Left-flying FireballBolt must have negative localScale.x");
+
+            // Slash_VFX anchors to Player-matched localPositions (Side: -2, -0.25 | Up: 0, 2.5 | Down: 0, -3.0)
+            boss.SlashState.Prepare(LumenDouble_SlashState.SlashVariant.Side);
+            boss.StateMachine.ChangeState(boss.SlashState);
+            yield return new WaitForSeconds(0.08f);
+            Assert.AreEqual(-2.0f, boss.SlashVfxAnim.transform.localPosition.x, 0.05f, "Side Slash_VFX must anchor at local x = -2.0");
+            Assert.AreEqual(-0.25f, boss.SlashVfxAnim.transform.localPosition.y, 0.05f, "Side Slash_VFX must anchor at local y = -0.25");
+            boss.SlashState.Prepare(LumenDouble_SlashState.SlashVariant.Up);
+            boss.StateMachine.ChangeState(boss.SlashState);
+            yield return new WaitForSeconds(0.08f);
+            Assert.AreEqual(2.5f, boss.SlashVfxAnim.transform.localPosition.y, 0.05f, "Up Slash_VFX must anchor at local y = 2.5");
+            boss.StateMachine.ChangeState(boss.NeutralState);
+            yield return null;
+
+            // DashState faces Player BEFORE spawning DashEffect with Y-rotation 180 when facing Right
+            boss.FaceDirection(-1);
+            player.transform.position = boss.transform.position + new Vector3(6f, 0f, 0f);
+            boss.StateMachine.ChangeState(boss.DashState);
+            yield return null;
+            Assert.AreEqual(1, boss.facingDir, "DashState must face Player before spawning DashEffect");
+            AutoDestroyVFX[] dashEffects = Object.FindObjectsByType<AutoDestroyVFX>(FindObjectsInactive.Exclude);
+            bool foundRightRotatedDash = false;
+            foreach (AutoDestroyVFX adv in dashEffects)
+            {
+                if (adv.name.Contains("DashEffect") && Mathf.Abs(Mathf.DeltaAngle(adv.transform.eulerAngles.y, 180f)) < 5f)
+                {
+                    foundRightRotatedDash = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(foundRightRotatedDash, "Right-facing DashEffect must use Y-rotation 180 (matching Player_VFX.SpawnDirectionalVfx)");
+            boss.StateMachine.ChangeState(boss.NeutralState);
+            yield return null;
 
             // Forward SideSlashHitbox hits Player in BOTH Left (-1) and Right (+1) facing
             player.health.ResetToFullForNewSession();

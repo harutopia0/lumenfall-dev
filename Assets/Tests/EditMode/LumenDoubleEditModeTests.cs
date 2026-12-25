@@ -89,6 +89,20 @@ namespace Lumenfall.Tests.EditMode
                 Assert.IsNotNull(bossSo.FindProperty("hurtCrackVfxPrefab").objectReferenceValue, $"{path} missing hurtCrackVfxPrefab");
                 Assert.IsNotNull(bossSo.FindProperty("hurtGhostDarkVfxPrefab").objectReferenceValue, $"{path} missing hurtGhostDarkVfxPrefab");
                 Assert.IsNotNull(bossSo.FindProperty("deathCrackVfxPrefab").objectReferenceValue, $"{path} missing deathCrackVfxPrefab");
+                Assert.IsNotNull(boss.BladeArtReadyObj, $"{path} missing BladeArt_Ready_VFX");
+                Assert.IsNotNull(boss.BladeArtFlashObj, $"{path} missing BladeArt_Flash_VFX");
+                Assert.AreEqual("Spell_Screen_Mat", boss.FocusChargeObj.GetComponent<SpriteRenderer>().sharedMaterial.name, $"{path} Focus_Charge must use Spell_Screen_Mat");
+                Assert.AreEqual("Spell_Screen_Mat", boss.DiveChargeObj.GetComponent<SpriteRenderer>().sharedMaterial.name, $"{path} Dive_Charge_VFX must use Spell_Screen_Mat");
+                Assert.AreEqual("Spell_Additive_Mat", boss.WingsVfxAnim.GetComponent<SpriteRenderer>().sharedMaterial.name, $"{path} DoubleJump_Wings must use Spell_Additive_Mat");
+                Assert.AreEqual("Spell_Screen_Mat", boss.BladeArtFlashObj.GetComponent<SpriteRenderer>().sharedMaterial.name, $"{path} BladeArt_Flash_VFX must use Spell_Screen_Mat");
+                if (path.Contains("Finale"))
+                {
+                    Assert.AreEqual("Spell_UnlitAlpha_Mat", boss.DiveTrailObj.GetComponent<SpriteRenderer>().sharedMaterial.name);
+                }
+                else
+                {
+                    Assert.AreEqual("Spell_Screen_Mat", boss.DiveTrailObj.GetComponent<SpriteRenderer>().sharedMaterial.name);
+                }
 
                 Enemy_Audio ea = prefab.GetComponent<Enemy_Audio>();
                 Assert.IsNotNull(ea, $"{path} missing Enemy_Audio");
@@ -183,10 +197,10 @@ namespace Lumenfall.Tests.EditMode
         }
 
         [Test]
-        public void All45LumenDoubleVfxPrefabs_HavePooledObject_GameplayOrder0_AndValidMaterial()
+        public void All50LumenDoubleVfxPrefabs_HavePooledObject_GameplayOrder0_AndExactPlayerMaterials()
         {
             string[] guids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/VFX/LumenDouble" });
-            Assert.AreEqual(45, guids.Length, "Expected 9 pooled VFX/projectile prefabs per 5 skins = 45 prefabs.");
+            Assert.AreEqual(50, guids.Length, "Expected 10 pooled VFX/projectile prefabs per 5 skins = 50 prefabs.");
 
             foreach (string g in guids)
             {
@@ -194,19 +208,58 @@ namespace Lumenfall.Tests.EditMode
                 GameObject p = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 Assert.IsNotNull(p);
                 Assert.IsNotNull(p.GetComponent<PooledObject>(), $"Missing PooledObject on {path}");
-                SpriteRenderer sr = p.GetComponentInChildren<SpriteRenderer>(true);
-                Assert.IsNotNull(sr, $"Missing SpriteRenderer on {path}");
-                Assert.AreEqual("Gameplay", sr.sortingLayerName, $"Wrong sorting layer on {path}");
-                Assert.AreEqual(0, sr.sortingOrder, $"Non-zero sorting order on {path}");
-                Assert.IsNotNull(sr.sharedMaterial, $"Null material on {path}");
-                Assert.IsNotNull(sr.sprite, $"Null initial sprite on {path}");
-
-                Animator vfxAnim = p.GetComponentInChildren<Animator>(true);
-                if (vfxAnim != null && vfxAnim.runtimeAnimatorController != null)
+                SpriteRenderer[] srs = p.GetComponentsInChildren<SpriteRenderer>(true);
+                Assert.GreaterOrEqual(srs.Length, 1, $"Missing SpriteRenderer on {path}");
+                foreach (SpriteRenderer sr in srs)
                 {
-                    foreach (AnimationClip c in vfxAnim.runtimeAnimatorController.animationClips)
+                    Assert.AreEqual("Gameplay", sr.sortingLayerName, $"Wrong sorting layer on {path} -> {sr.name}");
+                    Assert.AreEqual(0, sr.sortingOrder, $"Non-zero sorting order on {path} -> {sr.name}");
+                    Assert.IsNotNull(sr.sharedMaterial, $"Null material on {path} -> {sr.name}");
+                    Assert.IsNotNull(sr.sprite, $"Null initial sprite on {path} -> {sr.name}");
+                }
+
+                bool isFinale = path.Contains("/WindElfWendy/");
+                if (path.EndsWith("/FocusBurst.prefab"))
+                {
+                    Assert.AreEqual("Spell_Screen_Mat", srs[0].sharedMaterial.name);
+                    Assert.AreEqual(2.5f, p.transform.localScale.x, 0.01f);
+                }
+                else if (path.EndsWith("/DashEffect.prefab"))
+                {
+                    Assert.AreEqual(-1.6f, p.transform.localScale.x, 0.01f);
+                }
+                else if (path.EndsWith("/FireballBolt.prefab") || path.EndsWith("/FireballMuzzle.prefab"))
+                {
+                    Assert.AreEqual(isFinale ? "Spell_UnlitAlpha_Mat" : "Spell_Screen_Mat", srs[0].sharedMaterial.name);
+                }
+                else if (path.EndsWith("/WailBurst.prefab"))
+                {
+                    Assert.AreEqual(isFinale ? "Spell_UnlitAlpha_Mat" : "Spell_Additive_Mat", srs[0].sharedMaterial.name);
+                }
+                else if (path.EndsWith("/DiveShockwave.prefab"))
+                {
+                    if (!isFinale)
                     {
-                        Assert.IsNotNull(c, $"Null AnimationClip on VFX prefab {path}");
+                        Transform pillar = p.transform.Find("Pillar_VFX");
+                        Assert.IsNotNull(pillar, $"T1 DiveShockwave missing Pillar_VFX: {path}");
+                        Assert.AreEqual("Spell_Screen_Mat", pillar.GetComponent<SpriteRenderer>().sharedMaterial.name);
+                    }
+                    else
+                    {
+                        Transform blast = p.transform.Find("Blast_VFX");
+                        Assert.IsNotNull(blast, $"T2 DiveShockwave missing Blast_VFX: {path}");
+                        Assert.AreEqual("Spell_Screen_Mat", blast.GetComponent<SpriteRenderer>().sharedMaterial.name);
+                    }
+                }
+
+                foreach (Animator vfxAnim in p.GetComponentsInChildren<Animator>(true))
+                {
+                    if (vfxAnim.runtimeAnimatorController != null)
+                    {
+                        foreach (AnimationClip c in vfxAnim.runtimeAnimatorController.animationClips)
+                        {
+                            Assert.IsNotNull(c, $"Null AnimationClip on VFX prefab {path}");
+                        }
                     }
                 }
             }

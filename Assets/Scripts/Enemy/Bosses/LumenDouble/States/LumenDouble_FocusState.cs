@@ -65,7 +65,7 @@ public class LumenDouble_FocusState : EnemyState
 
             if (p != null && p.focusBurstPrefab != null)
             {
-                boss.SpawnPooledVfx(p.focusBurstPrefab, boss.transform.position, false, -0.02f);
+                boss.SpawnDirectionalVfx(p.focusBurstPrefab, new Vector3(0f, 1.0f, -0.0001f));
             }
         }
         else if (phase == Phase.Complete && elapsed >= 0.30f)

@@ -16,6 +16,7 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
     private Rigidbody2D rb;
     private Collider2D col;
     private SpriteRenderer sr;
+    private Vector3 initialLocalScale = Vector3.one;
     private float lifetimeTimer;
     private int moveDir = 1;
     private bool hasImpacted;
@@ -25,6 +26,7 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<Collider2D>();
         sr = GetComponentInChildren<SpriteRenderer>();
+        initialLocalScale = transform.localScale;
 
         if (rb != null)
         {
@@ -55,8 +57,9 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
         lifetimeTimer = maxLifetime;
         hasImpacted = false;
 
-        // 002-ball & 012-ball-lv2 face LEFT (-X) natively: flipX when moving RIGHT (+X)
-        if (sr != null) sr.flipX = moveDir > 0;
+        // 002-ball & 012-ball-lv2 face RIGHT (+X) natively, matching LumenBolt_Projectile.Initialize
+        if (sr != null) sr.flipX = false;
+        transform.localScale = new Vector3(moveDir * Mathf.Abs(initialLocalScale.x), initialLocalScale.y, initialLocalScale.z);
         if (rb != null) rb.linearVelocity = new Vector2(moveDir * speed, 0f);
     }
 
@@ -64,6 +67,8 @@ public class LumenDouble_BoltProjectile : MonoBehaviour, IPoolable
     {
         lifetimeTimer = maxLifetime;
         hasImpacted = false;
+        transform.localScale = initialLocalScale;
+        if (sr != null) sr.flipX = false;
         if (col != null) col.enabled = true;
     }
 

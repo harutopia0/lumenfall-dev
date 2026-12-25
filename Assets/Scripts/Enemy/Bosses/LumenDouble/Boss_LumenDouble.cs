@@ -43,9 +43,12 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private GameObject superDashChargeObj;
     [SerializeField] private GameObject superDashTrailObj;
     [SerializeField] private GameObject nailArtChargeObj;
+    [SerializeField] private GameObject bladeArtReadyObj;
+    [SerializeField] private GameObject bladeArtFlashObj;
     [SerializeField] private GameObject galeRendVfxObj;
     [SerializeField] private GameObject sunderSlashVfxObj;
     [SerializeField] private GameObject tempestWhirlVfxObj;
+    [SerializeField] private ParticleSystem umbralVeilParticles;
 
     [Header("Hurt & Death VFX (Pooled)")]
     [SerializeField] private GameObject hurtCrackVfxPrefab;
@@ -89,10 +92,15 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public GameObject SuperDashChargeObj => superDashChargeObj;
     public GameObject SuperDashTrailObj => superDashTrailObj;
     public GameObject NailArtChargeObj => nailArtChargeObj;
+    public GameObject BladeArtReadyObj => bladeArtReadyObj;
+    public GameObject BladeArtFlashObj => bladeArtFlashObj;
     public GameObject GaleRendVfxObj => galeRendVfxObj;
     public GameObject SunderSlashVfxObj => sunderSlashVfxObj;
     public GameObject TempestWhirlVfxObj => tempestWhirlVfxObj;
+    public ParticleSystem UmbralVeilParticles => umbralVeilParticles;
     public Transform FireballOrigin => fireballOrigin != null ? fireballOrigin : transform;
+
+    public Vector3 GetFeetPosition() => transform.position + new Vector3(0f, -1.245f, 0f);
 
     public GameObject DeathCrackVfxPrefab => deathCrackVfxPrefab;
     public float DeathAnimDuration => deathAnimDuration;
@@ -358,9 +366,69 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         if (superDashChargeObj != null) superDashChargeObj.SetActive(false);
         if (superDashTrailObj != null) superDashTrailObj.SetActive(false);
         if (nailArtChargeObj != null) nailArtChargeObj.SetActive(false);
+        if (bladeArtReadyObj != null) bladeArtReadyObj.SetActive(false);
+        if (bladeArtFlashObj != null) bladeArtFlashObj.SetActive(false);
         if (galeRendVfxObj != null) galeRendVfxObj.SetActive(false);
         if (sunderSlashVfxObj != null) sunderSlashVfxObj.SetActive(false);
         if (tempestWhirlVfxObj != null) tempestWhirlVfxObj.SetActive(false);
+        SetUmbralVeilParticles(false);
+    }
+
+    public void SetUmbralVeilParticles(bool active)
+    {
+        if (umbralVeilParticles == null) return;
+        if (active)
+        {
+            umbralVeilParticles.gameObject.SetActive(true);
+            umbralVeilParticles.Clear(true);
+            umbralVeilParticles.Play(true);
+        }
+        else if (umbralVeilParticles.isPlaying)
+        {
+            umbralVeilParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+    }
+
+    /// <summary>
+    /// Spawns directional VFX matching <c>Player_VFX.SpawnDirectionalVfx</c>:
+    /// position offset scaled by <c>facingDir</c>, Y-rotation 0 (Left) or 180 (Right), preserving prefab localScale.
+    /// </summary>
+    public GameObject SpawnDirectionalVfx(GameObject prefab, Vector3 offset)
+    {
+        if (prefab == null) return null;
+        Vector3 pos = transform.position + new Vector3(offset.x * facingDir, offset.y, offset.z);
+        Quaternion rot = Quaternion.Euler(0f, facingDir == -1 ? 0f : 180f, 0f);
+        return PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(prefab, pos, rot)
+            : Instantiate(prefab, pos, rot);
+    }
+
+    /// <summary>
+    /// Spawns facing-scaled VFX matching <c>Player_VFX.PlayLumenBoltMuzzleVfx</c> &amp; <c>PlayAstralWailVfx</c>:
+    /// position offset scaled by <c>facingDir</c>, Quaternion.identity, and <c>localScale.x = facingDir * Abs(prefabScale.x)</c>.
+    /// </summary>
+    public GameObject SpawnFacingScaledVfx(GameObject prefab, Vector3 offset)
+    {
+        if (prefab == null) return null;
+        Vector3 pos = transform.position + new Vector3(offset.x * facingDir, offset.y, offset.z);
+        GameObject obj = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(prefab, pos, Quaternion.identity)
+            : Instantiate(prefab, pos, Quaternion.identity);
+        if (obj != null)
+        {
+            Vector3 ps = prefab.transform.localScale;
+            obj.transform.localScale = new Vector3(facingDir * Mathf.Abs(ps.x), ps.y, ps.z);
+        }
+        return obj;
+    }
+
+    /// <summary>Spawns world-aligned VFX preserving prefab's exact localScale (e.g. DiveShockwave, DeathCrack).</summary>
+    public GameObject SpawnWorldVfx(GameObject prefab, Vector3 worldPos)
+    {
+        if (prefab == null) return null;
+        return PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(prefab, worldPos, Quaternion.identity)
+            : Instantiate(prefab, worldPos, Quaternion.identity);
     }
 
     public GameObject SpawnPooledVfx(GameObject prefab, Vector3 worldPos, bool flipWithFacing = true, float zOffset = -0.01f)

@@ -28,6 +28,10 @@ public class LumenDouble_DashState : EnemyState
         dashDuration = p != null ? p.dashDuration : 0.22f;
         dashSpeed = p != null ? p.dashSpeed : 22f;
 
+        // Face target BEFORE spawning directional dash VFX so VFX orientation always matches dash direction
+        boss.FaceTarget();
+        dashDir = boss.facingDir >= 0 ? 1 : -1;
+
         isShadowDash = p != null && p.allowShadowDash && Time.time >= boss.ShadowDashReadyTime;
         if (isShadowDash)
         {
@@ -37,8 +41,9 @@ public class LumenDouble_DashState : EnemyState
             boss.PlayCue(p.shadowDashCue.IsValid ? p.shadowDashCue : p.dashCue);
             if (p.shadowDashEffectPrefab != null)
             {
-                boss.SpawnPooledVfx(p.shadowDashEffectPrefab, boss.transform.position, true, -0.015f);
+                boss.SpawnDirectionalVfx(p.shadowDashEffectPrefab, new Vector3(-1.1f, -0.58f, 0.00101f));
             }
+            boss.SetUmbralVeilParticles(true);
         }
         else
         {
@@ -48,13 +53,20 @@ public class LumenDouble_DashState : EnemyState
                 boss.PlayCue(p.dashCue);
                 if (p.dashEffectPrefab != null)
                 {
-                    boss.SpawnPooledVfx(p.dashEffectPrefab, boss.transform.position, true, -0.015f);
+                    boss.SpawnDirectionalVfx(p.dashEffectPrefab, new Vector3(-4.11f, -0.55f, -0.0001f));
+                }
+                if (boss.groundDetected && p.dashPuffPrefab != null)
+                {
+                    Vector3 puffPos = boss.GetFeetPosition() + new Vector3(0f, 0f, 0.01f);
+                    GameObject puff = boss.SpawnWorldVfx(p.dashPuffPrefab, puffPos);
+                    if (puff != null)
+                    {
+                        Vector3 ps = p.dashPuffPrefab.transform.localScale;
+                        puff.transform.localScale = new Vector3(-dashDir * Mathf.Abs(ps.x), ps.y, ps.z);
+                    }
                 }
             }
         }
-
-        boss.FaceTarget();
-        dashDir = boss.facingDir >= 0 ? 1 : -1;
     }
 
     public override void Exit()
@@ -62,7 +74,11 @@ public class LumenDouble_DashState : EnemyState
         boss.SetAnimBoolSafe("dash", false);
         boss.SetAnimBoolSafe("dashToIdle", false);
         boss.SetAnimBoolSafe("shadowDash", false);
-        if (isShadowDash) boss.SetShadowDashInvulnerable(false);
+        if (isShadowDash)
+        {
+            boss.SetShadowDashInvulnerable(false);
+            boss.SetUmbralVeilParticles(false);
+        }
         if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         base.Exit();
     }
