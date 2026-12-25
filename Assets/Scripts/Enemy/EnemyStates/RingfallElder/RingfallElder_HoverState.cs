@@ -27,6 +27,14 @@ public class RingfallElder_HoverState : EnemyState
     public override void Update()
     {
         base.Update();
+        boss.TickRoarLock(Time.deltaTime);
+
+        if (boss.IsRoarLocked)
+        {
+            boss.EnemyAudio?.SetMovementLoop(false);
+            return;
+        }
+
         if (boss.Target == null)
         {
             if (boss.TryDetectPlayer(out Transform detected, boss.DetectionRadius))
@@ -57,6 +65,11 @@ public class RingfallElder_HoverState : EnemyState
     public override void PhysicsUpdate()
     {
         base.PhysicsUpdate();
+        if (boss.IsRoarLocked)
+        {
+            boss.SetMovementVelocity(0f, 0f, allowFlip: false);
+            return;
+        }
         Vector2 endpoint = boss.SweepingLeft ? boss.LeftEndpoint : boss.RightEndpoint;
         Vector2 targetPoint = boss.ClampFlyingPosition(
             endpoint,

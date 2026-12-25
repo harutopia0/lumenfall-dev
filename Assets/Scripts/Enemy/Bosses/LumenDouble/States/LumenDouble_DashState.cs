@@ -11,6 +11,8 @@ public class LumenDouble_DashState : EnemyState
     private float dashSpeed;
     private int dashDir = 1;
     private bool isShadowDash;
+    private bool shouldDashAway;
+    private Boss_LumenDouble.LumenDoubleComboFollowUp pendingFollowUp;
 
     private const float DashToIdleDuration = 0.14f;
 
@@ -18,6 +20,12 @@ public class LumenDouble_DashState : EnemyState
         : base(boss, stateMachine, animBoolName)
     {
         this.boss = boss;
+    }
+
+    public void Prepare(bool dashAway = false, Boss_LumenDouble.LumenDoubleComboFollowUp followUp = Boss_LumenDouble.LumenDoubleComboFollowUp.None)
+    {
+        shouldDashAway = dashAway;
+        pendingFollowUp = followUp;
     }
 
     public override void Enter()
@@ -28,8 +36,20 @@ public class LumenDouble_DashState : EnemyState
         dashDuration = p != null ? p.dashDuration : 0.22f;
         dashSpeed = p != null ? p.dashSpeed : 22f;
 
-        // Face target BEFORE spawning directional dash VFX so VFX orientation always matches dash direction
-        boss.FaceTarget();
+        if (shouldDashAway)
+        {
+            Transform target = boss.ResolveTarget();
+            if (target != null)
+            {
+                float dx = target.position.x - boss.transform.position.x;
+                boss.FaceDirection(dx >= 0f ? -1 : 1);
+            }
+        }
+        else
+        {
+            // Face target BEFORE spawning directional dash VFX so VFX orientation always matches dash direction
+            boss.FaceTarget(0.08f);
+        }
         dashDir = boss.facingDir >= 0 ? 1 : -1;
 
         isShadowDash = p != null && p.allowShadowDash && Time.time >= boss.ShadowDashReadyTime;
@@ -37,7 +57,7 @@ public class LumenDouble_DashState : EnemyState
         {
             boss.ShadowDashReadyTime = Time.time + p.shadowDashCooldown;
             boss.SetShadowDashInvulnerable(true);
-            boss.SetAnimBoolSafe("shadowDash", true);
+            boss.SetExclusiveAnimBool("shadowDash");
             boss.PlayCue(p.shadowDashCue.IsValid ? p.shadowDashCue : p.dashCue);
             if (p.shadowDashEffectPrefab != null)
             {
@@ -47,7 +67,7 @@ public class LumenDouble_DashState : EnemyState
         }
         else
         {
-            boss.SetAnimBoolSafe("dash", true);
+            boss.SetExclusiveAnimBool("dash");
             if (p != null)
             {
                 boss.PlayCue(p.dashCue);
@@ -71,9 +91,8 @@ public class LumenDouble_DashState : EnemyState
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("dash", false);
-        boss.SetAnimBoolSafe("dashToIdle", false);
-        boss.SetAnimBoolSafe("shadowDash", false);
+        shouldDashAway = false;
+        boss.ClearAllAnimBools();
         if (isShadowDash)
         {
             boss.SetShadowDashInvulnerable(false);
@@ -111,12 +130,18 @@ public class LumenDouble_DashState : EnemyState
 
         if (phase == Phase.Dash && elapsed >= dashDuration)
         {
+            if (pendingFollowUp != Boss_LumenDouble.LumenDoubleComboFollowUp.None)
+            {
+                boss.QueuedFollowUp = pendingFollowUp;
+                pendingFollowUp = Boss_LumenDouble.LumenDoubleComboFollowUp.None;
+                if (boss.TryConsumeQueuedFollowUp()) return;
+            }
+
             if (boss.groundDetected && !isShadowDash)
             {
                 phase = Phase.ToIdle;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("dash", false);
-                boss.SetAnimBoolSafe("dashToIdle", true);
+                boss.SetExclusiveAnimBool("dashToIdle");
             }
             else
             {
@@ -125,6 +150,7 @@ public class LumenDouble_DashState : EnemyState
         }
         else if (phase == Phase.ToIdle && elapsed >= DashToIdleDuration)
         {
+            if (boss.TryConsumeQueuedFollowUp()) return;
             stateMachine.ChangeState(boss.NeutralState);
         }
     }

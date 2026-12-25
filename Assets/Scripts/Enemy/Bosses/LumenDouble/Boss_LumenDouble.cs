@@ -30,6 +30,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 
     [Header("Non-Parryable Spell & SuperDash Hitboxes (canBeParried = false)")]
     [SerializeField] private EnemyMeleeHitbox diveShockwaveHitbox;
+    [SerializeField] private EnemyMeleeHitbox diveMegaWaveHitbox;
     [SerializeField] private EnemyMeleeHitbox wailHitbox;
     [SerializeField] private EnemyMeleeHitbox superDashHitbox;
 
@@ -54,7 +55,20 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private GameObject hurtCrackVfxPrefab;
     [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
-    [SerializeField] private float deathAnimDuration = 1.0f;
+    [SerializeField] private GameObject deathHeadPrefab;
+    [SerializeField] private SoundCue deathTailCue;
+    [SerializeField] private float deathAnimDuration = 1.45f;
+
+    public enum LumenDoubleComboFollowUp
+    {
+        None,
+        SideSlash,
+        UpSlash,
+        GaleRend,
+        Dive,
+        DashClose,
+        Fireball
+    }
 
     public event Action OnEncounterDefeated;
 
@@ -65,6 +79,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public Transform Target { get; private set; }
 
     public LumenDouble_ChallengeIdleState ChallengeIdleState { get; private set; }
+    public LumenDouble_IntroRoarState IntroRoarState { get; private set; }
     public LumenDouble_NeutralState NeutralState { get; private set; }
     public LumenDouble_SlashState SlashState { get; private set; }
     public LumenDouble_DashState DashState { get; private set; }
@@ -81,6 +96,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public EnemyMeleeHitbox GreatSlashHitbox => greatSlashHitbox;
     public EnemyMeleeHitbox CycloneSlashHitbox => cycloneSlashHitbox;
     public EnemyMeleeHitbox DiveShockwaveHitbox => diveShockwaveHitbox;
+    public EnemyMeleeHitbox DiveMegaWaveHitbox => diveMegaWaveHitbox;
     public EnemyMeleeHitbox WailHitbox => wailHitbox;
     public EnemyMeleeHitbox SuperDashHitbox => superDashHitbox;
 
@@ -102,13 +118,20 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 
     public Vector3 GetFeetPosition() => transform.position + new Vector3(0f, -1.245f, 0f);
 
+    public GameObject HurtGhostDarkVfxPrefab => hurtGhostDarkVfxPrefab;
     public GameObject DeathCrackVfxPrefab => deathCrackVfxPrefab;
+    public GameObject DeathHeadPrefab => deathHeadPrefab;
+    public SoundCue DeathTailCue => deathTailCue;
     public float DeathAnimDuration => deathAnimDuration;
 
     public int FocusHealsUsed { get; set; }
     public float ShadowDashReadyTime { get; set; }
     public float NextDashAllowedTime { get; set; }
     public bool EncounterStarted { get; private set; }
+    public bool IsPhase2 { get; private set; }
+    public bool HasTriggeredPhase2 { get; private set; }
+    public LumenDoubleComboFollowUp QueuedFollowUp { get; set; }
+    public bool IsDeathRumbleActive { get; set; }
 
     private bool encounterFinished;
     private SpriteRenderer bodySpriteRenderer;
@@ -142,6 +165,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         DeactivateAllChildVfx();
 
         ChallengeIdleState = new LumenDouble_ChallengeIdleState(this, stateMachine, "idle");
+        IntroRoarState = new LumenDouble_IntroRoarState(this, stateMachine, "nailArtCharge");
         NeutralState = new LumenDouble_NeutralState(this, stateMachine, "idle");
         SlashState = new LumenDouble_SlashState(this, stateMachine, "slashSide");
         DashState = new LumenDouble_DashState(this, stateMachine, "dash");
@@ -179,7 +203,8 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     {
         if (!PoolManager.HasInstance) return;
         if (hurtCrackVfxPrefab != null) PoolManager.Instance.Prewarm(hurtCrackVfxPrefab, 2);
-        if (hurtGhostDarkVfxPrefab != null) PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 8);
+        if (hurtGhostDarkVfxPrefab != null) PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 16);
+        if (deathHeadPrefab != null) PoolManager.Instance.Prewarm(deathHeadPrefab, 1);
     }
 
     private bool ShouldWaitInStandby()
@@ -197,6 +222,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     {
         base.OnEnable();
         OnDefeated += HandleBossDefeated;
+        EventBus.Subscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit += HandleBossHit;
     }
 
@@ -204,7 +230,13 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     {
         base.OnDisable();
         OnDefeated -= HandleBossDefeated;
+        EventBus.Unsubscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit -= HandleBossHit;
+        if (IsDeathRumbleActive)
+        {
+            IsDeathRumbleActive = false;
+            EventBus.Publish(new CameraRumbleEvent(false, 0f));
+        }
         DeactivateAllHitboxes();
         DeactivateAllChildVfx();
     }
@@ -262,6 +294,9 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public void ResetEncounter()
     {
         encounterFinished = false;
+        IsPhase2 = false;
+        HasTriggeredPhase2 = false;
+        QueuedFollowUp = LumenDoubleComboFollowUp.None;
         FocusHealsUsed = 0;
         ShadowDashReadyTime = 0f;
         NextDashAllowedTime = 0f;
@@ -339,6 +374,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         if (cycloneSlashHitbox != null) cycloneSlashHitbox.SetCanBeParried(true);
 
         if (diveShockwaveHitbox != null) diveShockwaveHitbox.SetCanBeParried(false);
+        if (diveMegaWaveHitbox != null) diveMegaWaveHitbox.SetCanBeParried(false);
         if (wailHitbox != null) wailHitbox.SetCanBeParried(false);
         if (superDashHitbox != null) superDashHitbox.SetCanBeParried(false);
     }
@@ -352,6 +388,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         greatSlashHitbox?.Deactivate();
         cycloneSlashHitbox?.Deactivate();
         diveShockwaveHitbox?.Deactivate();
+        diveMegaWaveHitbox?.Deactivate();
         wailHitbox?.Deactivate();
         superDashHitbox?.Deactivate();
     }
@@ -457,15 +494,130 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         }
     }
 
-    public void FaceTarget()
+    public void FaceTarget(float deadzone = 0.08f)
     {
         Transform t = ResolveTarget();
         if (t == null) return;
         float dx = t.position.x - transform.position.x;
-        if (Mathf.Abs(dx) > 0.08f)
+        if (Mathf.Abs(dx) > deadzone)
         {
             FaceDirection(dx >= 0f ? 1 : -1);
         }
+    }
+
+    public bool TryTriggerPhase2Transition()
+    {
+        if (profile == null || !profile.enablePhase2 || HasTriggeredPhase2) return false;
+        if (Health == null || Health.IsDead) return false;
+        float ratio = Health.CurrentHp / Mathf.Max(1f, Health.MaxHp);
+        if (ratio > profile.phase2HpThresholdRatio) return false;
+
+        HasTriggeredPhase2 = true;
+        IsPhase2 = true;
+        QueuedFollowUp = LumenDoubleComboFollowUp.None;
+        IntroRoarState.Prepare(0.65f, phaseShift: true);
+        stateMachine.ChangeState(IntroRoarState);
+        return true;
+    }
+
+    public bool TryConsumeQueuedFollowUp()
+    {
+        LumenDoubleComboFollowUp next = QueuedFollowUp;
+        QueuedFollowUp = LumenDoubleComboFollowUp.None;
+        if (next == LumenDoubleComboFollowUp.None || stateMachine == null) return false;
+        if (Health != null && Health.IsDead) return false;
+
+        switch (next)
+        {
+            case LumenDoubleComboFollowUp.SideSlash:
+                SlashState.Prepare(LumenDouble_SlashState.SlashVariant.Side);
+                stateMachine.ChangeState(SlashState);
+                return true;
+            case LumenDoubleComboFollowUp.UpSlash:
+                SlashState.Prepare(LumenDouble_SlashState.SlashVariant.Up);
+                stateMachine.ChangeState(SlashState);
+                return true;
+            case LumenDoubleComboFollowUp.GaleRend:
+                if (CanUseBladeArt(LumenDoubleBladeArt.DashSlash))
+                {
+                    BladeArtState.Prepare(LumenDoubleBladeArt.DashSlash);
+                    stateMachine.ChangeState(BladeArtState);
+                    return true;
+                }
+                SlashState.Prepare(LumenDouble_SlashState.SlashVariant.Side);
+                stateMachine.ChangeState(SlashState);
+                return true;
+            case LumenDoubleComboFollowUp.Dive:
+                if (profile != null && profile.allowDive)
+                {
+                    SpellCastState.Prepare(LumenDouble_SpellCastState.SpellKind.Dive);
+                    stateMachine.ChangeState(SpellCastState);
+                    return true;
+                }
+                return false;
+            case LumenDoubleComboFollowUp.DashClose:
+                NextDashAllowedTime = Time.time + (profile != null ? profile.dashCooldown : 2.6f);
+                DashState.Prepare(dashAway: false, LumenDoubleComboFollowUp.SideSlash);
+                stateMachine.ChangeState(DashState);
+                return true;
+            case LumenDoubleComboFollowUp.Fireball:
+                if (profile != null && profile.allowFireball)
+                {
+                    SpellCastState.Prepare(LumenDouble_SpellCastState.SpellKind.Fireball);
+                    stateMachine.ChangeState(SpellCastState);
+                    return true;
+                }
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    public void SpawnDarkVoidBlobBurst(int count, float minSpeed, float maxSpeed, bool horizontalAshSpew = false)
+    {
+        if (hurtGhostDarkVfxPrefab == null || count <= 0) return;
+        Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z - 0.01f);
+        for (int i = 0; i < count; i++)
+        {
+            float deg = horizontalAshSpew
+                ? ((i % 2 == 0) ? UnityEngine.Random.Range(145f, 215f) : UnityEngine.Random.Range(-35f, 35f))
+                : UnityEngine.Random.Range(0f, 360f);
+            float rad = deg * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            float speed = UnityEngine.Random.Range(minSpeed, maxSpeed);
+            GameObject ghostObj = PoolManager.HasInstance
+                ? PoolManager.Instance.Spawn(hurtGhostDarkVfxPrefab, pos, Quaternion.identity)
+                : Instantiate(hurtGhostDarkVfxPrefab, pos, Quaternion.identity);
+            if (ghostObj != null)
+            {
+                ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, i % 2);
+            }
+        }
+    }
+
+    public GameObject SpawnDeathHead()
+    {
+        if (deathHeadPrefab == null) return null;
+        Vector3 pos = transform.position + new Vector3(0f, 0.25f, -0.01f);
+        GameObject obj = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(deathHeadPrefab, pos, Quaternion.identity)
+            : Instantiate(deathHeadPrefab, pos, Quaternion.identity);
+        if (obj != null)
+        {
+            obj.GetComponent<HeroDeathHeadVFX>()?.Launch(facingDir);
+        }
+        return obj;
+    }
+
+    private void HandleBossRoar(BossRoarEvent evt)
+    {
+        if (!evt.LockPlayer || !EncounterStarted) return;
+        if (Health != null && Health.IsDead) return;
+        if (stateMachine == null || stateMachine.currentState == DeathState) return;
+
+        QueuedFollowUp = LumenDoubleComboFollowUp.None;
+        IntroRoarState.Prepare(Mathf.Max(0.05f, evt.Duration), phaseShift: false);
+        stateMachine.ChangeState(IntroRoarState);
     }
 
     public void FaceDirection(int dir)

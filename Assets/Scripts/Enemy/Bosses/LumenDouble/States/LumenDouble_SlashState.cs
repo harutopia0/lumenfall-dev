@@ -61,13 +61,13 @@ public class LumenDouble_SlashState : EnemyState
                 break;
         }
 
-        boss.SetAnimBoolSafe(activeBool, true);
+        boss.SetExclusiveAnimBool(activeBool);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.slashCue);
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe(activeBool, false);
+        boss.ClearAllAnimBools();
         activeHitbox?.Deactivate();
         if (boss.SlashVfxAnim != null)
         {

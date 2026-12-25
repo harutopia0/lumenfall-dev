@@ -126,8 +126,24 @@ namespace Lumenfall.Tests.EditMode
                 Assert.IsTrue(boss.GreatSlashHitbox.CanBeParried, $"{path} GreatSlash must be parryable");
                 Assert.IsTrue(boss.CycloneSlashHitbox.CanBeParried, $"{path} CycloneSlash must be parryable");
                 Assert.IsFalse(boss.DiveShockwaveHitbox.CanBeParried, $"{path} Dive must NOT be parryable");
+                Assert.IsNotNull(boss.DiveMegaWaveHitbox, $"{path} missing DiveMegaWaveHitbox");
+                Assert.IsFalse(boss.DiveMegaWaveHitbox.CanBeParried, $"{path} DiveMegaWave must NOT be parryable");
                 Assert.IsFalse(boss.WailHitbox.CanBeParried, $"{path} Wail must NOT be parryable");
                 Assert.IsFalse(boss.SuperDashHitbox.CanBeParried, $"{path} SuperDash must NOT be parryable");
+
+                Rigidbody2D bossRb = prefab.GetComponent<Rigidbody2D>();
+                Assert.IsNotNull(bossRb, $"{path} missing Rigidbody2D");
+                Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, bossRb.interpolation, $"{path} Rigidbody2D must use Interpolate");
+                Assert.AreEqual(CollisionDetectionMode2D.Continuous, bossRb.collisionDetectionMode, $"{path} Rigidbody2D must use Continuous");
+
+                PolygonCollider2D divePoly = boss.DiveShockwaveHitbox.GetComponent<PolygonCollider2D>();
+                Assert.IsNotNull(divePoly, $"{path} DiveShockwaveHitbox must use PolygonCollider2D");
+                PolygonCollider2D megaPoly = boss.DiveMegaWaveHitbox.GetComponent<PolygonCollider2D>();
+                Assert.IsNotNull(megaPoly, $"{path} DiveMegaWaveHitbox must use PolygonCollider2D");
+                PolygonCollider2D wailPoly = boss.WailHitbox.GetComponent<PolygonCollider2D>();
+                Assert.IsNotNull(wailPoly, $"{path} WailHitbox must use PolygonCollider2D");
+
+                Assert.IsNotNull(bossSo.FindProperty("deathHeadPrefab").objectReferenceValue, $"{path} missing deathHeadPrefab");
             }
         }
 
@@ -200,7 +216,7 @@ namespace Lumenfall.Tests.EditMode
         public void All50LumenDoubleVfxPrefabs_HavePooledObject_GameplayOrder0_AndExactPlayerMaterials()
         {
             string[] guids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/VFX/LumenDouble" });
-            Assert.AreEqual(50, guids.Length, "Expected 10 pooled VFX/projectile prefabs per 5 skins = 50 prefabs.");
+            Assert.AreEqual(55, guids.Length, "Expected 11 pooled VFX/projectile/death-head prefabs per 5 skins = 55 prefabs.");
 
             foreach (string g in guids)
             {
@@ -327,6 +343,60 @@ namespace Lumenfall.Tests.EditMode
             {
                 Assert.IsFalse(hb.CanBeParried, $"BriarBeast hitbox {hb.name} must NOT be parryable");
             }
+        }
+
+        [Test]
+        public void PlayerSpellHitboxes_UseExportAltPolygonColliders_And_DeathHeadPrefabsAreValid()
+        {
+            var starfall = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab");
+            var cataclysm = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab");
+            var megaWave = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab");
+            var astralWail = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/AstralWail_Burst.prefab");
+            var voidTempest = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VoidTempest_Burst.prefab");
+
+            Assert.IsNotNull(starfall.GetComponent<PolygonCollider2D>(), "Starfall_Shockwave must use PolygonCollider2D");
+            Assert.IsNull(starfall.GetComponent<BoxCollider2D>(), "Starfall_Shockwave must not keep BoxCollider2D");
+            Assert.IsNotNull(cataclysm.GetComponent<PolygonCollider2D>(), "Cataclysm_Shockwave must use PolygonCollider2D");
+            Assert.IsNull(cataclysm.GetComponent<BoxCollider2D>(), "Cataclysm_Shockwave must not keep BoxCollider2D");
+            Assert.IsNotNull(megaWave.GetComponent<PolygonCollider2D>(), "Cataclysm_MegaWave must use PolygonCollider2D");
+            Assert.IsNull(megaWave.GetComponent<BoxCollider2D>(), "Cataclysm_MegaWave must not keep BoxCollider2D");
+            Assert.IsNotNull(astralWail.GetComponent<PolygonCollider2D>(), "AstralWail_Burst must use PolygonCollider2D");
+            Assert.IsNull(astralWail.GetComponent<BoxCollider2D>(), "AstralWail_Burst must not keep BoxCollider2D");
+            PolygonCollider2D vtPoly = voidTempest.GetComponent<PolygonCollider2D>();
+            Assert.IsNotNull(vtPoly, "VoidTempest_Burst must use PolygonCollider2D");
+            Assert.IsNull(voidTempest.GetComponent<BoxCollider2D>(), "VoidTempest_Burst must not keep BoxCollider2D");
+
+            // VoidTempest_Burst at spawn offset y=4.74 and scale y=2.34 must reach down to y <= -1.4 near Player feet
+            float minWorldY = float.MaxValue;
+            foreach (Vector2 pt in vtPoly.GetPath(0))
+            {
+                float wy = 4.74f + pt.y * 2.34f;
+                if (wy < minWorldY) minWorldY = wy;
+            }
+            Assert.LessOrEqual(minWorldY, -1.4f, "VoidTempest_Burst bottom vertex must reach grounded enemies near Player feet");
+
+            GameObject playerDeathHead = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HeroDeathHead_Player.prefab");
+            Assert.IsNotNull(playerDeathHead);
+            Assert.IsNotNull(playerDeathHead.GetComponent<PooledObject>());
+            Assert.IsNotNull(playerDeathHead.GetComponent<HeroDeathHeadVFX>());
+            SpriteRenderer dhSr = playerDeathHead.GetComponent<SpriteRenderer>();
+            Assert.AreEqual("Gameplay", dhSr.sortingLayerName);
+            Assert.AreEqual(0, dhSr.sortingOrder);
+            Assert.IsNotNull(dhSr.sprite);
+            Assert.IsNotNull(dhSr.sharedMaterial);
+
+            GameObject deathCrack = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab");
+            Assert.IsNotNull(deathCrack);
+            SpriteRenderer dcSr = deathCrack.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(dcSr.sprite);
+            Assert.AreEqual("Spell_UnlitAlpha_Mat", dcSr.sharedMaterial.name);
+
+            var guardian = AssetDatabase.LoadAssetAtPath<LumenDoubleProfileSO>("Assets/Data/Bosses/LumenDouble/Profile_Guardian.asset");
+            var finale = AssetDatabase.LoadAssetAtPath<LumenDoubleProfileSO>("Assets/Data/Bosses/LumenDouble/Profile_Finale.asset");
+            var echoDash = AssetDatabase.LoadAssetAtPath<LumenDoubleProfileSO>("Assets/Data/Bosses/LumenDouble/Profile_EchoDash.asset");
+            Assert.IsTrue(guardian.enablePhase2);
+            Assert.IsTrue(finale.enablePhase2);
+            Assert.IsFalse(echoDash.enablePhase2);
         }
     }
 }

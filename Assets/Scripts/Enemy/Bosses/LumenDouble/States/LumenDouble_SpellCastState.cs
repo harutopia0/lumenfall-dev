@@ -38,35 +38,29 @@ public class LumenDouble_SpellCastState : EnemyState
         LumenDoubleProfileSO p = boss.Profile;
         if (spell == SpellKind.Fireball)
         {
-            boss.SetAnimBoolSafe("fireballAntic", true);
+            boss.SetExclusiveAnimBool("fireballAntic");
             if (rb != null) rb.linearVelocity = Vector2.zero;
         }
         else if (spell == SpellKind.Dive)
         {
-            boss.SetAnimBoolSafe("diveAntic", true);
+            boss.SetExclusiveAnimBool("diveAntic");
             if (boss.DiveChargeObj != null) boss.DiveChargeObj.SetActive(true);
             if (p != null) boss.PlayCue(p.diveAnticCue);
             if (rb != null) rb.linearVelocity = new Vector2(0f, 10f);
         }
         else
         {
-            boss.SetAnimBoolSafe("wailAntic", true);
+            boss.SetExclusiveAnimBool("wailAntic");
         }
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("fireballAntic", false);
-        boss.SetAnimBoolSafe("fireballCast", false);
-        boss.SetAnimBoolSafe("diveAntic", false);
-        boss.SetAnimBoolSafe("diveFall", false);
-        boss.SetAnimBoolSafe("diveLand", false);
-        boss.SetAnimBoolSafe("wailAntic", false);
-        boss.SetAnimBoolSafe("wail", false);
-        boss.SetAnimBoolSafe("wailEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.DiveChargeObj != null) boss.DiveChargeObj.SetActive(false);
         if (boss.DiveTrailObj != null) boss.DiveTrailObj.SetActive(false);
         boss.DiveShockwaveHitbox?.Deactivate();
+        boss.DiveMegaWaveHitbox?.Deactivate();
         boss.WailHitbox?.Deactivate();
         base.Exit();
     }
@@ -104,8 +98,7 @@ public class LumenDouble_SpellCastState : EnemyState
             {
                 phase = Phase.Active;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("fireballAntic", false);
-                boss.SetAnimBoolSafe("fireballCast", true);
+                boss.SetExclusiveAnimBool("fireballCast");
                 if (p != null)
                 {
                     bool upgraded = p.fireballTier == Player_Abilities.SpellTier.Upgraded;
@@ -133,6 +126,7 @@ public class LumenDouble_SpellCastState : EnemyState
             }
             else if (phase == Phase.Active && elapsed >= 0.30f)
             {
+                if (boss.TryConsumeQueuedFollowUp()) return;
                 stateMachine.ChangeState(boss.NeutralState);
             }
         }
@@ -142,8 +136,7 @@ public class LumenDouble_SpellCastState : EnemyState
             {
                 phase = Phase.Active;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("diveAntic", false);
-                boss.SetAnimBoolSafe("diveFall", true);
+                boss.SetExclusiveAnimBool("diveFall");
                 if (boss.DiveChargeObj != null) boss.DiveChargeObj.SetActive(false);
                 if (boss.DiveTrailObj != null) boss.DiveTrailObj.SetActive(true);
             }
@@ -151,8 +144,7 @@ public class LumenDouble_SpellCastState : EnemyState
             {
                 phase = Phase.Recover;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("diveFall", false);
-                boss.SetAnimBoolSafe("diveLand", true);
+                boss.SetExclusiveAnimBool("diveLand");
                 if (boss.DiveTrailObj != null) boss.DiveTrailObj.SetActive(false);
                 if (rb != null) rb.linearVelocity = Vector2.zero;
 
@@ -173,10 +165,14 @@ public class LumenDouble_SpellCastState : EnemyState
                 if (!spawnedMegaWave && elapsed >= 0.16f)
                 {
                     spawnedMegaWave = true;
-                    if (p != null && p.diveTier == Player_Abilities.SpellTier.Upgraded && p.diveMegaWavePrefab != null)
+                    if (p != null && p.diveTier == Player_Abilities.SpellTier.Upgraded)
                     {
-                        Vector3 megaPos = boss.GetFeetPosition() + new Vector3(0f, 0f, -0.0014f);
-                        boss.SpawnWorldVfx(p.diveMegaWavePrefab, megaPos);
+                        boss.DiveMegaWaveHitbox?.Activate(p.diveDamage, 0.20f);
+                        if (p.diveMegaWavePrefab != null)
+                        {
+                            Vector3 megaPos = boss.GetFeetPosition() + new Vector3(0f, 0f, -0.0014f);
+                            boss.SpawnWorldVfx(p.diveMegaWavePrefab, megaPos);
+                        }
                     }
                 }
                 if (elapsed >= 0.70f)
@@ -191,8 +187,7 @@ public class LumenDouble_SpellCastState : EnemyState
             {
                 phase = Phase.Active;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("wailAntic", false);
-                boss.SetAnimBoolSafe("wail", true);
+                boss.SetExclusiveAnimBool("wail");
                 float dmg = p != null ? p.wailDamage : 1f;
                 boss.WailHitbox?.Activate(dmg, 0.30f);
                 if (p != null)
@@ -209,8 +204,7 @@ public class LumenDouble_SpellCastState : EnemyState
             {
                 phase = Phase.Recover;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("wail", false);
-                boss.SetAnimBoolSafe("wailEnd", true);
+                boss.SetExclusiveAnimBool("wailEnd");
             }
             else if (phase == Phase.Recover && elapsed >= 0.20f)
             {

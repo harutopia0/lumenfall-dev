@@ -90,6 +90,38 @@ public static class LumenDoubleAssetBuilder
         new ClipMap("wallSlash", "Assets/Animations/VFX/slashEffect.anim"),
     };
 
+    private static readonly Vector2[] DiveT1Points =
+    {
+        new Vector2(-8.01f, 0f), new Vector2(-6.29f, 1.16f), new Vector2(-2.87f, 2.73f),
+        new Vector2(0f, 3.34f), new Vector2(2.87f, 2.73f), new Vector2(6.29f, 1.16f), new Vector2(8.01f, 0f)
+    };
+
+    private static readonly Vector2[] DiveT2Wave1Points =
+    {
+        new Vector2(-10.12f, 0f), new Vector2(-7.95f, 1.47f), new Vector2(-3.63f, 3.45f),
+        new Vector2(0f, 4.23f), new Vector2(3.63f, 3.45f), new Vector2(7.95f, 1.47f), new Vector2(10.12f, 0f)
+    };
+
+    private static readonly Vector2[] DiveT2MegaPoints =
+    {
+        new Vector2(-3.66f, 0f), new Vector2(-4.22f, 4.88f), new Vector2(-3.00f, 8.71f),
+        new Vector2(0f, 10.08f), new Vector2(3.00f, 8.71f), new Vector2(4.22f, 4.88f), new Vector2(3.66f, 0f)
+    };
+
+    private static readonly Vector2[] ScreamT1Points =
+    {
+        new Vector2(0f, -1.76f), new Vector2(-3.62f, 1.76f), new Vector2(-3.57f, 2.62f),
+        new Vector2(-3.44f, 4.59f), new Vector2(-1.61f, 5.46f), new Vector2(0f, 6.21f),
+        new Vector2(1.61f, 5.46f), new Vector2(3.44f, 4.59f), new Vector2(3.57f, 2.62f), new Vector2(3.62f, 1.76f)
+    };
+
+    private static readonly Vector2[] ScreamT2Points =
+    {
+        new Vector2(0f, -1.51f), new Vector2(-3.63f, 2.20f), new Vector2(-4.64f, 5.88f),
+        new Vector2(-2.27f, 7.11f), new Vector2(0f, 8.04f), new Vector2(2.27f, 7.11f),
+        new Vector2(4.64f, 5.88f), new Vector2(3.63f, 2.20f)
+    };
+
     private static Dictionary<string, string> playerGuidToRelPath;
 
     [MenuItem("Lumenfall/Bosses/Build All Lumen Double Assets")]
@@ -109,6 +141,8 @@ public static class LumenDoubleAssetBuilder
         AnimatorController slashVfxCtrl = BuildSlashVfxController();
         GameObject lightStreamPrefab = BuildSharedLightStreamPrefab(spellAdditiveMat);
         WireArenaPresentationConfig(lightStreamPrefab);
+        PhysicsMaterial2D deathHeadBounceMat = BuildDeathHeadAssets(playerFlashMat, spellUnlitMat);
+        UpdatePlayerSpellPolygonHitboxes();
 
         string[] skins = { "LittleRadiance", "PrayingRabbit", "TheNovelist", "ZSmallBriquette", "WindElfWendy" };
         var bodyOverrides = new Dictionary<string, AnimatorOverrideController>();
@@ -120,39 +154,39 @@ public static class LumenDoubleAssetBuilder
             Dictionary<string, string> skinGuidMap = BuildSkinRelPathToGuidMap(skin);
             bodyOverrides[skin] = BuildSkinBodyClipsAndOverride(skin, baseCtrl, skinGuidMap);
             slashOverrides[skin] = BuildSkinSlashVfxClipsAndOverride(skin, slashVfxCtrl, skinGuidMap);
-            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spellScreenMat, spellAdditiveMat, spellUnlitMat, skinGuidMap);
+            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spellScreenMat, spellAdditiveMat, spellUnlitMat, playerFlashMat, deathHeadBounceMat, skinGuidMap);
         }
 
         var profileEchoDash = BuildProfile("Profile_EchoDash", "echo_dash", "Echo of Swift Step", 150f, true, false, false, false,
             allowDashSlash: true, allowCyclone: false, allowGreat: false,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: false, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: false, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["LittleRadiance"]);
+            allowWail: false, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, enablePhase2: false, vfxBundles["LittleRadiance"]);
 
         var profileGuardian = BuildProfile("Profile_Guardian", "lumen_double_guardian", "Lumen Double", 380f, false, false, false, false,
             allowDashSlash: true, allowCyclone: false, allowGreat: false,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: false, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: false, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 2, vfxBundles["PrayingRabbit"]);
+            allowWail: false, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 2, enablePhase2: true, vfxBundles["PrayingRabbit"]);
 
         var profileEchoCyclone = BuildProfile("Profile_EchoCyclone", "echo_cyclone", "Echo of Tempest", 220f, true, false, false, false,
             allowDashSlash: false, allowCyclone: true, allowGreat: false,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: true, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["ZSmallBriquette"]);
+            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, enablePhase2: false, vfxBundles["ZSmallBriquette"]);
 
         var profileEchoGreat = BuildProfile("Profile_EchoGreat", "echo_great", "Echo of Sunder", 300f, true, true, false, false,
             allowDashSlash: false, allowCyclone: false, allowGreat: true,
             fireballTier: Player_Abilities.SpellTier.Base, allowDive: true, diveTier: Player_Abilities.SpellTier.Base,
-            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, vfxBundles["TheNovelist"]);
+            allowWail: true, wailTier: Player_Abilities.SpellTier.Base, maxFocus: 1, enablePhase2: false, vfxBundles["TheNovelist"]);
 
         var profileFinale = BuildProfile("Profile_Finale", "lumen_double_finale", "Lumen Double (Awakened)", 700f, false, true, true, true,
             allowDashSlash: true, allowCyclone: true, allowGreat: true,
             fireballTier: Player_Abilities.SpellTier.Upgraded, allowDive: true, diveTier: Player_Abilities.SpellTier.Upgraded,
-            allowWail: true, wailTier: Player_Abilities.SpellTier.Upgraded, maxFocus: 2, vfxBundles["WindElfWendy"]);
+            allowWail: true, wailTier: Player_Abilities.SpellTier.Upgraded, maxFocus: 2, enablePhase2: true, vfxBundles["WindElfWendy"]);
 
-        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: false);
-        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["LittleRadiance"].deathHead, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["PrayingRabbit"].deathHead, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["ZSmallBriquette"].deathHead, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["TheNovelist"].deathHead, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["WindElfWendy"].deathHead, isEcho: false);
 
         WirePlayerAndMarrowDuelistPrefabs();
 
@@ -173,6 +207,7 @@ public static class LumenDoubleAssetBuilder
         public GameObject focusBurst;
         public GameObject superDashBurst;
         public GameObject superDashTrailEnd;
+        public GameObject deathHead;
     }
 
     private static void EnsureDirectories()
@@ -407,7 +442,7 @@ public static class LumenDoubleAssetBuilder
         return ov;
     }
 
-    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material screenMat, Material additiveMat, Material unlitMat, Dictionary<string, string> skinGuidMap)
+    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material screenMat, Material additiveMat, Material unlitMat, Material playerFlashMat, PhysicsMaterial2D bounceMat, Dictionary<string, string> skinGuidMap)
     {
         string dir = $"{VfxPrefabRoot}/{skin}";
         Directory.CreateDirectory(dir);
@@ -443,7 +478,131 @@ public static class LumenDoubleAssetBuilder
                 "Knight/090-sd-fx-burst.png", 0.32f, unlitMat, new Vector3(3f, 3f, 3f), skinGuidMap),
             superDashTrailEnd = CreateClonedVfxPrefab($"{dir}/SuperDashTrailEnd.prefab", skin, "Assets/Animations/VFX/astralSurgeTrailEnd.anim",
                 "Knight/119-sd-trail.png", 0.30f, unlitMat, new Vector3(-1f, 1f, 1f), skinGuidMap),
+            deathHead = CreateDeathHeadPrefab($"{dir}/DeathHead.prefab", $"{GraphicsRoot}/{skin}/Knight/019-death-head-normal.png", playerFlashMat, bounceMat),
         };
+    }
+
+    private static PhysicsMaterial2D BuildDeathHeadAssets(Material playerFlashMat, Material spellUnlitMat)
+    {
+        Directory.CreateDirectory("Assets/Materials/Physics");
+        const string bounceMatPath = "Assets/Materials/Physics/HeroDeathHead_Bounce.physicsMaterial2D";
+        PhysicsMaterial2D bounceMat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(bounceMatPath);
+        if (bounceMat == null)
+        {
+            bounceMat = new PhysicsMaterial2D("HeroDeathHead_Bounce");
+            AssetDatabase.CreateAsset(bounceMat, bounceMatPath);
+        }
+        bounceMat.bounciness = 0.45f;
+        bounceMat.friction = 0.35f;
+        bounceMat.bounceCombine = PhysicsMaterialCombine2D.Maximum;
+        EditorUtility.SetDirty(bounceMat);
+
+        CreateDeathHeadPrefab(
+            "Assets/Prefabs/VFX/HeroDeathHead_Player.prefab",
+            "Assets/Graphics/Player/Knight/019-death-head-normal.png",
+            playerFlashMat,
+            bounceMat);
+
+        const string deathCrackPath = "Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab";
+        GameObject crackRoot = PrefabUtility.LoadPrefabContents(deathCrackPath);
+        if (crackRoot != null)
+        {
+            crackRoot.transform.localScale = new Vector3(2.1f, 2.1f, 1f);
+            SpriteRenderer sr = crackRoot.GetComponent<SpriteRenderer>();
+            if (sr != null)
+            {
+                sr.sharedMaterial = spellUnlitMat;
+                sr.sortingLayerName = "Gameplay";
+                sr.sortingOrder = 0;
+                AnimationClip dcClip = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Animations/VFX/deathCrack.anim");
+                Sprite first = ExtractFirstSpriteFromClip(dcClip, null);
+                if (first != null) sr.sprite = first;
+            }
+            AutoDestroyVFX adv = crackRoot.GetComponent<AutoDestroyVFX>();
+            if (adv != null)
+            {
+                SerializedObject so = new SerializedObject(adv);
+                so.FindProperty("autoDespawnAfterSeconds").floatValue = 0.45f;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            PrefabUtility.SaveAsPrefabAsset(crackRoot, deathCrackPath);
+            PrefabUtility.UnloadPrefabContents(crackRoot);
+        }
+
+        return bounceMat;
+    }
+
+    private static GameObject CreateDeathHeadPrefab(string prefabPath, string spritePath, Material mat, PhysicsMaterial2D bounceMat)
+    {
+        GameObject go = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        go.transform.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sharedMaterial = mat;
+        sr.sortingLayerName = "Gameplay";
+        sr.sortingOrder = 0;
+        sr.sprite = LoadFirstSprite(spritePath);
+
+        Rigidbody2D rb = go.AddComponent<Rigidbody2D>();
+        rb.gravityScale = 1.6f;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+        CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+        col.radius = 0.34f;
+        col.isTrigger = false;
+        col.sharedMaterial = bounceMat;
+
+        go.AddComponent<PooledObject>();
+        go.AddComponent<HeroDeathHeadVFX>();
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+        UnityEngine.Object.DestroyImmediate(go);
+        return saved;
+    }
+
+    private static void UpdatePlayerSpellPolygonHitboxes()
+    {
+        SetPrefabPolygonCollider("Assets/Prefabs/Starfall_Shockwave.prefab", DiveT1Points);
+        SetPrefabPolygonCollider("Assets/Prefabs/Cataclysm_Shockwave.prefab", DiveT2Wave1Points);
+        SetPrefabPolygonCollider("Assets/Prefabs/Cataclysm_MegaWave.prefab", DiveT2MegaPoints);
+        SetPrefabPolygonCollider("Assets/Prefabs/AstralWail_Burst.prefab", ConvertWorldPointsToLocal(ScreamT1Points, 1.86f, 2.29f, 3.25f));
+        SetPrefabPolygonCollider("Assets/Prefabs/VoidTempest_Burst.prefab", ConvertWorldPointsToLocal(ScreamT2Points, 2.48f, 2.34f, 4.74f));
+    }
+
+    private static Vector2[] ConvertWorldPointsToLocal(Vector2[] worldPoints, float scaleX, float scaleY, float offsetY)
+    {
+        Vector2[] local = new Vector2[worldPoints.Length];
+        for (int i = 0; i < worldPoints.Length; i++)
+        {
+            local[i] = new Vector2(worldPoints[i].x / scaleX, (worldPoints[i].y - offsetY) / scaleY);
+        }
+        return local;
+    }
+
+    private static void SetPrefabPolygonCollider(string prefabPath, Vector2[] points)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        if (root == null) return;
+        try
+        {
+            PolygonCollider2D poly = root.GetComponent<PolygonCollider2D>();
+            if (poly == null) poly = root.AddComponent<PolygonCollider2D>();
+            poly.isTrigger = true;
+            poly.offset = Vector2.zero;
+            poly.pathCount = 1;
+            poly.SetPath(0, points);
+
+            foreach (BoxCollider2D oldBox in root.GetComponents<BoxCollider2D>())
+            {
+                UnityEngine.Object.DestroyImmediate(oldBox);
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     private static Sprite ExtractFirstSpriteFromClip(AnimationClip clip, string fallbackSheetPath)
@@ -629,6 +788,7 @@ public static class LumenDoubleAssetBuilder
         bool allowWail,
         Player_Abilities.SpellTier wailTier,
         int maxFocus,
+        bool enablePhase2,
         SkinVfxBundle vfx)
     {
         LumenDoubleProfileSO p = ScriptableObject.CreateInstance<LumenDoubleProfileSO>();
@@ -652,6 +812,10 @@ public static class LumenDoubleAssetBuilder
         p.wailTier = wailTier;
         p.wailDamage = wailTier == Player_Abilities.SpellTier.Upgraded ? 2f : 1f;
         p.maxFocusHeals = maxFocus;
+        p.enablePhase2 = enablePhase2;
+        p.phase2HpThresholdRatio = 0.5f;
+        p.phase2DecisionSpeedMultiplier = 0.78f;
+        p.phase2ComboChance = 0.55f;
 
         p.fireballProjectilePrefab = vfx.fireballProjectile;
         p.fireballMuzzlePrefab = vfx.fireballMuzzle;
@@ -810,6 +974,7 @@ public static class LumenDoubleAssetBuilder
         Material screenMat,
         Material additiveMat,
         Material unlitMat,
+        GameObject deathHeadPrefab,
         bool isEcho)
     {
         Dictionary<string, string> skinGuidMap = BuildSkinRelPathToGuidMap(skin);
@@ -824,6 +989,8 @@ public static class LumenDoubleAssetBuilder
 
         Rigidbody2D rb = root.AddComponent<Rigidbody2D>();
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
         CapsuleCollider2D bodyCol = root.AddComponent<CapsuleCollider2D>();
         bodyCol.offset = new Vector2(0f, -0.2685f);
@@ -879,9 +1046,11 @@ public static class LumenDoubleAssetBuilder
         EnemyMeleeHitbox downHb = CreateHitbox(root.transform, "DownSlashHitbox", new Vector2(0f, -2.5f), new Vector2(3.0f, 3.0f), true);
         EnemyMeleeHitbox dashSlashHb = CreateHitbox(root.transform, "DashSlashHitbox", new Vector2(-2.6f, 0.25f), new Vector2(4.6f, 2.0f), true);
         EnemyMeleeHitbox greatSlashHb = CreateHitbox(root.transform, "GreatSlashHitbox", new Vector2(-2.2f, 0.45f), new Vector2(4.0f, 3.0f), true);
+        bool isVoid = skin == "WindElfWendy";
         EnemyMeleeHitbox cycloneHb = CreateHitbox(root.transform, "CycloneSlashHitbox", new Vector2(0f, 0.03f), new Vector2(5.0f, 2.4f), true);
-        EnemyMeleeHitbox diveHb = CreateHitbox(root.transform, "DiveShockwaveHitbox", new Vector2(0f, -0.4f), new Vector2(4.6f, 2.2f), false);
-        EnemyMeleeHitbox wailHb = CreateHitbox(root.transform, "WailHitbox", new Vector2(0f, 2.5f), new Vector2(5.0f, 5.2f), false);
+        EnemyMeleeHitbox diveHb = CreatePolygonHitbox(root.transform, "DiveShockwaveHitbox", new Vector2(0f, -1.245f), isVoid ? DiveT2Wave1Points : DiveT1Points, false);
+        EnemyMeleeHitbox diveMegaHb = CreatePolygonHitbox(root.transform, "DiveMegaWaveHitbox", new Vector2(0f, -1.245f), DiveT2MegaPoints, false);
+        EnemyMeleeHitbox wailHb = CreatePolygonHitbox(root.transform, "WailHitbox", Vector2.zero, isVoid ? ScreamT2Points : ScreamT1Points, false);
         EnemyMeleeHitbox superDashHb = CreateHitbox(root.transform, "SuperDashHitbox", new Vector2(-0.3f, 0f), new Vector2(1.6f, 1.8f), false);
 
         Transform fireballOrigin = new GameObject("FireballOrigin").transform;
@@ -908,7 +1077,6 @@ public static class LumenDoubleAssetBuilder
         GameObject bladeArtReadyVfx = CreateChildVfxObject(root.transform, "BladeArt_Ready_VFX", new Vector3(-0.031f, -0.241f, -0.001f), new Vector3(1.5044f, 1.5044f, 1f), unlitMat, "Assets/Animations/VFX/bladeArtReady.anim", skin, skinGuidMap, null, new Color(1f, 1f, 1f, 0.791f));
         GameObject bladeArtFlashVfx = CreateChildVfxObject(root.transform, "BladeArt_Flash_VFX", new Vector3(0.705f, -0.101f, -0.02f), new Vector3(8.8426f, 8.8425f, 1f), screenMat, "Assets/Animations/VFX/bladeArtSharpFlash.anim", skin, skinGuidMap, null);
         GameObject diveChargeVfx = CreateChildVfxObject(root.transform, "Dive_Charge_VFX", new Vector3(-0.36f, -0.21f, -0.0013f), new Vector3(3f, 3f, 1f), screenMat, "Assets/Animations/Spells/starfallCharge.anim", skin, skinGuidMap, "Spells Anim/010-quake-charge.png", new Color(1f, 1f, 1f, 0.728f));
-        bool isVoid = skin == "WindElfWendy";
         GameObject diveTrailVfx = CreateChildVfxObject(root.transform, "Dive_Trail_VFX",
             isVoid ? new Vector3(0.09f, 1.65f, -0.001f) : new Vector3(0.05f, 0.85f, -0.0013f),
             isVoid ? new Vector3(1.45f, 1.45f, 1f) : new Vector3(1.2f, 1.7f, 1f),
@@ -967,6 +1135,7 @@ public static class LumenDoubleAssetBuilder
         bso.FindProperty("greatSlashHitbox").objectReferenceValue = greatSlashHb;
         bso.FindProperty("cycloneSlashHitbox").objectReferenceValue = cycloneHb;
         bso.FindProperty("diveShockwaveHitbox").objectReferenceValue = diveHb;
+        bso.FindProperty("diveMegaWaveHitbox").objectReferenceValue = diveMegaHb;
         bso.FindProperty("wailHitbox").objectReferenceValue = wailHb;
         bso.FindProperty("superDashHitbox").objectReferenceValue = superDashHb;
         bso.FindProperty("fireballOrigin").objectReferenceValue = fireballOrigin;
@@ -988,6 +1157,9 @@ public static class LumenDoubleAssetBuilder
         bso.FindProperty("hurtCrackVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HurtCrack_VFX.prefab");
         bso.FindProperty("hurtGhostDarkVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HurtGhostDark_VFX.prefab");
         bso.FindProperty("deathCrackVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab");
+        bso.FindProperty("deathHeadPrefab").objectReferenceValue = deathHeadPrefab;
+        SetSoundCueProperty(bso.FindProperty("deathTailCue"), "Assets/Audio/SFX/Player/Player_Death_Tail.ogg", 0.9f, spatial3D: true);
+        bso.FindProperty("deathAnimDuration").floatValue = 1.45f;
 
         int terrainMask = 0;
         if (groundLayer >= 0) terrainMask |= 1 << groundLayer;
@@ -1038,6 +1210,27 @@ public static class LumenDoubleAssetBuilder
         return hb;
     }
 
+    private static EnemyMeleeHitbox CreatePolygonHitbox(Transform parent, string name, Vector2 offset, Vector2[] points, bool canBeParried)
+    {
+        GameObject go = new GameObject(name);
+        go.layer = parent.gameObject.layer;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(offset.x, offset.y, 0f);
+
+        PolygonCollider2D col = go.AddComponent<PolygonCollider2D>();
+        col.isTrigger = true;
+        col.offset = Vector2.zero;
+        col.pathCount = 1;
+        col.SetPath(0, points);
+        col.enabled = false;
+
+        EnemyMeleeHitbox hb = go.AddComponent<EnemyMeleeHitbox>();
+        SerializedObject so = new SerializedObject(hb);
+        so.FindProperty("canBeParried").boolValue = canBeParried;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return hb;
+    }
+
     private static void WirePlayerAndMarrowDuelistPrefabs()
     {
         string playerPath = "Assets/Prefabs/Player.prefab";
@@ -1046,10 +1239,12 @@ public static class LumenDoubleAssetBuilder
         {
             Player_VFX pvfx = playerRoot.GetComponent<Player_VFX>();
             GameObject clashPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/NailClash_VFX.prefab");
-            if (pvfx != null && clashPrefab != null)
+            GameObject deathHeadPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HeroDeathHead_Player.prefab");
+            if (pvfx != null)
             {
                 SerializedObject so = new SerializedObject(pvfx);
-                so.FindProperty("nailClashVfxPrefab").objectReferenceValue = clashPrefab;
+                if (clashPrefab != null) so.FindProperty("nailClashVfxPrefab").objectReferenceValue = clashPrefab;
+                if (deathHeadPrefab != null) so.FindProperty("heroDeathHeadPrefab").objectReferenceValue = deathHeadPrefab;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 

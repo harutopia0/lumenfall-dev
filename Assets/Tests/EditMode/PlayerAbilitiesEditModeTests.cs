@@ -207,11 +207,15 @@ namespace Lumenfall.Tests.EditMode
                 }
             }
 
-            // Verify export_alt shockwave hitbox sizes
-            BoxCollider2D lv1WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").GetComponent<BoxCollider2D>();
-            Assert.AreEqual(16.0f, lv1WaveCol.size.x, 0.01f);
-            BoxCollider2D lv2WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").GetComponent<BoxCollider2D>();
-            Assert.AreEqual(20.25f, lv2WaveCol.size.x, 0.01f);
+            // Verify export_alt shockwave polygon hitbox widths
+            PolygonCollider2D lv1WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").GetComponent<PolygonCollider2D>();
+            Assert.IsNotNull(lv1WaveCol);
+            Vector2[] lv1Pts = lv1WaveCol.GetPath(0);
+            Assert.AreEqual(16.02f, lv1Pts.Max(p => p.x) - lv1Pts.Min(p => p.x), 0.05f);
+            PolygonCollider2D lv2WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").GetComponent<PolygonCollider2D>();
+            Assert.IsNotNull(lv2WaveCol);
+            Vector2[] lv2Pts = lv2WaveCol.GetPath(0);
+            Assert.AreEqual(20.24f, lv2Pts.Max(p => p.x) - lv2Pts.Min(p => p.x), 0.05f);
 
             // Verify export_alt blend mode shaders on Spell VFX
             Assert.AreEqual("Lumenfall/Sprite-Unlit-Screen", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").transform.Find("Blast_VFX").GetComponent<SpriteRenderer>().sharedMaterial.shader.name);

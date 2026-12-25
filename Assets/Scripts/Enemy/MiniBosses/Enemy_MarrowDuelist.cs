@@ -114,8 +114,11 @@ public class Enemy_MarrowDuelist : Enemy
     public float EvadeRecoverDuration => evadeRecoverDuration;
 
     private float nextEvadeAllowedTime;
+    private float roarLockTimer;
     private AttackChoice lastAttack = AttackChoice.DashSlash;
     private int repeatCount;
+
+    public bool IsRoarLocked => roarLockTimer > 0f;
 
     private void Reset()
     {
@@ -171,13 +174,38 @@ public class Enemy_MarrowDuelist : Enemy
     protected override void OnEnable()
     {
         base.OnEnable();
+        EventBus.Subscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit += OnDamaged;
     }
 
     protected override void OnDisable()
     {
         base.OnDisable();
+        EventBus.Unsubscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit -= OnDamaged;
+    }
+
+    public void TickRoarLock(float dt)
+    {
+        if (roarLockTimer > 0f)
+        {
+            roarLockTimer = Mathf.Max(0f, roarLockTimer - dt);
+        }
+    }
+
+    private void HandleBossRoar(BossRoarEvent evt)
+    {
+        if (!evt.LockPlayer) return;
+        if (Health != null && Health.IsDead) return;
+        roarLockTimer = Mathf.Max(roarLockTimer, evt.Duration);
+        DeactivateMeleeHitbox();
+        DeactivateStompHitbox();
+        EnemyAudio?.SetMovementLoop(false);
+        if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        if (stateMachine != null && stateMachine.currentState != deadState)
+        {
+            stateMachine.ChangeState(IdleMoveState);
+        }
     }
 
     private void OnDamaged(Transform attacker)

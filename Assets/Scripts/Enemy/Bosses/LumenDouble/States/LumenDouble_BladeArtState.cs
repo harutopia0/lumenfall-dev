@@ -49,7 +49,7 @@ public class LumenDouble_BladeArtState : EnemyState
         hitboxActivated = false;
         hitboxDeactivated = false;
         boss.FaceTarget();
-        boss.SetAnimBoolSafe("nailArtCharge", true);
+        boss.SetExclusiveAnimBool("nailArtCharge");
         if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(true);
         if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(false);
         if (boss.BladeArtFlashObj != null) boss.BladeArtFlashObj.SetActive(false);
@@ -58,12 +58,7 @@ public class LumenDouble_BladeArtState : EnemyState
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("nailArtCharge", false);
-        boss.SetAnimBoolSafe("dashSlash", false);
-        boss.SetAnimBoolSafe("greatSlash", false);
-        boss.SetAnimBoolSafe("cycloneStart", false);
-        boss.SetAnimBoolSafe("cycloneSlash", false);
-        boss.SetAnimBoolSafe("cycloneEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(false);
         if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(false);
         if (boss.BladeArtFlashObj != null) boss.BladeArtFlashObj.SetActive(false);
@@ -130,7 +125,7 @@ public class LumenDouble_BladeArtState : EnemyState
                 if (art == LumenDoubleBladeArt.CycloneSlash)
                 {
                     phase = Phase.Start;
-                    boss.SetAnimBoolSafe("cycloneStart", true);
+                    boss.SetExclusiveAnimBool("cycloneStart");
                 }
                 else
                 {
@@ -140,7 +135,6 @@ public class LumenDouble_BladeArtState : EnemyState
         }
         else if (phase == Phase.Start && elapsed >= CycloneStartTime)
         {
-            boss.SetAnimBoolSafe("cycloneStart", false);
             BeginActiveArt();
         }
         else if (phase == Phase.Active)
@@ -188,8 +182,7 @@ public class LumenDouble_BladeArtState : EnemyState
                     activeHitbox?.Deactivate();
                     if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
                     phase = Phase.End;
-                    boss.SetAnimBoolSafe("cycloneSlash", false);
-                    boss.SetAnimBoolSafe("cycloneEnd", true);
+                    boss.SetExclusiveAnimBool("cycloneEnd");
                     if (boss.TempestWhirlVfxObj != null)
                     {
                         Animator twAnim = boss.TempestWhirlVfxObj.GetComponent<Animator>();
@@ -234,7 +227,7 @@ public class LumenDouble_BladeArtState : EnemyState
         switch (art)
         {
             case LumenDoubleBladeArt.CycloneSlash:
-                boss.SetAnimBoolSafe("cycloneSlash", true);
+                boss.SetExclusiveAnimBool("cycloneSlash");
                 activeHitbox = boss.CycloneSlashHitbox;
                 hitboxActivated = true;
                 activeHitbox?.Activate(dmg);
@@ -250,13 +243,13 @@ public class LumenDouble_BladeArtState : EnemyState
                 }
                 break;
             case LumenDoubleBladeArt.GreatSlash:
-                boss.SetAnimBoolSafe("greatSlash", true);
+                boss.SetExclusiveAnimBool("greatSlash");
                 activeHitbox = boss.GreatSlashHitbox;
                 if (boss.SunderSlashVfxObj != null) boss.SunderSlashVfxObj.SetActive(true);
                 break;
             case LumenDoubleBladeArt.DashSlash:
             default:
-                boss.SetAnimBoolSafe("dashSlash", true);
+                boss.SetExclusiveAnimBool("dashSlash");
                 activeHitbox = boss.DashSlashHitbox;
                 hitboxActivated = true;
                 activeHitbox?.Activate(dmg);

@@ -64,6 +64,12 @@ public class LumenDoubleProfileSO : ScriptableObject
     public float focusChargeDuration = 1.15f;
     [Range(0.1f, 0.9f)] public float focusHpThresholdRatio = 0.6f;
 
+    [Header("Phase 2 Escalation")]
+    public bool enablePhase2 = false;
+    [Range(0.2f, 0.8f)] public float phase2HpThresholdRatio = 0.5f;
+    public float phase2DecisionSpeedMultiplier = 0.78f;
+    [Range(0f, 1f)] public float phase2ComboChance = 0.55f;
+
     [Header("Pooled VFX & Projectiles (Per-Skin)")]
     public GameObject fireballProjectilePrefab;
     public GameObject fireballMuzzlePrefab;

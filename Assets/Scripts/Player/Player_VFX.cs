@@ -72,6 +72,7 @@ public class Player_VFX : MonoBehaviour
     [SerializeField] private Vector3 hurtCrackVfxOffset = new Vector3(0f, -0.5f, 0f);
     [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
+    [SerializeField] private GameObject heroDeathHeadPrefab;
     [FormerlySerializedAs("superDashWallHitVfxPrefab")]
     [SerializeField] private GameObject astralSurgeWallHitVfxPrefab;
 
@@ -214,6 +215,11 @@ public class Player_VFX : MonoBehaviour
         {
             PoolManager.Instance.Prewarm(nailClashVfxPrefab, 2);
         }
+
+        if (PoolManager.HasInstance && heroDeathHeadPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(heroDeathHeadPrefab, 1);
+        }
     }
 
     private void OnEnable()
@@ -331,9 +337,66 @@ public class Player_VFX : MonoBehaviour
 
     private void HandlePlayerDeath(PlayerDeathEvent evt)
     {
+        // 4-phase death VFX (crack, ash spew, shatter burst + head pop) is driven by Player_DeadState.
+    }
+
+    /// <summary>Spawns the pooled DeathCrack VFX at <paramref name="position"/>.</summary>
+    public void PlayDeathCrackVfx(Vector3 position)
+    {
         if (deathCrackVfxPrefab == null) return;
-        Vector3 pos = new Vector3(evt.Position.x, evt.Position.y, evt.Position.z + zDepthSettings.impactEffectZOffset);
+        Vector3 pos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
         SpawnPooledVfx(deathCrackVfxPrefab, pos, Quaternion.identity);
+    }
+
+    /// <summary>Spawns outward left/right dark void blobs for the death ash-spew phase.</summary>
+    public void PlayDeathAshSpewPair(Vector3 position)
+    {
+        if (hurtGhostDarkVfxPrefab == null) return;
+        Vector3 spawnPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
+        for (int i = 0; i < 2; i++)
+        {
+            float deg = i == 0 ? Random.Range(150f, 210f) : Random.Range(-30f, 30f);
+            float rad = deg * Mathf.Deg2Rad;
+            Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            float speed = Random.Range(12f, 22f);
+            GameObject ghostObj = SpawnPooledVfx(hurtGhostDarkVfxPrefab, spawnPos, Quaternion.identity);
+            if (ghostObj != null)
+            {
+                ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, i % 2);
+            }
+        }
+    }
+
+    /// <summary>Spawns the final death shatter burst (DeathCrack, 14 radial void blobs, and bouncing HeroDeathHead).</summary>
+    public void PlayDeathShatterBurst(Vector3 position, int facingDir)
+    {
+        PlayDeathCrackVfx(position);
+
+        if (hurtGhostDarkVfxPrefab != null)
+        {
+            Vector3 spawnPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
+            for (int i = 0; i < 14; i++)
+            {
+                float rad = Random.Range(0f, 360f) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                float speed = Random.Range(14f, 28f);
+                GameObject ghostObj = SpawnPooledVfx(hurtGhostDarkVfxPrefab, spawnPos, Quaternion.identity);
+                if (ghostObj != null)
+                {
+                    ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, i % 2);
+                }
+            }
+        }
+
+        if (heroDeathHeadPrefab != null)
+        {
+            Vector3 headPos = position + new Vector3(0f, 0.25f, zDepthSettings.impactEffectZOffset);
+            GameObject headObj = SpawnPooledVfx(heroDeathHeadPrefab, headPos, Quaternion.identity);
+            if (headObj != null)
+            {
+                headObj.GetComponent<HeroDeathHeadVFX>()?.Launch(facingDir);
+            }
+        }
     }
 
     /// <summary>Spawns the ground jump puff VFX at the player's feet and attaches fall tracking.</summary>

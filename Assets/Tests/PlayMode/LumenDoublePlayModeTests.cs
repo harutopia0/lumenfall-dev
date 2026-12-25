@@ -20,9 +20,12 @@ namespace Lumenfall.Tests.PlayMode
         {
             testRoot = new GameObject("LumenDoubleTestRoot");
 
-            poolObj = new GameObject("PoolManager");
-            poolObj.transform.SetParent(testRoot.transform);
-            poolObj.AddComponent<PoolManager>();
+            if (!PoolManager.HasInstance)
+            {
+                poolObj = new GameObject("PoolManager");
+                poolObj.transform.SetParent(testRoot.transform);
+                poolObj.AddComponent<PoolManager>();
+            }
 
             var floor = new GameObject("Floor") { layer = LayerMask.NameToLayer("Ground") };
             floor.transform.SetParent(testRoot.transform);
@@ -43,8 +46,15 @@ namespace Lumenfall.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            Time.timeScale = 1f;
             if (testRoot != null) Object.Destroy(testRoot);
             yield return null;
+        }
+
+        private sealed class TestPolygonTarget : MonoBehaviour, IDamageable
+        {
+            public float TotalDamage { get; private set; }
+            public void TakeDamage(float damage, Transform damageDealer) => TotalDamage += damage;
         }
 
         private EnemyMeleeHitbox CreateTestHitbox(Vector3 worldPos, Vector2 size, bool canBeParried, float damage = 1f)
@@ -506,6 +516,167 @@ namespace Lumenfall.Tests.PlayMode
             yield return new WaitForSeconds(0.08f);
             BossRewardLightStreamVFX[] streamsB = Object.FindObjectsByType<BossRewardLightStreamVFX>(FindObjectsInactive.Exclude);
             Assert.AreEqual(0, streamsB.Length, "Non-skill Arena must NOT spawn BossRewardLightStreamVFX");
+        }
+
+        [UnityTest]
+        public IEnumerator Boss_NeutralState_SetsSingleExclusiveAnimatorBool_And_Phase2ActivatesAtHalfHp()
+        {
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(12f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+            yield return null;
+
+            Animator anim = boss.GetComponentInChildren<Animator>();
+            for (int f = 0; f < 5; f++)
+            {
+                yield return new WaitForFixedUpdate();
+                int activeCount = 0;
+                foreach (AnimatorControllerParameter param in anim.parameters)
+                {
+                    if (param.type == AnimatorControllerParameterType.Bool && anim.GetBool(param.nameHash))
+                    {
+                        activeCount++;
+                    }
+                }
+                Assert.LessOrEqual(activeCount, 1, "Boss Animator must never have >1 active bool simultaneously");
+            }
+
+            // Drop Guardian below 50% HP -> triggers Phase 2 + IntroRoarState
+            Assert.IsFalse(boss.IsPhase2);
+            boss.Health.TakeDamage(boss.Health.MaxHp * 0.55f, player.transform, ignoreEvasion: true);
+            yield return null;
+            Assert.IsTrue(boss.IsPhase2, "Guardian must enter Phase 2 at <= 50% HP");
+            Assert.AreSame(boss.IntroRoarState, boss.StateMachine.currentState, "Phase 2 shift must enter IntroRoarState");
+        }
+
+        [UnityTest]
+        public IEnumerator IntroRoarEvent_Locks_LumenDouble_MarrowDuelist_And_RingfallElder()
+        {
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(10f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+
+            GameObject duelistPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_MarrowDuelist.prefab");
+            GameObject duelistGo = Object.Instantiate(duelistPrefab, Origin + new Vector3(18f, 0f, 0f), Quaternion.identity);
+            duelistGo.transform.SetParent(testRoot.transform);
+            Enemy_MarrowDuelist duelist = duelistGo.GetComponent<Enemy_MarrowDuelist>();
+
+            GameObject elderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_RingfallElder.prefab");
+            GameObject elderGo = Object.Instantiate(elderPrefab, Origin + new Vector3(26f, 4f, 0f), Quaternion.identity);
+            elderGo.transform.SetParent(testRoot.transform);
+            Boss_RingfallElder elder = elderGo.GetComponent<Boss_RingfallElder>();
+
+            yield return null;
+            EventBus.Publish(new BossRoarEvent(Origin, 0.25f, lockPlayer: true));
+            yield return null;
+
+            Assert.AreSame(boss.IntroRoarState, boss.StateMachine.currentState, "LumenDouble must enter IntroRoarState during BossRoarEvent");
+            Assert.IsTrue(duelist.IsRoarLocked, "MarrowDuelist must lock during BossRoarEvent");
+            Assert.IsTrue(elder.IsRoarLocked, "RingfallElder must lock during BossRoarEvent");
+
+            yield return new WaitForSeconds(0.32f);
+            Assert.AreSame(boss.NeutralState, boss.StateMachine.currentState, "LumenDouble must resume NeutralState after roar lock");
+            Assert.IsFalse(duelist.IsRoarLocked, "MarrowDuelist must unlock after roar duration");
+            Assert.IsFalse(elder.IsRoarLocked, "RingfallElder must unlock after roar duration");
+        }
+
+        [UnityTest]
+        public IEnumerator ExportAltPolygonHitboxes_VoidTempestHitsGroundedEnemy_And_StarfallDomeExcludesOuterCorner()
+        {
+            GameObject dummyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_MarrowDuelist.prefab");
+            GameObject groundedEnemyGo = Object.Instantiate(dummyPrefab, player.transform.position + new Vector3(2.0f, 0f, 0f), Quaternion.identity);
+            groundedEnemyGo.transform.SetParent(testRoot.transform);
+            Enemy_Health groundedHp = groundedEnemyGo.GetComponent<Enemy_Health>();
+            float hpBefore = groundedHp.CurrentHp;
+
+            GameObject voidTempestPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VoidTempest_Burst.prefab");
+            Vector3 vtPos = player.transform.position + new Vector3(0f, 4.74f, 0.001f);
+            GameObject vtGo = PoolManager.Instance.Spawn(voidTempestPrefab, vtPos, Quaternion.identity);
+            vtGo.transform.localScale = new Vector3(-2.48f, 2.34f, 1f);
+            Physics2D.SyncTransforms();
+
+            yield return new WaitForSeconds(0.08f);
+            Assert.Less(groundedHp.CurrentHp, hpBefore, "VoidTempest_Burst polygon must hit grounded enemy beside Player");
+            PoolManager.Instance.Despawn(vtGo);
+
+            // Starfall_Shockwave dome polygon: hits grounded target at x=+6.5, y=+0.5, misses high outer corner x=+7.5, y=+3.0
+            var domeEnemyGo = new GameObject("DomeTarget") { layer = LayerMask.NameToLayer("Enemy") };
+            domeEnemyGo.transform.SetParent(testRoot.transform);
+            domeEnemyGo.transform.position = Origin + new Vector3(6.5f, 0.5f, 0f);
+            domeEnemyGo.AddComponent<BoxCollider2D>().size = new Vector2(0.6f, 0.6f);
+            var domeTarget = domeEnemyGo.AddComponent<TestPolygonTarget>();
+
+            var cornerEnemyGo = new GameObject("OuterCornerTarget") { layer = LayerMask.NameToLayer("Enemy") };
+            cornerEnemyGo.transform.SetParent(testRoot.transform);
+            cornerEnemyGo.transform.position = Origin + new Vector3(7.5f, 3.0f, 0f);
+            cornerEnemyGo.AddComponent<BoxCollider2D>().size = new Vector2(0.6f, 0.6f);
+            var cornerTarget = cornerEnemyGo.AddComponent<TestPolygonTarget>();
+
+            GameObject starfallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab");
+            GameObject sfGo = PoolManager.Instance.Spawn(starfallPrefab, Origin, Quaternion.identity);
+            Physics2D.SyncTransforms();
+            sfGo.GetComponent<Starfall_Shockwave>().EnableHitbox();
+            yield return null;
+
+            Assert.Greater(domeTarget.TotalDamage, 0f, "Starfall_Shockwave polygon must hit grounded enemy inside dome");
+            Assert.AreEqual(0f, cornerTarget.TotalDamage, 0.01f, "Starfall_Shockwave dome must NOT hit high outer rectangle corner");
+            PoolManager.Instance.Despawn(sfGo);
+        }
+
+        [UnityTest]
+        public IEnumerator ExportAltHeroDeath_SpawnsBouncingHead_HidesBodyAtShatter_AndRestoresOnPlayerRevive()
+        {
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(14f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+            boss.SetDeathDurationForTest(0.30f);
+            yield return null;
+
+            boss.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+            yield return new WaitForSeconds(0.28f);
+            HeroDeathHeadVFX bossHead = Object.FindAnyObjectByType<HeroDeathHeadVFX>();
+            Assert.IsNotNull(bossHead, "Boss_LumenDouble death shatter must spawn HeroDeathHeadVFX");
+            PoolManager.Instance.Despawn(bossHead.gameObject);
+
+            // Player death -> shatter at 1.35s spawns HeroDeathHeadVFX & hides body, then respawns at 2.65s
+            bool respawnFired = false;
+            void OnRespawn(PlayerDeathRespawnRequestedEvent _) => respawnFired = true;
+            EventBus.Subscribe<PlayerDeathRespawnRequestedEvent>(OnRespawn);
+            bool prevTransitionEnabled = SceneTransitionManager.HasInstance && SceneTransitionManager.Instance.enabled;
+            if (SceneTransitionManager.HasInstance)
+            {
+                SceneTransitionManager.Instance.enabled = false;
+            }
+            try
+            {
+                player.health.TakeDamage(99f, bossGo.transform);
+                SpriteRenderer playerSr = player.anim.GetComponent<SpriteRenderer>();
+                Assert.IsTrue(playerSr.enabled, "Player body must remain visible during death animation before shatter");
+
+                yield return new WaitForSeconds(1.45f);
+                Assert.IsFalse(playerSr.enabled, "Player body must hide at shatter");
+                HeroDeathHeadVFX playerHead = Object.FindAnyObjectByType<HeroDeathHeadVFX>();
+                Assert.IsNotNull(playerHead, "Player death shatter must spawn HeroDeathHeadVFX");
+                PoolManager.Instance.Despawn(playerHead.gameObject);
+
+                yield return new WaitForSeconds(1.30f);
+                Assert.IsTrue(respawnFired, "PlayerDeathRespawnRequestedEvent must fire after ~2.65s");
+
+                player.Revive();
+                Assert.IsTrue(playerSr.enabled, "Player body must restore visibility on Revive()");
+            }
+            finally
+            {
+                Time.timeScale = 1f;
+                EventBus.Unsubscribe<PlayerDeathRespawnRequestedEvent>(OnRespawn);
+                if (SceneTransitionManager.HasInstance)
+                {
+                    SceneTransitionManager.Instance.enabled = prevTransitionEnabled;
+                }
+            }
         }
     }
 }

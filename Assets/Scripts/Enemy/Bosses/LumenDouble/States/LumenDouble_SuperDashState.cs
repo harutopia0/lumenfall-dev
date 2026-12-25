@@ -21,16 +21,14 @@ public class LumenDouble_SuperDashState : EnemyState
         elapsed = 0f;
         boss.FaceTarget();
         dashDir = boss.facingDir >= 0 ? 1 : -1;
-        boss.SetAnimBoolSafe("superDashCharge", true);
+        boss.SetExclusiveAnimBool("superDashCharge");
         if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(true);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.superDashChargeCue);
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("superDashCharge", false);
-        boss.SetAnimBoolSafe("superDash", false);
-        boss.SetAnimBoolSafe("superDashEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(false);
         if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(false);
         boss.SuperDashHitbox?.Deactivate();
@@ -65,8 +63,7 @@ public class LumenDouble_SuperDashState : EnemyState
         {
             phase = Phase.Dash;
             elapsed = 0f;
-            boss.SetAnimBoolSafe("superDashCharge", false);
-            boss.SetAnimBoolSafe("superDash", true);
+            boss.SetExclusiveAnimBool("superDash");
             if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(false);
             if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(true);
 
@@ -91,8 +88,7 @@ public class LumenDouble_SuperDashState : EnemyState
             {
                 phase = Phase.End;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("superDash", false);
-                boss.SetAnimBoolSafe("superDashEnd", true);
+                boss.SetExclusiveAnimBool("superDashEnd");
                 if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(false);
                 boss.SuperDashHitbox?.Deactivate();
                 if (rb != null) rb.linearVelocity = Vector2.zero;
