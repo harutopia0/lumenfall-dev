@@ -403,11 +403,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.95
+      value: 2.75
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalRotation.w
@@ -439,10 +439,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 476309212}
+    m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
 --- !u!4 &16709091 stripped
@@ -11072,28 +11069,6 @@ MonoBehaviour:
           rid: -2
         m_Provider2DCache:
           rid: -2
---- !u!1001 &476309211
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 16709091}
-    m_Modifications:
-    - target: {fileID: 6091970902883072721, guid: 441f1d7ad01c4e4ca54e2b551606d734, type: 3}
-      propertyPath: m_Name
-      value: PedestalArt
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 441f1d7ad01c4e4ca54e2b551606d734, type: 3}
---- !u!4 &476309212 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 5114111890056859322, guid: 441f1d7ad01c4e4ca54e2b551606d734, type: 3}
-  m_PrefabInstance: {fileID: 476309211}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &477228198
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -49729,6 +49704,7 @@ MonoBehaviour:
   waves: []
   spawnPoints: []
   maxConcurrentAlive: 6
+  startOnTriggerEnter: 1
   endWaitDuration: -1
   enableIntroRoarLock: 1
   roarLockDuration: -1

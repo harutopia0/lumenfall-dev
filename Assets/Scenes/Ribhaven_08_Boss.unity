@@ -3855,28 +3855,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4956101193987695014, guid: 90f72005a3cd4e0e9f079f2c250af2bf, type: 3}
   m_PrefabInstance: {fileID: 159824880}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &162044108
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1037638807}
-    m_Modifications:
-    - target: {fileID: 8538631149633177745, guid: 02a4fce0dbbb4c1db56986cf341e1889, type: 3}
-      propertyPath: m_Name
-      value: PedestalArt
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 02a4fce0dbbb4c1db56986cf341e1889, type: 3}
---- !u!4 &162044109 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 155638297079055735, guid: 02a4fce0dbbb4c1db56986cf341e1889, type: 3}
-  m_PrefabInstance: {fileID: 162044108}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &165518032
 GameObject:
   m_ObjectHideFlags: 0
@@ -8277,6 +8255,7 @@ MonoBehaviour:
   - {fileID: 1163445857}
   - {fileID: 1531491058}
   maxConcurrentAlive: 6
+  startOnTriggerEnter: 1
   endWaitDuration: -1
   enableIntroRoarLock: 1
   roarLockDuration: -1
@@ -41340,11 +41319,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.6
+      value: 2.75
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.02
       objectReference: {fileID: 0}
     - target: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
       propertyPath: m_LocalRotation.w
@@ -41376,10 +41355,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 8169014300048503991, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 162044109}
+    m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dc98fd6a065af494f98d6ecb2fb005a5, type: 3}
 --- !u!4 &1037638807 stripped
