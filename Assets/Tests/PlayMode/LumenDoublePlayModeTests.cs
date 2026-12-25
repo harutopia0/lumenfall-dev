@@ -636,7 +636,7 @@ namespace Lumenfall.Tests.PlayMode
             yield return null;
 
             boss.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
-            yield return new WaitForSeconds(0.28f);
+            yield return new WaitForSeconds(0.32f);
             HeroDeathHeadVFX bossHead = Object.FindAnyObjectByType<HeroDeathHeadVFX>();
             Assert.IsNotNull(bossHead, "Boss_LumenDouble death shatter must spawn HeroDeathHeadVFX");
             PoolManager.Instance.Despawn(bossHead.gameObject);
@@ -655,15 +655,30 @@ namespace Lumenfall.Tests.PlayMode
                 player.health.TakeDamage(99f, bossGo.transform);
                 SpriteRenderer playerSr = player.anim.GetComponent<SpriteRenderer>();
                 Assert.IsTrue(playerSr.enabled, "Player body must remain visible during death animation before shatter");
+                Assert.IsNotNull(Object.FindAnyObjectByType<HeroDeathParticlesVFX>(), "Player death must spawn HeroDeathParticlesVFX");
 
-                yield return new WaitForSeconds(1.45f);
-                Assert.IsFalse(playerSr.enabled, "Player body must hide at shatter");
+                yield return new WaitForSeconds(1.65f);
+                Assert.IsTrue(playerSr.enabled, "Player body must stay visible through full 18-frame clip before 1.80s shatter");
+
+                yield return new WaitForSeconds(0.25f);
+                Assert.IsFalse(playerSr.enabled, "Player body must hide at 1.80s shatter");
                 HeroDeathHeadVFX playerHead = Object.FindAnyObjectByType<HeroDeathHeadVFX>();
                 Assert.IsNotNull(playerHead, "Player death shatter must spawn HeroDeathHeadVFX");
+
+                // Wait for CorpseHead to complete its ~2.0s arc and hit floor -> chips & swaps to 020-death-head-cracked, and DEATH_WAIT (2.85s) fires respawn
+                float chipWait = 0f;
+                while (chipWait < 2.6f && !playerHead.HasChipped)
+                {
+                    yield return null;
+                    chipWait += Time.deltaTime;
+                }
+                Assert.IsTrue(playerHead.HasChipped, "HeroDeathHeadVFX must chip and swap to 020-death-head-cracked on ground impact");
+                Assert.IsNotNull(Object.FindAnyObjectByType<HeroDeathChipVFX>(), "Chip impact must spawn HeroDeathChipVFX");
                 PoolManager.Instance.Despawn(playerHead.gameObject);
 
-                yield return new WaitForSeconds(1.30f);
-                Assert.IsTrue(respawnFired, "PlayerDeathRespawnRequestedEvent must fire after ~2.65s");
+                float remainWait = Mathf.Max(0.15f, 2.95f - (1.90f + chipWait));
+                yield return new WaitForSeconds(remainWait);
+                Assert.IsTrue(respawnFired, "PlayerDeathRespawnRequestedEvent must fire after ~2.85s");
 
                 player.Revive();
                 Assert.IsTrue(playerSr.enabled, "Player body must restore visibility on Revive()");

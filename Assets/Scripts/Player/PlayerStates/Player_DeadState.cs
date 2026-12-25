@@ -3,17 +3,17 @@ using Lumenfall.Core;
 
 public class Player_DeadState : PlayerState
 {
-    private const float AshSpewStart = 0.20f;
-    private const float AshSpewInterval = 0.12f;
-    private const float ShatterTime = 1.35f;
-    private const float RespawnRequestTime = 2.65f;
+    private const float BlowTime = 0.70f;
+    private const float ShatterTime = 1.80f;
+    private const float RespawnRequestTime = 2.85f;
 
     private float elapsed;
-    private float nextAshSpewTime;
+    private bool blowStarted;
     private bool rumbleStarted;
     private bool shattered;
     private bool respawnRequested;
     private SpriteRenderer bodyRenderer;
+    private HeroDeathParticlesVFX activeDeathParticles;
 
     public override bool CanGaleStepDuringState => false;
 
@@ -26,7 +26,7 @@ public class Player_DeadState : PlayerState
         base.Enter();
 
         elapsed = 0f;
-        nextAshSpewTime = AshSpewStart;
+        blowStarted = false;
         rumbleStarted = false;
         shattered = false;
         respawnRequested = false;
@@ -45,13 +45,17 @@ public class Player_DeadState : PlayerState
         }
 
         EventBus.Publish(new HitStopRequestedEvent(0.20f, 0.0001f, 0.001f, 0.05f));
-        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Average));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
         player.playerVfx?.PlayDeathCrackVfx(player.transform.position);
-        player.playerVfx?.PlayDeathAshSpewPair(player.transform.position);
+        player.playerVfx?.PlayDeathInitialGhostBurst(player.transform.position);
+        activeDeathParticles = player.playerVfx?.SpawnDeathParticles(player.transform.position);
     }
 
     public override void Exit()
     {
+        activeDeathParticles?.StopAshSpew();
+        activeDeathParticles = null;
+
         if (rumbleStarted)
         {
             rumbleStarted = false;
@@ -72,36 +76,29 @@ public class Player_DeadState : PlayerState
 
         elapsed += Time.deltaTime;
 
-        if (!shattered && elapsed >= AshSpewStart)
+        if (!blowStarted && elapsed >= BlowTime)
         {
-            if (!rumbleStarted)
-            {
-                rumbleStarted = true;
-                EventBus.Publish(new CameraRumbleEvent(true, 0.12f));
-            }
-
-            if (elapsed >= nextAshSpewTime)
-            {
-                nextAshSpewTime = elapsed + AshSpewInterval;
-                player.playerVfx?.PlayDeathAshSpewPair(player.transform.position);
-            }
+            blowStarted = true;
+            rumbleStarted = true;
+            EventBus.Publish(new CameraRumbleEvent(true, 0.14f));
+            activeDeathParticles?.StartAshSpew();
         }
 
         if (!shattered && elapsed >= ShatterTime)
         {
             shattered = true;
+            activeDeathParticles?.StopAshSpew();
             if (rumbleStarted)
             {
                 rumbleStarted = false;
                 EventBus.Publish(new CameraRumbleEvent(false, 0f));
             }
 
-            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
             if (bodyRenderer != null)
             {
                 bodyRenderer.enabled = false;
             }
-            player.playerVfx?.PlayDeathShatterBurst(player.transform.position, player.facingDir);
+            player.playerVfx?.SpawnDeathHead(player.transform.position, player.facingDir);
         }
 
         if (!respawnRequested && elapsed >= RespawnRequestTime)

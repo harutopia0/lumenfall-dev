@@ -111,7 +111,7 @@ Rigidbody2D:
   m_Mass: 1
   m_LinearDamping: 0
   m_AngularDamping: 0.05
-  m_GravityScale: 1.6
+  m_GravityScale: 1.5
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -183,8 +183,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7f7391c97ae9b547b23c9ccd2308c01, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Lumenfall::HeroDeathHeadVFX
+  normalSprite: {fileID: 21300000, guid: 8c6f1dd18a292e4469b1de42c499e823, type: 3}
+  crackedSprite: {fileID: 21300000, guid: babb02f1a866d0240a58bae4dfd1a52d, type: 3}
+  chip1Prefab: {fileID: 6297161782149901731, guid: 699b87667fc02204f84139a100bd0843, type: 3}
+  chip2Prefab: {fileID: 2806446107082715367, guid: 4243fe8ca53a1c741b7e0cc24c98a0d2, type: 3}
   defaultLifetime: 8
-  gravityScale: 1.6
-  horizontalSpeedRange: {x: 3.5, y: 6}
-  upwardSpeedRange: {x: 11.5, y: 13.8}
-  angularSpeedRange: {x: 260, y: 420}
+  gravityScale: 1.5
+  launchSpeed: 15

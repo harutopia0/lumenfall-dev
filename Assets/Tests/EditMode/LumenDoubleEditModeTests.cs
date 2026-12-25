@@ -378,12 +378,48 @@ namespace Lumenfall.Tests.EditMode
             GameObject playerDeathHead = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HeroDeathHead_Player.prefab");
             Assert.IsNotNull(playerDeathHead);
             Assert.IsNotNull(playerDeathHead.GetComponent<PooledObject>());
-            Assert.IsNotNull(playerDeathHead.GetComponent<HeroDeathHeadVFX>());
+            HeroDeathHeadVFX playerHeadComp = playerDeathHead.GetComponent<HeroDeathHeadVFX>();
+            Assert.IsNotNull(playerHeadComp);
             SpriteRenderer dhSr = playerDeathHead.GetComponent<SpriteRenderer>();
             Assert.AreEqual("Gameplay", dhSr.sortingLayerName);
             Assert.AreEqual(0, dhSr.sortingOrder);
             Assert.IsNotNull(dhSr.sprite);
             Assert.IsNotNull(dhSr.sharedMaterial);
+            Assert.AreEqual(0f, playerDeathHead.GetComponent<CircleCollider2D>().sharedMaterial.bounciness, 0.001f);
+            SerializedObject dhSo = new SerializedObject(playerHeadComp);
+            Assert.IsNotNull(dhSo.FindProperty("normalSprite").objectReferenceValue);
+            Assert.IsNotNull(dhSo.FindProperty("crackedSprite").objectReferenceValue);
+            Assert.IsNotNull(dhSo.FindProperty("chip1Prefab").objectReferenceValue);
+            Assert.IsNotNull(dhSo.FindProperty("chip2Prefab").objectReferenceValue);
+
+            GameObject deathParticles = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HeroDeathParticles_VFX.prefab");
+            Assert.IsNotNull(deathParticles);
+            Assert.IsNotNull(deathParticles.GetComponent<PooledObject>());
+            Assert.IsNotNull(deathParticles.GetComponent<HeroDeathParticlesVFX>());
+            ParticleSystemRenderer[] psrs = deathParticles.GetComponentsInChildren<ParticleSystemRenderer>(true);
+            Assert.AreEqual(4, psrs.Length);
+            foreach (ParticleSystemRenderer psr in psrs)
+            {
+                Assert.AreEqual("Gameplay", psr.sortingLayerName);
+                Assert.AreEqual(0, psr.sortingOrder);
+                Assert.IsNotNull(psr.sharedMaterial);
+            }
+
+            foreach (string chipPath in new[] { "Assets/Prefabs/VFX/HeroDeathChip1_VFX.prefab", "Assets/Prefabs/VFX/HeroDeathChip2_VFX.prefab" })
+            {
+                GameObject chip = AssetDatabase.LoadAssetAtPath<GameObject>(chipPath);
+                Assert.IsNotNull(chip, $"Missing {chipPath}");
+                Assert.IsNotNull(chip.GetComponent<PooledObject>());
+                Assert.IsNotNull(chip.GetComponent<HeroDeathChipVFX>());
+                SpriteRenderer csr = chip.GetComponent<SpriteRenderer>();
+                Assert.AreEqual("Gameplay", csr.sortingLayerName);
+                Assert.AreEqual(0, csr.sortingOrder);
+                Assert.IsNotNull(csr.sprite);
+                Assert.IsNotNull(csr.sharedMaterial);
+            }
+
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Graphics/Bosses/LumenDouble/ZSmallBriquette/Knight/019-death-head-normal.png"));
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Graphics/Bosses/LumenDouble/ZSmallBriquette/Knight/020-death-head-cracked.png"));
 
             GameObject deathCrack = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab");
             Assert.IsNotNull(deathCrack);

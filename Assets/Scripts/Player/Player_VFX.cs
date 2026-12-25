@@ -73,6 +73,7 @@ public class Player_VFX : MonoBehaviour
     [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
     [SerializeField] private GameObject heroDeathHeadPrefab;
+    [SerializeField] private GameObject heroDeathParticlesPrefab;
     [FormerlySerializedAs("superDashWallHitVfxPrefab")]
     [SerializeField] private GameObject astralSurgeWallHitVfxPrefab;
 
@@ -220,6 +221,11 @@ public class Player_VFX : MonoBehaviour
         {
             PoolManager.Instance.Prewarm(heroDeathHeadPrefab, 1);
         }
+
+        if (PoolManager.HasInstance && heroDeathParticlesPrefab != null)
+        {
+            PoolManager.Instance.Prewarm(heroDeathParticlesPrefab, 1);
+        }
     }
 
     private void OnEnable()
@@ -340,25 +346,33 @@ public class Player_VFX : MonoBehaviour
         // 4-phase death VFX (crack, ash spew, shatter burst + head pop) is driven by Player_DeadState.
     }
 
-    /// <summary>Spawns the pooled DeathCrack VFX at <paramref name="position"/>.</summary>
+    /// <summary>Spawns the pooled DeathCrack VFX pair at <paramref name="position"/> (2.5 primary + 3.0 rotated secondary).</summary>
     public void PlayDeathCrackVfx(Vector3 position)
     {
         if (deathCrackVfxPrefab == null) return;
         Vector3 pos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
-        SpawnPooledVfx(deathCrackVfxPrefab, pos, Quaternion.identity);
+        GameObject primary = SpawnPooledVfx(deathCrackVfxPrefab, pos, Quaternion.identity);
+        if (primary != null) primary.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
+
+        Quaternion rot2 = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        GameObject secondary = SpawnPooledVfx(deathCrackVfxPrefab, pos, rot2);
+        if (secondary != null)
+        {
+            float flipX = Random.value < 0.5f ? -3.0f : 3.0f;
+            secondary.transform.localScale = new Vector3(flipX, 3.0f, 1f);
+        }
     }
 
-    /// <summary>Spawns outward left/right dark void blobs for the death ash-spew phase.</summary>
-    public void PlayDeathAshSpewPair(Vector3 position)
+    /// <summary>Spawns the 16 radial GhostDark droplets on death initiation (<c>export_alt</c> <c>Initiate</c>).</summary>
+    public void PlayDeathInitialGhostBurst(Vector3 position)
     {
         if (hurtGhostDarkVfxPrefab == null) return;
         Vector3 spawnPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 16; i++)
         {
-            float deg = i == 0 ? Random.Range(150f, 210f) : Random.Range(-30f, 30f);
-            float rad = deg * Mathf.Deg2Rad;
+            float rad = Random.Range(0f, 360f) * Mathf.Deg2Rad;
             Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-            float speed = Random.Range(12f, 22f);
+            float speed = Random.Range(20f, 35f);
             GameObject ghostObj = SpawnPooledVfx(hurtGhostDarkVfxPrefab, spawnPos, Quaternion.identity);
             if (ghostObj != null)
             {
@@ -367,36 +381,29 @@ public class Player_VFX : MonoBehaviour
         }
     }
 
-    /// <summary>Spawns the final death shatter burst (DeathCrack, 14 radial void blobs, and bouncing HeroDeathHead).</summary>
-    public void PlayDeathShatterBurst(Vector3 position, int facingDir)
+    /// <summary>Spawns the pooled <see cref="HeroDeathParticlesVFX"/> emitter group (<c>Particle Wave</c>, <c>Shade Particles</c>, <c>Ash L/R</c>).</summary>
+    public HeroDeathParticlesVFX SpawnDeathParticles(Vector3 position)
     {
-        PlayDeathCrackVfx(position);
+        if (heroDeathParticlesPrefab == null) return null;
+        Vector3 spawnPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
+        GameObject obj = SpawnPooledVfx(heroDeathParticlesPrefab, spawnPos, Quaternion.identity);
+        if (obj == null) return null;
+        HeroDeathParticlesVFX particles = obj.GetComponent<HeroDeathParticlesVFX>();
+        particles?.BeginDeathSequence(3.5f);
+        return particles;
+    }
 
-        if (hurtGhostDarkVfxPrefab != null)
+    /// <summary>Spawns and launches the pooled <see cref="HeroDeathHeadVFX"/> (<c>export_alt</c> <c>Corpse Head</c>).</summary>
+    public GameObject SpawnDeathHead(Vector3 position, int facingDir)
+    {
+        if (heroDeathHeadPrefab == null) return null;
+        Vector3 headPos = position + new Vector3(facingDir < 0 ? -0.2f : 0.2f, -0.02f, zDepthSettings.impactEffectZOffset);
+        GameObject headObj = SpawnPooledVfx(heroDeathHeadPrefab, headPos, Quaternion.identity);
+        if (headObj != null)
         {
-            Vector3 spawnPos = new Vector3(position.x, position.y, position.z + zDepthSettings.impactEffectZOffset);
-            for (int i = 0; i < 14; i++)
-            {
-                float rad = Random.Range(0f, 360f) * Mathf.Deg2Rad;
-                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-                float speed = Random.Range(14f, 28f);
-                GameObject ghostObj = SpawnPooledVfx(hurtGhostDarkVfxPrefab, spawnPos, Quaternion.identity);
-                if (ghostObj != null)
-                {
-                    ghostObj.GetComponent<FlungGhostVFX>()?.Launch(dir, speed, Color.black, i % 2);
-                }
-            }
+            headObj.GetComponent<HeroDeathHeadVFX>()?.Launch(facingDir);
         }
-
-        if (heroDeathHeadPrefab != null)
-        {
-            Vector3 headPos = position + new Vector3(0f, 0.25f, zDepthSettings.impactEffectZOffset);
-            GameObject headObj = SpawnPooledVfx(heroDeathHeadPrefab, headPos, Quaternion.identity);
-            if (headObj != null)
-            {
-                headObj.GetComponent<HeroDeathHeadVFX>()?.Launch(facingDir);
-            }
-        }
+        return headObj;
     }
 
     /// <summary>Spawns the ground jump puff VFX at the player's feet and attaches fall tracking.</summary>

@@ -56,8 +56,9 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private GameObject hurtGhostDarkVfxPrefab;
     [SerializeField] private GameObject deathCrackVfxPrefab;
     [SerializeField] private GameObject deathHeadPrefab;
+    [SerializeField] private GameObject deathParticlesPrefab;
     [SerializeField] private SoundCue deathTailCue;
-    [SerializeField] private float deathAnimDuration = 1.45f;
+    [SerializeField] private float deathAnimDuration = 1.80f;
 
     public enum LumenDoubleComboFollowUp
     {
@@ -121,6 +122,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     public GameObject HurtGhostDarkVfxPrefab => hurtGhostDarkVfxPrefab;
     public GameObject DeathCrackVfxPrefab => deathCrackVfxPrefab;
     public GameObject DeathHeadPrefab => deathHeadPrefab;
+    public GameObject DeathParticlesPrefab => deathParticlesPrefab;
     public SoundCue DeathTailCue => deathTailCue;
     public float DeathAnimDuration => deathAnimDuration;
 
@@ -205,6 +207,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         if (hurtCrackVfxPrefab != null) PoolManager.Instance.Prewarm(hurtCrackVfxPrefab, 2);
         if (hurtGhostDarkVfxPrefab != null) PoolManager.Instance.Prewarm(hurtGhostDarkVfxPrefab, 16);
         if (deathHeadPrefab != null) PoolManager.Instance.Prewarm(deathHeadPrefab, 1);
+        if (deathParticlesPrefab != null) PoolManager.Instance.Prewarm(deathParticlesPrefab, 1);
     }
 
     private bool ShouldWaitInStandby()
@@ -595,10 +598,41 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
         }
     }
 
+    public void SpawnDeathCrackPair()
+    {
+        if (deathCrackVfxPrefab == null) return;
+        GameObject primary = SpawnPooledVfx(deathCrackVfxPrefab, transform.position, false, -0.01f);
+        if (primary != null) primary.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
+
+        Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z - 0.01f);
+        Quaternion rot = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+        GameObject secondary = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(deathCrackVfxPrefab, pos, rot)
+            : Instantiate(deathCrackVfxPrefab, pos, rot);
+        if (secondary != null)
+        {
+            float flipX = UnityEngine.Random.value < 0.5f ? -3.0f : 3.0f;
+            secondary.transform.localScale = new Vector3(flipX, 3.0f, 1f);
+        }
+    }
+
+    public HeroDeathParticlesVFX SpawnDeathParticles(float lifetime = 3.5f)
+    {
+        if (deathParticlesPrefab == null) return null;
+        Vector3 pos = new Vector3(transform.position.x, transform.position.y, transform.position.z - 0.01f);
+        GameObject obj = PoolManager.HasInstance
+            ? PoolManager.Instance.Spawn(deathParticlesPrefab, pos, Quaternion.identity)
+            : Instantiate(deathParticlesPrefab, pos, Quaternion.identity);
+        if (obj == null) return null;
+        HeroDeathParticlesVFX particles = obj.GetComponent<HeroDeathParticlesVFX>();
+        particles?.BeginDeathSequence(lifetime);
+        return particles;
+    }
+
     public GameObject SpawnDeathHead()
     {
         if (deathHeadPrefab == null) return null;
-        Vector3 pos = transform.position + new Vector3(0f, 0.25f, -0.01f);
+        Vector3 pos = transform.position + new Vector3(facingDir < 0 ? -0.2f : 0.2f, -0.02f, -0.01f);
         GameObject obj = PoolManager.HasInstance
             ? PoolManager.Instance.Spawn(deathHeadPrefab, pos, Quaternion.identity)
             : Instantiate(deathHeadPrefab, pos, Quaternion.identity);

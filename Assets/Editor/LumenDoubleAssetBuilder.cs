@@ -141,7 +141,7 @@ public static class LumenDoubleAssetBuilder
         AnimatorController slashVfxCtrl = BuildSlashVfxController();
         GameObject lightStreamPrefab = BuildSharedLightStreamPrefab(spellAdditiveMat);
         WireArenaPresentationConfig(lightStreamPrefab);
-        PhysicsMaterial2D deathHeadBounceMat = BuildDeathHeadAssets(playerFlashMat, spellUnlitMat);
+        DeathAssetsBundle deathAssets = BuildDeathHeadAssets(playerFlashMat, spellUnlitMat);
         UpdatePlayerSpellPolygonHitboxes();
 
         string[] skins = { "LittleRadiance", "PrayingRabbit", "TheNovelist", "ZSmallBriquette", "WindElfWendy" };
@@ -154,7 +154,7 @@ public static class LumenDoubleAssetBuilder
             Dictionary<string, string> skinGuidMap = BuildSkinRelPathToGuidMap(skin);
             bodyOverrides[skin] = BuildSkinBodyClipsAndOverride(skin, baseCtrl, skinGuidMap);
             slashOverrides[skin] = BuildSkinSlashVfxClipsAndOverride(skin, slashVfxCtrl, skinGuidMap);
-            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spellScreenMat, spellAdditiveMat, spellUnlitMat, playerFlashMat, deathHeadBounceMat, skinGuidMap);
+            vfxBundles[skin] = BuildSkinVfxPrefabs(skin, spellScreenMat, spellAdditiveMat, spellUnlitMat, playerFlashMat, deathAssets, skinGuidMap);
         }
 
         var profileEchoDash = BuildProfile("Profile_EchoDash", "echo_dash", "Echo of Swift Step", 150f, true, false, false, false,
@@ -182,17 +182,26 @@ public static class LumenDoubleAssetBuilder
             fireballTier: Player_Abilities.SpellTier.Upgraded, allowDive: true, diveTier: Player_Abilities.SpellTier.Upgraded,
             allowWail: true, wailTier: Player_Abilities.SpellTier.Upgraded, maxFocus: 2, enablePhase2: true, vfxBundles["WindElfWendy"]);
 
-        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["LittleRadiance"].deathHead, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["PrayingRabbit"].deathHead, isEcho: false);
-        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["ZSmallBriquette"].deathHead, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["TheNovelist"].deathHead, isEcho: true);
-        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["WindElfWendy"].deathHead, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoDash", "LittleRadiance", profileEchoDash, bodyOverrides["LittleRadiance"], slashOverrides["LittleRadiance"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["LittleRadiance"].deathHead, deathAssets.particlesPrefab, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Guardian", "PrayingRabbit", profileGuardian, bodyOverrides["PrayingRabbit"], slashOverrides["PrayingRabbit"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["PrayingRabbit"].deathHead, deathAssets.particlesPrefab, isEcho: false);
+        BuildBossPrefab("Boss_LumenDouble_EchoCyclone", "ZSmallBriquette", profileEchoCyclone, bodyOverrides["ZSmallBriquette"], slashOverrides["ZSmallBriquette"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["ZSmallBriquette"].deathHead, deathAssets.particlesPrefab, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_EchoGreat", "TheNovelist", profileEchoGreat, bodyOverrides["TheNovelist"], slashOverrides["TheNovelist"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["TheNovelist"].deathHead, deathAssets.particlesPrefab, isEcho: true);
+        BuildBossPrefab("Boss_LumenDouble_Finale", "WindElfWendy", profileFinale, bodyOverrides["WindElfWendy"], slashOverrides["WindElfWendy"], playerFlashMat, whiteFlashMat, spellScreenMat, spellAdditiveMat, spellUnlitMat, vfxBundles["WindElfWendy"].deathHead, deathAssets.particlesPrefab, isEcho: false);
 
-        WirePlayerAndMarrowDuelistPrefabs();
+        WirePlayerAndMarrowDuelistPrefabs(deathAssets);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Debug.Log("[LumenDoubleAssetBuilder] BuildAll completed with 1:1 Player.prefab parity.");
+    }
+
+    private struct DeathAssetsBundle
+    {
+        public PhysicsMaterial2D geoSmallMat;
+        public GameObject chip1Prefab;
+        public GameObject chip2Prefab;
+        public GameObject particlesPrefab;
+        public GameObject playerDeathHeadPrefab;
     }
 
     private struct SkinVfxBundle
@@ -442,7 +451,7 @@ public static class LumenDoubleAssetBuilder
         return ov;
     }
 
-    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material screenMat, Material additiveMat, Material unlitMat, Material playerFlashMat, PhysicsMaterial2D bounceMat, Dictionary<string, string> skinGuidMap)
+    private static SkinVfxBundle BuildSkinVfxPrefabs(string skin, Material screenMat, Material additiveMat, Material unlitMat, Material playerFlashMat, DeathAssetsBundle deathAssets, Dictionary<string, string> skinGuidMap)
     {
         string dir = $"{VfxPrefabRoot}/{skin}";
         Directory.CreateDirectory(dir);
@@ -478,12 +487,210 @@ public static class LumenDoubleAssetBuilder
                 "Knight/090-sd-fx-burst.png", 0.32f, unlitMat, new Vector3(3f, 3f, 3f), skinGuidMap),
             superDashTrailEnd = CreateClonedVfxPrefab($"{dir}/SuperDashTrailEnd.prefab", skin, "Assets/Animations/VFX/astralSurgeTrailEnd.anim",
                 "Knight/119-sd-trail.png", 0.30f, unlitMat, new Vector3(-1f, 1f, 1f), skinGuidMap),
-            deathHead = CreateDeathHeadPrefab($"{dir}/DeathHead.prefab", $"{GraphicsRoot}/{skin}/Knight/019-death-head-normal.png", playerFlashMat, bounceMat),
+            deathHead = CreateDeathHeadPrefab(
+                $"{dir}/DeathHead.prefab",
+                $"{GraphicsRoot}/{skin}/Knight/019-death-head-normal.png",
+                $"{GraphicsRoot}/{skin}/Knight/020-death-head-cracked.png",
+                playerFlashMat,
+                deathAssets),
         };
     }
 
-    private static PhysicsMaterial2D BuildDeathHeadAssets(Material playerFlashMat, Material spellUnlitMat)
+    private static void ConfigureHeroDeathTextureImporters()
     {
+        foreach (string chipPath in new[] { "Assets/Graphics/VFX/HeroDeath/skull_chip1.png", "Assets/Graphics/VFX/HeroDeath/skull_chip2.png" })
+        {
+            if (AssetImporter.GetAtPath(chipPath) is TextureImporter ti)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.spritePixelsPerUnit = 64f;
+                ti.alphaIsTransparency = true;
+                ti.filterMode = FilterMode.Point;
+                ti.mipmapEnabled = false;
+                ti.SaveAndReimport();
+            }
+        }
+
+        foreach (string texPath in new[] { "Assets/Graphics/VFX/HeroDeath/Particles_ash.png", "Assets/Graphics/VFX/HeroDeath/particle_01.png" })
+        {
+            if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.mipmapEnabled = false;
+                ti.SaveAndReimport();
+            }
+        }
+    }
+
+    private static Material CreateOrUpdateParticleMaterial(string matPath, string texPath)
+    {
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            Material template = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/VFX/ItemGetBurst_Particle_Mat.mat");
+            mat = template != null ? new Material(template) : new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        if (tex != null)
+        {
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+        }
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static GameObject CreateDeathChipPrefab(string prefabPath, string spritePath, Material unlitMat, PhysicsMaterial2D geoSmallMat)
+    {
+        GameObject go = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sharedMaterial = unlitMat;
+        sr.sortingLayerName = "Gameplay";
+        sr.sortingOrder = 0;
+        sr.sprite = LoadFirstSprite(spritePath);
+
+        Rigidbody2D rb = go.AddComponent<Rigidbody2D>();
+        rb.gravityScale = 1.0f;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+        CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+        col.radius = 0.14f;
+        col.isTrigger = false;
+        col.sharedMaterial = geoSmallMat;
+
+        go.AddComponent<PooledObject>();
+        go.AddComponent<HeroDeathChipVFX>();
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+        UnityEngine.Object.DestroyImmediate(go);
+        return saved;
+    }
+
+    private static GameObject CreateHeroDeathParticlesPrefab(Material ashMat, Material shadeMat)
+    {
+        const string prefabPath = "Assets/Prefabs/VFX/HeroDeathParticles_VFX.prefab";
+        GameObject root = new GameObject("HeroDeathParticles_VFX");
+        root.AddComponent<PooledObject>();
+        HeroDeathParticlesVFX ctrl = root.AddComponent<HeroDeathParticlesVFX>();
+
+        // 1. Particle Wave (t = 0.02s, duration 0.13s, speed 10..30, radial)
+        ParticleSystem wavePs = CreateParticleChild(root.transform, "Particle Wave", new Vector3(0f, -0.43f, 0.01f), Quaternion.identity, new Vector3(1f, 1f, 1f), shadeMat, ps =>
+        {
+            var main = ps.main;
+            main.duration = 0.13f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.startDelay = 0.02f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.0f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(10f, 30f);
+            main.startSize = 1.0f;
+            main.startColor = Color.white;
+            main.gravityModifier = 0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission;
+            em.rateOverTime = 240f;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Circle;
+            sh.radius = 0.25f;
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+        });
+
+        // 2. Shade Particles (t = 0.50s, duration 1.50s, speed 0, size 0.25..1.0)
+        ParticleSystem shadePs = CreateParticleChild(root.transform, "Shade Particles", new Vector3(-0.16f, -0.84f, 0.005f), Quaternion.identity, new Vector3(1f, 1f, 1f), shadeMat, ps =>
+        {
+            var main = ps.main;
+            main.duration = 1.50f;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.startDelay = 0.50f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 2.0f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 1.0f);
+            main.startColor = Color.white;
+            main.gravityModifier = 0f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission;
+            em.rateOverTime = 40f;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Circle;
+            sh.radius = 0.45f;
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+        });
+
+        // 3. Ash L & Ash R (started at t = 0.70s Blow -> stopped at t = 1.80s Shatter)
+        ParticleSystem ashL = CreateParticleChild(root.transform, "Ash L", new Vector3(-0.31f, -0.57f, -0.005f), new Quaternion(0f, 0f, 0.92392117f, 0.3825829f), new Vector3(0.7602f, 0.7602f, 0.7602f), ashMat, ConfigureAshPs);
+        ParticleSystem ashR = CreateParticleChild(root.transform, "Ash R", new Vector3(-0.04f, -0.52f, -0.005f), new Quaternion(0f, 0f, -0.32357848f, 0.9462014f), new Vector3(0.7602f, 0.7602f, 0.7602f), ashMat, ConfigureAshPs);
+
+        SerializedObject so = new SerializedObject(ctrl);
+        so.FindProperty("particleWave").objectReferenceValue = wavePs;
+        so.FindProperty("shadeParticles").objectReferenceValue = shadePs;
+        so.FindProperty("ashLeft").objectReferenceValue = ashL;
+        so.FindProperty("ashRight").objectReferenceValue = ashR;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        UnityEngine.Object.DestroyImmediate(root);
+        return saved;
+    }
+
+    private static void ConfigureAshPs(ParticleSystem ps)
+    {
+        var main = ps.main;
+        main.duration = 5.0f;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.startLifetime = 2.0f;
+        main.startSpeed = new ParticleSystem.MinMaxCurve(20f, 30f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.75f, 1.0f);
+        main.startColor = Color.white;
+        main.gravityModifier = 2.0f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        var em = ps.emission;
+        em.rateOverTime = 30f;
+        var sh = ps.shape;
+        sh.shapeType = ParticleSystemShapeType.Cone;
+        sh.angle = 25f;
+        sh.radius = 0.2f;
+        var texSheet = ps.textureSheetAnimation;
+        texSheet.enabled = true;
+        texSheet.numTilesX = 1;
+        texSheet.numTilesY = 3;
+        texSheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 1f);
+    }
+
+    private static ParticleSystem CreateParticleChild(Transform parent, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat, Action<ParticleSystem> configure)
+    {
+        GameObject child = new GameObject(name);
+        child.transform.SetParent(parent, false);
+        child.transform.localPosition = pos;
+        child.transform.localRotation = rot;
+        child.transform.localScale = scale;
+
+        ParticleSystem ps = child.AddComponent<ParticleSystem>();
+        configure(ps);
+
+        ParticleSystemRenderer psr = child.GetComponent<ParticleSystemRenderer>();
+        psr.sharedMaterial = mat;
+        psr.sortingLayerName = "Gameplay";
+        psr.sortingOrder = 0;
+        return ps;
+    }
+
+    private static DeathAssetsBundle BuildDeathHeadAssets(Material playerFlashMat, Material spellUnlitMat)
+    {
+        ConfigureHeroDeathTextureImporters();
+
         Directory.CreateDirectory("Assets/Materials/Physics");
         const string bounceMatPath = "Assets/Materials/Physics/HeroDeathHead_Bounce.physicsMaterial2D";
         PhysicsMaterial2D bounceMat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(bounceMatPath);
@@ -492,22 +699,39 @@ public static class LumenDoubleAssetBuilder
             bounceMat = new PhysicsMaterial2D("HeroDeathHead_Bounce");
             AssetDatabase.CreateAsset(bounceMat, bounceMatPath);
         }
-        bounceMat.bounciness = 0.45f;
-        bounceMat.friction = 0.35f;
-        bounceMat.bounceCombine = PhysicsMaterialCombine2D.Maximum;
+        // export_alt Geo Small.physicsMaterial2D: bounciness = 0, friction = 0.2
+        bounceMat.bounciness = 0f;
+        bounceMat.friction = 0.2f;
+        bounceMat.bounceCombine = PhysicsMaterialCombine2D.Average;
         EditorUtility.SetDirty(bounceMat);
 
-        CreateDeathHeadPrefab(
+        Material ashMat = CreateOrUpdateParticleMaterial("Assets/Materials/VFX/HeroDeath_AshParticle_Mat.mat", "Assets/Graphics/VFX/HeroDeath/Particles_ash.png");
+        Material shadeMat = CreateOrUpdateParticleMaterial("Assets/Materials/VFX/HeroDeath_ShadeParticle_Mat.mat", "Assets/Graphics/VFX/HeroDeath/particle_01.png");
+
+        GameObject chip1Prefab = CreateDeathChipPrefab("Assets/Prefabs/VFX/HeroDeathChip1_VFX.prefab", "Assets/Graphics/VFX/HeroDeath/skull_chip1.png", spellUnlitMat, bounceMat);
+        GameObject chip2Prefab = CreateDeathChipPrefab("Assets/Prefabs/VFX/HeroDeathChip2_VFX.prefab", "Assets/Graphics/VFX/HeroDeath/skull_chip2.png", spellUnlitMat, bounceMat);
+        GameObject particlesPrefab = CreateHeroDeathParticlesPrefab(ashMat, shadeMat);
+
+        var bundle = new DeathAssetsBundle
+        {
+            geoSmallMat = bounceMat,
+            chip1Prefab = chip1Prefab,
+            chip2Prefab = chip2Prefab,
+            particlesPrefab = particlesPrefab,
+        };
+
+        bundle.playerDeathHeadPrefab = CreateDeathHeadPrefab(
             "Assets/Prefabs/VFX/HeroDeathHead_Player.prefab",
             "Assets/Graphics/Player/Knight/019-death-head-normal.png",
+            "Assets/Graphics/Player/Knight/020-death-head-cracked.png",
             playerFlashMat,
-            bounceMat);
+            bundle);
 
         const string deathCrackPath = "Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab";
         GameObject crackRoot = PrefabUtility.LoadPrefabContents(deathCrackPath);
         if (crackRoot != null)
         {
-            crackRoot.transform.localScale = new Vector3(2.1f, 2.1f, 1f);
+            crackRoot.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
             SpriteRenderer sr = crackRoot.GetComponent<SpriteRenderer>();
             if (sr != null)
             {
@@ -529,10 +753,10 @@ public static class LumenDoubleAssetBuilder
             PrefabUtility.UnloadPrefabContents(crackRoot);
         }
 
-        return bounceMat;
+        return bundle;
     }
 
-    private static GameObject CreateDeathHeadPrefab(string prefabPath, string spritePath, Material mat, PhysicsMaterial2D bounceMat)
+    private static GameObject CreateDeathHeadPrefab(string prefabPath, string normalSpritePath, string crackedSpritePath, Material mat, DeathAssetsBundle deathAssets)
     {
         GameObject go = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
         go.transform.localScale = new Vector3(1.25f, 1.25f, 1.25f);
@@ -540,20 +764,30 @@ public static class LumenDoubleAssetBuilder
         sr.sharedMaterial = mat;
         sr.sortingLayerName = "Gameplay";
         sr.sortingOrder = 0;
-        sr.sprite = LoadFirstSprite(spritePath);
+        Sprite normalSp = LoadFirstSprite(normalSpritePath);
+        Sprite crackedSp = LoadFirstSprite(crackedSpritePath);
+        sr.sprite = normalSp;
 
         Rigidbody2D rb = go.AddComponent<Rigidbody2D>();
-        rb.gravityScale = 1.6f;
+        rb.gravityScale = 1.5f;
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
         CircleCollider2D col = go.AddComponent<CircleCollider2D>();
         col.radius = 0.34f;
         col.isTrigger = false;
-        col.sharedMaterial = bounceMat;
+        col.sharedMaterial = deathAssets.geoSmallMat;
 
         go.AddComponent<PooledObject>();
-        go.AddComponent<HeroDeathHeadVFX>();
+        HeroDeathHeadVFX headVfx = go.AddComponent<HeroDeathHeadVFX>();
+        SerializedObject so = new SerializedObject(headVfx);
+        so.FindProperty("normalSprite").objectReferenceValue = normalSp;
+        so.FindProperty("crackedSprite").objectReferenceValue = crackedSp;
+        so.FindProperty("chip1Prefab").objectReferenceValue = deathAssets.chip1Prefab;
+        so.FindProperty("chip2Prefab").objectReferenceValue = deathAssets.chip2Prefab;
+        so.FindProperty("gravityScale").floatValue = 1.5f;
+        so.FindProperty("launchSpeed").floatValue = 15f;
+        so.ApplyModifiedPropertiesWithoutUndo();
 
         GameObject saved = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
         UnityEngine.Object.DestroyImmediate(go);
@@ -975,6 +1209,7 @@ public static class LumenDoubleAssetBuilder
         Material additiveMat,
         Material unlitMat,
         GameObject deathHeadPrefab,
+        GameObject deathParticlesPrefab,
         bool isEcho)
     {
         Dictionary<string, string> skinGuidMap = BuildSkinRelPathToGuidMap(skin);
@@ -1158,8 +1393,9 @@ public static class LumenDoubleAssetBuilder
         bso.FindProperty("hurtGhostDarkVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HurtGhostDark_VFX.prefab");
         bso.FindProperty("deathCrackVfxPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PlayerDeathCrack_VFX.prefab");
         bso.FindProperty("deathHeadPrefab").objectReferenceValue = deathHeadPrefab;
+        bso.FindProperty("deathParticlesPrefab").objectReferenceValue = deathParticlesPrefab;
         SetSoundCueProperty(bso.FindProperty("deathTailCue"), "Assets/Audio/SFX/Player/Player_Death_Tail.ogg", 0.9f, spatial3D: true);
-        bso.FindProperty("deathAnimDuration").floatValue = 1.45f;
+        bso.FindProperty("deathAnimDuration").floatValue = 1.80f;
 
         int terrainMask = 0;
         if (groundLayer >= 0) terrainMask |= 1 << groundLayer;
@@ -1231,7 +1467,7 @@ public static class LumenDoubleAssetBuilder
         return hb;
     }
 
-    private static void WirePlayerAndMarrowDuelistPrefabs()
+    private static void WirePlayerAndMarrowDuelistPrefabs(DeathAssetsBundle deathAssets)
     {
         string playerPath = "Assets/Prefabs/Player.prefab";
         GameObject playerRoot = PrefabUtility.LoadPrefabContents(playerPath);
@@ -1239,12 +1475,12 @@ public static class LumenDoubleAssetBuilder
         {
             Player_VFX pvfx = playerRoot.GetComponent<Player_VFX>();
             GameObject clashPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/NailClash_VFX.prefab");
-            GameObject deathHeadPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/HeroDeathHead_Player.prefab");
             if (pvfx != null)
             {
                 SerializedObject so = new SerializedObject(pvfx);
                 if (clashPrefab != null) so.FindProperty("nailClashVfxPrefab").objectReferenceValue = clashPrefab;
-                if (deathHeadPrefab != null) so.FindProperty("heroDeathHeadPrefab").objectReferenceValue = deathHeadPrefab;
+                if (deathAssets.playerDeathHeadPrefab != null) so.FindProperty("heroDeathHeadPrefab").objectReferenceValue = deathAssets.playerDeathHeadPrefab;
+                if (deathAssets.particlesPrefab != null) so.FindProperty("heroDeathParticlesPrefab").objectReferenceValue = deathAssets.particlesPrefab;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 

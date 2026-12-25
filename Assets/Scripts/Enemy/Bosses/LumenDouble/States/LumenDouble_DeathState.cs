@@ -2,17 +2,20 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// 4-phase <c>export_alt</c> Hero Death sequence for <see cref="Boss_LumenDouble"/>:
-/// freeze + DeathCrack + audio -> CameraRumble + horizontal Ash Spew -> Shatter burst + hide body + bouncing DeathHead -> dissolve.
+/// <c>export_alt</c> <c>Hero Death.prefab</c> sequence for <see cref="Boss_LumenDouble"/>:
+/// Initiate/Start (18 frames @ 10 FPS = 1.80s, DeathCrack pair, 16x GhostDark, ParticleWave + ShadeParticles)
+/// -> Blow (0.70s: CameraRumble + Ash L/R)
+/// -> FacingCheck/Head (1.80s: stop Ash + rumble, hide body, launch CorpseHead) -> FinishDeathDissolve.
 /// </summary>
 public class LumenDouble_DeathState : Enemy_DeadState
 {
     private readonly Boss_LumenDouble boss;
     private float elapsed;
-    private float nextAshSpewTime;
+    private bool blowStarted;
     private bool rumbleStarted;
     private bool shattered;
     private bool dissolved;
+    private HeroDeathParticlesVFX activeDeathParticles;
 
     public LumenDouble_DeathState(Boss_LumenDouble boss, StateMachine stateMachine, string animBoolName)
         : base(boss, stateMachine, animBoolName)
@@ -39,19 +42,17 @@ public class LumenDouble_DeathState : Enemy_DeadState
         if (dur >= 0.4f)
         {
             EventBus.Publish(new HitStopRequestedEvent(0.20f, 0.05f));
-            EventBus.Publish(new CameraShakeEvent(0.45f));
+            EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
         }
 
-        if (boss.DeathCrackVfxPrefab != null)
-        {
-            boss.SpawnPooledVfx(boss.DeathCrackVfxPrefab, boss.transform.position, false, -0.01f);
-        }
-        boss.SpawnDarkVoidBlobBurst(4, 14f, 24f, horizontalAshSpew: true);
+        boss.SpawnDeathCrackPair();
+        boss.SpawnDarkVoidBlobBurst(16, 20f, 35f, horizontalAshSpew: false);
+        activeDeathParticles = boss.SpawnDeathParticles(Mathf.Max(2.5f, dur + 1.5f));
         boss.EnemyAudio?.PlayDeath();
         boss.PlayCue(boss.DeathTailCue);
 
         elapsed = 0f;
-        nextAshSpewTime = dur * 0.14f;
+        blowStarted = false;
         rumbleStarted = false;
         shattered = false;
         dissolved = false;
@@ -68,29 +69,22 @@ public class LumenDouble_DeathState : Enemy_DeadState
 
         elapsed += Time.deltaTime;
         float dur = Mathf.Max(0.01f, boss.DeathAnimDuration);
-        float ashStart = dur * 0.14f;
-        float shatterTime = dur * 0.90f;
-        float ashInterval = Mathf.Min(0.12f, Mathf.Max(0.02f, dur * 0.12f));
+        float blowTime = dur * (0.70f / 1.80f);
+        float shatterTime = dur * 0.98f;
 
-        if (!shattered && elapsed >= ashStart)
+        if (!blowStarted && elapsed >= blowTime)
         {
-            if (!rumbleStarted)
-            {
-                rumbleStarted = true;
-                boss.IsDeathRumbleActive = true;
-                EventBus.Publish(new CameraRumbleEvent(true, 0.12f));
-            }
-
-            if (elapsed >= nextAshSpewTime)
-            {
-                nextAshSpewTime = elapsed + ashInterval;
-                boss.SpawnDarkVoidBlobBurst(2, 12f, 22f, horizontalAshSpew: true);
-            }
+            blowStarted = true;
+            rumbleStarted = true;
+            boss.IsDeathRumbleActive = true;
+            EventBus.Publish(new CameraRumbleEvent(true, 0.14f));
+            activeDeathParticles?.StartAshSpew();
         }
 
         if (!shattered && elapsed >= shatterTime)
         {
             shattered = true;
+            activeDeathParticles?.StopAshSpew();
             if (rumbleStarted)
             {
                 rumbleStarted = false;
@@ -98,12 +92,6 @@ public class LumenDouble_DeathState : Enemy_DeadState
                 EventBus.Publish(new CameraRumbleEvent(false, 0f));
             }
 
-            EventBus.Publish(new CameraShakeEvent(0.55f));
-            if (boss.DeathCrackVfxPrefab != null)
-            {
-                boss.SpawnPooledVfx(boss.DeathCrackVfxPrefab, boss.transform.position, false, -0.01f);
-            }
-            boss.SpawnDarkVoidBlobBurst(14, 14f, 28f, horizontalAshSpew: false);
             boss.SetBodyVisible(false);
             boss.SpawnDeathHead();
         }
@@ -111,6 +99,8 @@ public class LumenDouble_DeathState : Enemy_DeadState
         if (elapsed >= dur)
         {
             dissolved = true;
+            activeDeathParticles?.StopAshSpew();
+            activeDeathParticles = null;
             if (rumbleStarted)
             {
                 rumbleStarted = false;
