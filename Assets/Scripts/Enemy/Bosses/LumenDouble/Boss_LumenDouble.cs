@@ -75,6 +75,7 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
 
     public Transform EncounterOrigin => transform;
     public LumenDoubleProfileSO Profile => profile;
+    public Sprite DeathMaskSprite => profile != null ? profile.deathMaskSprite : null;
     public EnemyArenaBounds ArenaBounds { get; private set; }
     public bool UseArenaBounds => useArenaBounds;
     public Transform Target { get; private set; }

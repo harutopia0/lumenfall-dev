@@ -10,7 +10,7 @@ namespace Lumenfall.UI.HUD
     [RequireComponent(typeof(ParticleSystem))]
     public class LowHealthLeakController : MonoBehaviour
     {
-        [SerializeField] private float leakEmissionRate = 40f;
+        [SerializeField] private float leakEmissionRate = 18f;
 
         private ParticleSystem leakParticles;
         private int lastHealth = -1;
@@ -33,6 +33,18 @@ namespace Lumenfall.UI.HUD
             EventBus.Unsubscribe<PlayerHealthChangedEvent>(OnHealthChanged);
             EventBus.Unsubscribe<PlayerDeathEvent>(OnPlayerDeath);
             ApplyEmission(false);
+        }
+
+        private void LateUpdate()
+        {
+            Transform parent = transform.parent;
+            if (parent == null) return;
+            float parentX = parent.localScale.x;
+            Vector3 ls = transform.localScale;
+            if ((parentX < 0f && ls.x > 0f) || (parentX > 0f && ls.x < 0f))
+            {
+                transform.localScale = new Vector3(-ls.x, ls.y, ls.z);
+            }
         }
 
         private void OnHealthChanged(PlayerHealthChangedEvent evt)

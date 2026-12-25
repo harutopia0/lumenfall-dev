@@ -3,7 +3,7 @@ using Lumenfall.Core;
 
 public class Player_DeadState : PlayerState
 {
-    private const float BlowTime = 0.70f;
+    private const float BlowTime = 0.50f;
     private const float ShatterTime = 1.80f;
     private const float RespawnRequestTime = 2.85f;
 
@@ -44,16 +44,13 @@ public class Player_DeadState : PlayerState
             bodyRenderer.enabled = true;
         }
 
-        EventBus.Publish(new HitStopRequestedEvent(0.20f, 0.0001f, 0.001f, 0.05f));
+        EventBus.Publish(new HitStopRequestedEvent(0.35f, 0f, 0.01f, 0.10f));
         EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
-        player.playerVfx?.PlayDeathCrackVfx(player.transform.position);
-        player.playerVfx?.PlayDeathInitialGhostBurst(player.transform.position);
         activeDeathParticles = player.playerVfx?.SpawnDeathParticles(player.transform.position);
     }
 
     public override void Exit()
     {
-        activeDeathParticles?.StopAshSpew();
         activeDeathParticles = null;
 
         if (rumbleStarted)
@@ -81,13 +78,11 @@ public class Player_DeadState : PlayerState
             blowStarted = true;
             rumbleStarted = true;
             EventBus.Publish(new CameraRumbleEvent(true, 0.14f));
-            activeDeathParticles?.StartAshSpew();
         }
 
         if (!shattered && elapsed >= ShatterTime)
         {
             shattered = true;
-            activeDeathParticles?.StopAshSpew();
             if (rumbleStarted)
             {
                 rumbleStarted = false;

@@ -2,10 +2,10 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// <c>export_alt</c> <c>Hero Death.prefab</c> sequence for <see cref="Boss_LumenDouble"/>:
-/// Initiate/Start (18 frames @ 10 FPS = 1.80s, DeathCrack pair, 16x GhostDark, ParticleWave + ShadeParticles)
-/// -> Blow (0.70s: CameraRumble + Ash L/R)
-/// -> FacingCheck/Head (1.80s: stop Ash + rumble, hide body, launch CorpseHead) -> FinishDeathDissolve.
+/// <c>export_alt</c> <c>Knight_0.prefab -&gt; Hero Death</c> sequence for <see cref="Boss_LumenDouble"/>:
+/// Initiate/Start (ParticleWave + ShadeParticles + DeathCrack + HitCrack)
+/// -&gt; Blow (CameraRumble + Steel Soul <c>perma_death_looping_effects</c> repeating shockwave/spark/ring + black particle burst)
+/// -&gt; Shatter (stop looping effects, hide body) -&gt; FinishDeathDissolve.
 /// </summary>
 public class LumenDouble_DeathState : Enemy_DeadState
 {
@@ -41,12 +41,10 @@ public class LumenDouble_DeathState : Enemy_DeadState
         float dur = boss.DeathAnimDuration;
         if (dur >= 0.4f)
         {
-            EventBus.Publish(new HitStopRequestedEvent(0.20f, 0.05f));
+            EventBus.Publish(new HitStopRequestedEvent(0.35f, 0f, 0.01f, 0.10f));
             EventBus.Publish(new CameraShakeEvent(CameraShakeCue.EnemyKill));
         }
 
-        boss.SpawnDeathCrackPair();
-        boss.SpawnDarkVoidBlobBurst(16, 20f, 35f, horizontalAshSpew: false);
         activeDeathParticles = boss.SpawnDeathParticles(Mathf.Max(2.5f, dur + 1.5f));
         boss.EnemyAudio?.PlayDeath();
         boss.PlayCue(boss.DeathTailCue);
@@ -69,7 +67,7 @@ public class LumenDouble_DeathState : Enemy_DeadState
 
         elapsed += Time.deltaTime;
         float dur = Mathf.Max(0.01f, boss.DeathAnimDuration);
-        float blowTime = dur * (0.70f / 1.80f);
+        float blowTime = dur * (0.50f / 1.80f);
         float shatterTime = dur * 0.98f;
 
         if (!blowStarted && elapsed >= blowTime)
@@ -78,13 +76,13 @@ public class LumenDouble_DeathState : Enemy_DeadState
             rumbleStarted = true;
             boss.IsDeathRumbleActive = true;
             EventBus.Publish(new CameraRumbleEvent(true, 0.14f));
-            activeDeathParticles?.StartAshSpew();
+            activeDeathParticles?.StartPermaDeathLoopingEffects();
         }
 
         if (!shattered && elapsed >= shatterTime)
         {
             shattered = true;
-            activeDeathParticles?.StopAshSpew();
+            activeDeathParticles?.StopPermaDeathLoopingEffects();
             if (rumbleStarted)
             {
                 rumbleStarted = false;
@@ -93,13 +91,12 @@ public class LumenDouble_DeathState : Enemy_DeadState
             }
 
             boss.SetBodyVisible(false);
-            boss.SpawnDeathHead();
         }
 
         if (elapsed >= dur)
         {
             dissolved = true;
-            activeDeathParticles?.StopAshSpew();
+            activeDeathParticles?.StopPermaDeathLoopingEffects();
             activeDeathParticles = null;
             if (rumbleStarted)
             {

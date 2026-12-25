@@ -19,6 +19,8 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     [SerializeField] private PromptMarker promptMarker;
     [SerializeField] private string promptActionText = "INSPECT";
     [SerializeField] private GameObject activeOrbVisual;
+    [SerializeField] private SpriteRenderer bossDeathMaskRenderer;
+    [SerializeField] private SpriteRenderer bossAuraRingRenderer;
     [SerializeField] private WaveEffectControl whiteWaveEffect;
     [SerializeField] private SpriteRenderer missingPrereqIconRenderer;
     [SerializeField] private TMP_Text missingPrereqLabel;
@@ -38,7 +40,15 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     private Vector3 baseOrbLocalPos;
     private bool hasCachedBasePos;
 
+    private Sprite bossDeathMaskSprite;
+    private Vector2 bossMaskOffset;
+    private Color bossCoreColor = new Color(1f, 0.99f, 0.94f, 1f);
+    private Color bossPrimaryColor = new Color(0.58f, 0.95f, 1f, 1f);
+    private Color bossAccentColor = new Color(0.26f, 0.58f, 0.92f, 1f);
+
     public AbilityId AbilityId => abilityId;
+    public Sprite BossDeathMaskSprite => bossDeathMaskSprite;
+    public Vector3 OrbWorldPosition => activeOrbVisual != null ? activeOrbVisual.transform.position : transform.position;
     public bool IsCollected => isCollected;
     public int InteractionPriority => 20;
 
@@ -91,11 +101,22 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     {
         if (activeOrbVisual != null && activeOrbVisual.activeSelf && hasCachedBasePos)
         {
-            if (bobAmplitude > 0.0001f)
+            activeOrbVisual.transform.localPosition = baseOrbLocalPos;
+
+            float yOff = (bobAmplitude > 0.0001f) ? Mathf.Sin(Time.time * bobSpeed) * bobAmplitude : 0f;
+
+            if (bossDeathMaskSprite != null && bossDeathMaskRenderer != null)
             {
-                Vector3 p = baseOrbLocalPos;
-                p.y += Mathf.Sin(Time.time * bobSpeed) * bobAmplitude;
-                activeOrbVisual.transform.localPosition = p;
+                bossDeathMaskRenderer.transform.localPosition = new Vector3(bossMaskOffset.x, bossMaskOffset.y + yOff, -0.001f);
+            }
+
+            if (bossDeathMaskSprite != null && bossAuraRingRenderer != null && bossAuraRingRenderer.gameObject.activeSelf)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.6f);
+                float ringScale = Mathf.Lerp(0.68f, 0.75f, pulse);
+                bossAuraRingRenderer.transform.localPosition = new Vector3(0f, yOff, 0.002f);
+                bossAuraRingRenderer.transform.localScale = new Vector3(ringScale, ringScale, 1f);
+                bossAuraRingRenderer.color = new Color(bossPrimaryColor.r, bossPrimaryColor.g, bossPrimaryColor.b, Mathf.Lerp(0.55f, 0.85f, pulse));
             }
 
             if (!isCollected && whiteWaveEffect != null)
@@ -104,6 +125,10 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
                 if (waveTimer <= 0f)
                 {
                     waveTimer = waveInterval;
+                    if (bossDeathMaskSprite != null)
+                    {
+                        whiteWaveEffect.SetTintColor(bossPrimaryColor);
+                    }
                     whiteWaveEffect.gameObject.SetActive(false);
                     whiteWaveEffect.gameObject.SetActive(true);
                 }
@@ -130,6 +155,98 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
         catalog = abilityCatalog;
         checkPrerequisite = enforcePrerequisite;
         ApplyCatalogPreview();
+    }
+
+    /// <summary>
+    /// Displays a bobbing Boss Death Mask sprite inside the hollow luminous pickup aura (for Echo bosses).
+    /// </summary>
+    public void SetBossDeathMaskVisual(Sprite maskSprite)
+    {
+        SetBossDeathMaskVisual(
+            maskSprite,
+            Vector2.zero,
+            new Color(1f, 0.99f, 0.94f, 1f),
+            new Color(0.58f, 0.95f, 1f, 1f),
+            new Color(0.26f, 0.58f, 0.92f, 1f));
+    }
+
+    public void SetBossDeathMaskVisual(Sprite maskSprite, Vector2 visualOffset, Color coreColor, Color primaryColor, Color accentColor)
+    {
+        bossDeathMaskSprite = maskSprite;
+        bossMaskOffset = visualOffset;
+        bossCoreColor = coreColor;
+        bossPrimaryColor = primaryColor;
+        bossAccentColor = accentColor;
+
+        if (maskSprite == null)
+        {
+            if (bossDeathMaskRenderer != null) bossDeathMaskRenderer.gameObject.SetActive(false);
+            if (bossAuraRingRenderer != null) bossAuraRingRenderer.gameObject.SetActive(false);
+            if (activeOrbVisual != null)
+            {
+                if (activeOrbVisual.TryGetComponent(out SpriteRenderer orbSr)) orbSr.enabled = true;
+                if (activeOrbVisual.TryGetComponent(out Animator orbAnim)) orbAnim.enabled = true;
+            }
+            if (whiteWaveEffect != null) whiteWaveEffect.SetTintColor(Color.white);
+            return;
+        }
+
+        if (activeOrbVisual != null)
+        {
+            if (activeOrbVisual.TryGetComponent(out SpriteRenderer orbSr)) orbSr.enabled = false;
+            if (activeOrbVisual.TryGetComponent(out Animator orbAnim)) orbAnim.enabled = false;
+
+            if (bossDeathMaskRenderer == null)
+            {
+                Transform existing = activeOrbVisual.transform.Find("DeathMaskVisual");
+                GameObject go = existing != null ? existing.gameObject : new GameObject("DeathMaskVisual");
+                go.transform.SetParent(activeOrbVisual.transform, false);
+                go.transform.localScale = new Vector3(0.85f, 0.85f, 1f);
+                bossDeathMaskRenderer = go.GetComponent<SpriteRenderer>();
+                if (bossDeathMaskRenderer == null) bossDeathMaskRenderer = go.AddComponent<SpriteRenderer>();
+                bossDeathMaskRenderer.sortingLayerName = "Gameplay";
+                bossDeathMaskRenderer.sortingOrder = 0;
+            }
+
+            if (bossAuraRingRenderer == null)
+            {
+                Transform existingRing = activeOrbVisual.transform.Find("BossAuraRing");
+                GameObject ringGo = existingRing != null ? existingRing.gameObject : new GameObject("BossAuraRing");
+                ringGo.transform.SetParent(activeOrbVisual.transform, false);
+                ringGo.transform.localPosition = new Vector3(0f, 0f, 0.002f);
+                ringGo.transform.localScale = new Vector3(0.72f, 0.72f, 1f);
+                bossAuraRingRenderer = ringGo.GetComponent<SpriteRenderer>();
+                if (bossAuraRingRenderer == null) bossAuraRingRenderer = ringGo.AddComponent<SpriteRenderer>();
+                bossAuraRingRenderer.sortingLayerName = "Gameplay";
+                bossAuraRingRenderer.sortingOrder = 0;
+                if (whiteWaveEffect != null && whiteWaveEffect.TryGetComponent(out SpriteRenderer waveSr))
+                {
+                    bossAuraRingRenderer.sprite = waveSr.sprite;
+                    bossAuraRingRenderer.sharedMaterial = waveSr.sharedMaterial;
+                }
+            }
+        }
+
+        if (bossDeathMaskRenderer != null)
+        {
+            bossDeathMaskRenderer.sprite = maskSprite;
+            bossDeathMaskRenderer.transform.localPosition = new Vector3(bossMaskOffset.x, bossMaskOffset.y, -0.001f);
+            bossDeathMaskRenderer.gameObject.SetActive(true);
+        }
+
+        if (bossAuraRingRenderer != null)
+        {
+            bossAuraRingRenderer.color = new Color(bossPrimaryColor.r, bossPrimaryColor.g, bossPrimaryColor.b, 0.72f);
+            bossAuraRingRenderer.gameObject.SetActive(true);
+        }
+
+        if (whiteWaveEffect != null)
+        {
+            whiteWaveEffect.SetTintColor(bossPrimaryColor);
+        }
+
+        bobAmplitude = 0.09f;
+        bobSpeed = 2.2f;
     }
 
     public bool CanInteract(Player player)
@@ -166,10 +283,35 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
         if (triggerCollider != null) triggerCollider.enabled = false;
         if (promptMarker != null) promptMarker.HideImmediate();
         if (whiteWaveEffect != null) whiteWaveEffect.gameObject.SetActive(false);
+        Vector3 orbWorldPos = OrbWorldPosition;
         if (activeOrbVisual != null) activeOrbVisual.SetActive(false);
         if (ambientLoopSource != null && ambientLoopSource.isPlaying) ambientLoopSource.Stop();
 
-        bool started = player.BeginAbilityAcquire(abilityId, data, transform.position, MarkCollectedImmediate);
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+        if (cfg != null && cfg.defaultDeathMaskDissolveVfxPrefab != null)
+        {
+            GameObject vfxGo = PoolManager.HasInstance
+                ? PoolManager.Instance.Spawn(cfg.defaultDeathMaskDissolveVfxPrefab, orbWorldPos, Quaternion.identity)
+                : Instantiate(cfg.defaultDeathMaskDissolveVfxPrefab, orbWorldPos, Quaternion.identity);
+
+            if (vfxGo != null && vfxGo.TryGetComponent(out DeathMaskDissolveVFX dissolve))
+            {
+                if (bossDeathMaskSprite != null)
+                {
+                    dissolve.Play(bossDeathMaskSprite, player, bossCoreColor, bossPrimaryColor, bossAccentColor, bossMaskOffset);
+                }
+                else
+                {
+                    Color core = Color.white;
+                    Color primary = data.orbTintColor.a > 0.01f ? data.orbTintColor : new Color(0.75f, 0.96f, 1f, 1f);
+                    Color accent = data.flashColor.a > 0.01f ? data.flashColor : new Color(0.95f, 0.90f, 0.72f, 1f);
+                    bool spawnMotes = data.acquireStyle == AbilityAcquireStyle.NormalItem;
+                    dissolve.PlayOrbShatter(player, core, primary, accent, spawnMotes);
+                }
+            }
+        }
+
+        bool started = player.BeginAbilityAcquire(abilityId, data, orbWorldPos, MarkCollectedImmediate);
         if (!started)
         {
             isAcquiring = false;
@@ -228,7 +370,8 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (isCollected || isAcquiring) return;
-        Player player = other.GetComponent<Player>() ?? other.GetComponentInParent<Player>();
+        Player player = other.GetComponent<Player>();
+        if (player == null) player = other.GetComponentInParent<Player>();
         if (player == null) return;
 
         player.SetNearInteractable(true, this);
@@ -241,7 +384,8 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        Player player = other.GetComponent<Player>() ?? other.GetComponentInParent<Player>();
+        Player player = other.GetComponent<Player>();
+        if (player == null) player = other.GetComponentInParent<Player>();
         if (player == null) return;
 
         player.SetNearInteractable(false, this);

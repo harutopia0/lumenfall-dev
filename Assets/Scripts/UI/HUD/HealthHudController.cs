@@ -7,7 +7,7 @@ namespace Lumenfall.UI.HUD
 {
     /// <summary>
     /// Coordinates Health Mask 1..N transitions (Appear, Break, Refill, Max Up) and Low Health FX
-    /// (Vignette scale/pulse 7s, ambient particles rate 18, and Mask 1 shake) via EventBus.
+    /// (Vignette scale/pulse 7s, ambient particles rate 40, and Mask 1 shake) via EventBus.
     /// </summary>
     public class HealthHudController : MonoBehaviour
     {
@@ -28,7 +28,7 @@ namespace Lumenfall.UI.HUD
         private const float VIGNETTE_FADE_DURATION = 0.5f;
         private const float VIGNETTE_SCALE_DURATION = 1.0f;
         private const float VIGNETTE_PULSE_TOTAL_DURATION = 7.0f;
-        private const float LOW_HEALTH_PARTICLES_RATE = 18f;
+        private const float LOW_HEALTH_PARTICLES_RATE = 40f;
         private const float MASK1_SHAKE_AMPLITUDE = 0.075f;
         private const float MASK1_SHAKE_CYCLE_SECONDS = 1.0f;
 

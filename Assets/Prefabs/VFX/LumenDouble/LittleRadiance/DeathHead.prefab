@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 6340237466175374342}
   - component: {fileID: 3810493358624551899}
   - component: {fileID: 7812826008413414371}
-  - component: {fileID: 8291066115663494885}
+  - component: {fileID: 718174132702471871}
   - component: {fileID: 4674066047646750861}
   - component: {fileID: 6338237063717862474}
   m_Layer: 0
@@ -109,8 +109,8 @@ Rigidbody2D:
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
   m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
+  m_LinearDamping: 0.12
+  m_AngularDamping: 0.5
   m_GravityScale: 1.5
   m_Material: {fileID: 0}
   m_IncludeLayers:
@@ -123,8 +123,8 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 1
   m_Constraints: 0
---- !u!58 &8291066115663494885
-CircleCollider2D:
+--- !u!60 &718174132702471871
+PolygonCollider2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -158,7 +158,24 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0.5, y: 0.5}
+    oldSize: {x: 1.25, y: 1.359375}
+    newSize: {x: 1.25, y: 1.359375}
+    adaptiveTilingThreshold: 0.5
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Points:
+    m_Paths:
+    - - {x: -0.28, y: -0.3}
+      - {x: 0.28, y: -0.3}
+      - {x: 0.36, y: 0.02}
+      - {x: 0.24, y: 0.34}
+      - {x: -0.24, y: 0.34}
+      - {x: -0.36, y: 0.02}
+  m_UseDelaunayMesh: 1
 --- !u!114 &4674066047646750861
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -190,3 +207,8 @@ MonoBehaviour:
   defaultLifetime: 8
   gravityScale: 1.5
   launchSpeed: 15
+  baseLinearDamping: 0.12
+  baseAngularDamping: 0.5
+  postImpactLinearDamping: 1.6
+  postImpactAngularDamping: 3.2
+  settleSpeedThreshold: 0.35

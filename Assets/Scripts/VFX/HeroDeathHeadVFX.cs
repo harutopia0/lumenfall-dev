@@ -5,7 +5,7 @@ using Lumenfall.Core;
 /// Pooled physical death-head prop matching <c>export_alt</c> <c>Corpse Head.prefab</c>.
 /// Launches upward with spin, swaps to <c>020-death-head-cracked</c> and spawns 3 skull chips on first terrain hit.
 /// </summary>
-[RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(CircleCollider2D))]
+[RequireComponent(typeof(PooledObject), typeof(Rigidbody2D), typeof(PolygonCollider2D))]
 public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
 {
     [SerializeField] private Sprite normalSprite;
@@ -15,23 +15,31 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
     [SerializeField] private float defaultLifetime = 8f;
     [SerializeField] private float gravityScale = 1.5f;
     [SerializeField] private float launchSpeed = 15f;
+    [SerializeField] private float baseLinearDamping = 0.12f;
+    [SerializeField] private float baseAngularDamping = 0.5f;
+    [SerializeField] private float postImpactLinearDamping = 1.6f;
+    [SerializeField] private float postImpactAngularDamping = 3.2f;
+    [SerializeField] private float settleSpeedThreshold = 0.35f;
 
     private PooledObject pooledObject;
     private Rigidbody2D rb;
-    private CircleCollider2D headCollider;
+    private Collider2D headCollider;
     private SpriteRenderer sr;
     private float despawnTimer;
+    private float settleTimer;
     private bool launched;
     private bool hasChipped;
+    private bool hasSettled;
 
     public bool HasChipped => hasChipped;
+    public bool HasSettled => hasSettled;
     public Sprite CurrentSprite => sr != null ? sr.sprite : null;
 
     private void Awake()
     {
         pooledObject = GetComponent<PooledObject>();
         rb = GetComponent<Rigidbody2D>();
-        headCollider = GetComponent<CircleCollider2D>();
+        headCollider = GetComponent<Collider2D>();
         sr = GetComponent<SpriteRenderer>();
 
         int terrainMask = 0;
@@ -55,6 +63,8 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
     public void Launch(int facingDir, float lifetimeOverride = -1f)
     {
         hasChipped = false;
+        hasSettled = false;
+        settleTimer = 0f;
         if (sr != null && normalSprite != null)
         {
             sr.sprite = normalSprite;
@@ -72,6 +82,8 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
         {
             rb.simulated = true;
             rb.gravityScale = gravityScale;
+            rb.linearDamping = baseLinearDamping;
+            rb.angularDamping = baseAngularDamping;
             rb.linearVelocity = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * launchSpeed;
             rb.angularVelocity = torque * 18f;
         }
@@ -85,6 +97,12 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
         if (!launched || hasChipped) return;
         hasChipped = true;
 
+        if (rb != null)
+        {
+            rb.linearDamping = postImpactLinearDamping;
+            rb.angularDamping = postImpactAngularDamping;
+        }
+
         if (sr != null && crackedSprite != null)
         {
             sr.sprite = crackedSprite;
@@ -92,6 +110,27 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
 
         SpawnChip(chip1Prefab, 1);
         SpawnChip(chip2Prefab, 2);
+    }
+
+    private void FixedUpdate()
+    {
+        if (!launched || !hasChipped || hasSettled || rb == null) return;
+
+        if (rb.linearVelocity.sqrMagnitude <= settleSpeedThreshold * settleSpeedThreshold
+            && Mathf.Abs(rb.angularVelocity) <= 25f)
+        {
+            settleTimer += Time.fixedDeltaTime;
+            if (settleTimer >= 0.15f)
+            {
+                hasSettled = true;
+                rb.linearVelocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+            }
+        }
+        else
+        {
+            settleTimer = 0f;
+        }
     }
 
     private void SpawnChip(GameObject prefab, int count)
@@ -134,6 +173,8 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
     {
         launched = false;
         hasChipped = false;
+        hasSettled = false;
+        settleTimer = 0f;
         despawnTimer = defaultLifetime;
         transform.rotation = Quaternion.identity;
         if (sr != null && normalSprite != null)
@@ -143,6 +184,8 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
         if (rb != null)
         {
             rb.simulated = true;
+            rb.linearDamping = baseLinearDamping;
+            rb.angularDamping = baseAngularDamping;
             rb.linearVelocity = Vector2.zero;
             rb.angularVelocity = 0f;
         }
@@ -153,6 +196,8 @@ public class HeroDeathHeadVFX : MonoBehaviour, IPoolable
     {
         launched = false;
         hasChipped = false;
+        hasSettled = false;
+        settleTimer = 0f;
         despawnTimer = 0f;
         transform.rotation = Quaternion.identity;
         if (rb != null)

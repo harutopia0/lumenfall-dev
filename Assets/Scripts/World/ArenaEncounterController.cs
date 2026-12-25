@@ -462,14 +462,144 @@ public class ArenaEncounterController : MonoBehaviour
         }
     }
 
+    private Boss_LumenDouble ResolveLumenDoubleBoss()
+    {
+        if (compositeBossBehaviour is Boss_LumenDouble cb) return cb;
+        if (sceneEnemies != null)
+        {
+            for (int i = 0; i < sceneEnemies.Length; i++)
+            {
+                if (sceneEnemies[i] is Boss_LumenDouble ld) return ld;
+            }
+        }
+        return null;
+    }
+
+    private Vector3 ResolveMaxMaskSpawnPosition(Vector3 fallbackPos)
+    {
+        Transform parent = transform.parent;
+        Transform leftBound = parent != null ? parent.Find("Arena_Bound_L") : null;
+        Transform rightBound = parent != null ? parent.Find("Arena_Bound_R") : null;
+
+        float x = (leftBound != null && rightBound != null)
+            ? (leftBound.position.x + rightBound.position.x) * 0.5f
+            : transform.position.x;
+
+        float floorY = leftBound != null ? leftBound.position.y : (rightBound != null ? rightBound.position.y : fallbackPos.y - 0.5f);
+        RaycastHit2D hit = Physics2D.Raycast(new Vector2(x, floorY + 3f), Vector2.down, 12f, 1 << LayerMask.NameToLayer("Ground"));
+        if (hit.collider != null)
+        {
+            floorY = hit.point.y;
+        }
+        return new Vector3(x, floorY + 1.10f, 0.02f);
+    }
+
+    private MaxMaskPickup spawnedMaxMaskPickup;
+
+    private void SpawnOrEnsureMaxMaskPickup(Vector3 spawnPos, Boss_LumenDouble ldBoss)
+    {
+        if (ldBoss == null || spawnedMaxMaskPickup != null) return;
+        if (ldBoss.Profile != null && ldBoss.Profile.isEchoChallenge) return;
+        string flagKey = $"maxmask_{encounterId}";
+        if (SceneData.Instance.GetGlobalBool(flagKey)) return;
+
+        MaxMaskPickup[] existingPickups = FindObjectsByType<MaxMaskPickup>(FindObjectsInactive.Include);
+        for (int i = 0; i < existingPickups.Length; i++)
+        {
+            if (existingPickups[i] != null && existingPickups[i].SharedGlobalFlagKey == flagKey)
+            {
+                spawnedMaxMaskPickup = existingPickups[i];
+                return;
+            }
+        }
+
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+        if (cfg == null || cfg.defaultMaxMaskPickupPrefab == null) return;
+
+        GameObject go = Instantiate(cfg.defaultMaxMaskPickupPrefab, spawnPos, Quaternion.identity);
+        if (go != null && transform.parent != null)
+        {
+            go.transform.SetParent(transform.parent, worldPositionStays: true);
+        }
+        if (go != null && go.TryGetComponent(out MaxMaskPickup pickup))
+        {
+            spawnedMaxMaskPickup = pickup;
+            LumenDoubleProfileSO p = ldBoss.Profile;
+            if (p != null)
+            {
+                pickup.Configure(flagKey, ldBoss.DeathMaskSprite, p.deathMaskVisualOffset, p.deathMaskCoreColor, p.deathMaskPrimaryColor, p.deathMaskAccentColor);
+            }
+            else
+            {
+                pickup.Configure(flagKey, ldBoss.DeathMaskSprite);
+            }
+        }
+    }
+
+    private void ApplyBossDeathMaskToPickups(List<AbilityPickup> pickups, Boss_LumenDouble ldBoss)
+    {
+        if (ldBoss == null || ldBoss.DeathMaskSprite == null) return;
+        LumenDoubleProfileSO prof = ldBoss.Profile;
+        for (int i = 0; i < pickups.Count; i++)
+        {
+            if (pickups[i] != null)
+            {
+                if (prof != null)
+                {
+                    pickups[i].SetBossDeathMaskVisual(
+                        ldBoss.DeathMaskSprite,
+                        prof.deathMaskVisualOffset,
+                        prof.deathMaskCoreColor,
+                        prof.deathMaskPrimaryColor,
+                        prof.deathMaskAccentColor);
+                }
+                else
+                {
+                    pickups[i].SetBossDeathMaskVisual(ldBoss.DeathMaskSprite);
+                }
+            }
+        }
+    }
+
+    private void SpawnBossSoulRewardOrbs(Vector3 defeatPos)
+    {
+        ArenaPresentationConfig cfg = ArenaPresentationService.Current;
+        if (cfg == null) return;
+
+        Player player = FindAnyObjectByType<Player>(FindObjectsInactive.Exclude);
+        if (cfg.defaultSoulRewardHealOneMask && player != null && player.health != null && player.health.CanHeal())
+        {
+            player.health.Heal(1);
+        }
+
+        if (cfg.defaultSoulRewardOrbPrefab == null) return;
+        int orbCount = Mathf.Max(1, cfg.defaultSoulRewardOrbCount);
+        int perOrb = Mathf.Max(1, cfg.defaultSoulRewardLumenPerOrb);
+        Vector3 origin = new Vector3(defeatPos.x, defeatPos.y + 0.35f, -0.02f);
+
+        for (int i = 0; i < orbCount; i++)
+        {
+            float angle = (i / (float)orbCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.2f, 0.2f);
+            float speed = UnityEngine.Random.Range(9f, 16f);
+            Vector2 vel = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.7f + 0.35f) * speed;
+            GameObject orbGo = PoolManager.HasInstance
+                ? PoolManager.Instance.Spawn(cfg.defaultSoulRewardOrbPrefab, origin, Quaternion.identity)
+                : Instantiate(cfg.defaultSoulRewardOrbPrefab, origin, Quaternion.identity);
+            orbGo?.GetComponent<LumenOrb_Pickup>()?.Launch(vel, perOrb, player);
+        }
+    }
+
     private IEnumerator EndWaitAndUnlockRoutine(float waitSeconds, Vector3 defeatPos)
     {
         List<AbilityPickup> pickups = new List<AbilityPickup>(2);
         CollectVictoryAbilityPickups(pickups);
+        Boss_LumenDouble ldBoss = ResolveLumenDoubleBoss();
         ArenaPresentationConfig cfg = ArenaPresentationService.Current;
 
         if (pickups.Count > 0 && cfg != null && cfg.defaultRewardLightStreamPrefab != null)
         {
+            ApplyBossDeathMaskToPickups(pickups, ldBoss);
+
             float streamDur = Mathf.Clamp(cfg.defaultRewardStreamDuration, 0.2f, Mathf.Max(0.2f, waitSeconds));
             float preStreamDelay = Mathf.Max(0f, waitSeconds - streamDur);
             if (preStreamDelay > 0f)
@@ -484,7 +614,8 @@ public class ArenaEncounterController : MonoBehaviour
             {
                 AbilityPickup pickup = pickups[p];
                 if (pickup == null) continue;
-                Vector3 targetPos = pickup.transform.position;
+                Vector3 targetPos = pickup.OrbWorldPosition;
+                LumenDoubleProfileSO prof = ldBoss != null ? ldBoss.Profile : null;
 
                 for (int i = 0; i < streamCount; i++)
                 {
@@ -497,8 +628,15 @@ public class ArenaEncounterController : MonoBehaviour
 
                     if (streamGo != null && streamGo.TryGetComponent(out BossRewardLightStreamVFX stream))
                     {
-                        Color tint = i % 2 == 0 ? Color.white : new Color(0.72f, 0.94f, 1f, 1f);
-                        stream.Launch(origin, ctrlOffset, targetPos, streamDur, tint);
+                        if (prof != null)
+                        {
+                            stream.LaunchWithPalette(origin, ctrlOffset, targetPos, streamDur, prof.deathMaskCoreColor, prof.deathMaskPrimaryColor, prof.deathMaskAccentColor);
+                        }
+                        else
+                        {
+                            Color tint = i % 2 == 0 ? Color.white : new Color(0.72f, 0.94f, 1f, 1f);
+                            stream.Launch(origin, ctrlOffset, targetPos, streamDur, tint);
+                        }
                     }
                 }
             }
@@ -509,7 +647,7 @@ public class ArenaEncounterController : MonoBehaviour
             {
                 AbilityPickup pickup = pickups[p];
                 if (pickup == null || cfg.defaultRewardConvergeBurstPrefab == null) continue;
-                Vector3 burstPos = pickup.transform.position + new Vector3(0f, 0f, -0.02f);
+                Vector3 burstPos = pickup.OrbWorldPosition + new Vector3(0f, 0f, -0.02f);
                 if (PoolManager.HasInstance)
                 {
                     PoolManager.Instance.Spawn(cfg.defaultRewardConvergeBurstPrefab, burstPos, Quaternion.identity);
@@ -525,9 +663,64 @@ public class ArenaEncounterController : MonoBehaviour
                 AudioManager.Instance.Play2D(cfg.defaultRewardConvergeCue);
             }
         }
+        else if (pickups.Count == 0 && ldBoss != null && (ldBoss.Profile == null || !ldBoss.Profile.isEchoChallenge) && cfg != null && cfg.defaultRewardLightStreamPrefab != null)
+        {
+            Vector3 targetPos = ResolveMaxMaskSpawnPosition(defeatPos);
+            Vector3 orbTargetPos = targetPos + new Vector3(0f, 0.55f, 0f);
+            LumenDoubleProfileSO prof = ldBoss.Profile;
+            float streamDur = Mathf.Clamp(cfg.defaultRewardStreamDuration, 0.2f, Mathf.Max(0.2f, waitSeconds));
+            float preStreamDelay = Mathf.Max(0f, waitSeconds - streamDur);
+            if (preStreamDelay > 0f)
+            {
+                yield return new WaitForSeconds(preStreamDelay);
+            }
+
+            int streamCount = Mathf.Max(1, cfg.defaultRewardStreamCount);
+            Vector3 origin = defeatPos + new Vector3(0f, -0.2f, -0.02f);
+            for (int i = 0; i < streamCount; i++)
+            {
+                float angle = (i / (float)streamCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.22f, 0.22f);
+                float radius = UnityEngine.Random.Range(2.4f, 4.2f);
+                Vector3 ctrlOffset = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius + 0.8f, 0f);
+                GameObject streamGo = PoolManager.HasInstance
+                    ? PoolManager.Instance.Spawn(cfg.defaultRewardLightStreamPrefab, origin, Quaternion.identity)
+                    : Instantiate(cfg.defaultRewardLightStreamPrefab, origin, Quaternion.identity);
+                if (streamGo != null && streamGo.TryGetComponent(out BossRewardLightStreamVFX stream))
+                {
+                    if (prof != null)
+                    {
+                        stream.LaunchWithPalette(origin, ctrlOffset, orbTargetPos, streamDur, prof.deathMaskCoreColor, prof.deathMaskPrimaryColor, prof.deathMaskAccentColor);
+                    }
+                    else
+                    {
+                        Color tint = i % 2 == 0 ? Color.white : new Color(0.72f, 0.94f, 1f, 1f);
+                        stream.Launch(origin, ctrlOffset, orbTargetPos, streamDur, tint);
+                    }
+                }
+            }
+
+            yield return new WaitForSeconds(streamDur);
+
+            if (cfg.defaultRewardConvergeBurstPrefab != null)
+            {
+                Vector3 burstPos = orbTargetPos + new Vector3(0f, 0f, -0.02f);
+                if (PoolManager.HasInstance) PoolManager.Instance.Spawn(cfg.defaultRewardConvergeBurstPrefab, burstPos, Quaternion.identity);
+                else Instantiate(cfg.defaultRewardConvergeBurstPrefab, burstPos, Quaternion.identity);
+            }
+            if (cfg.defaultRewardConvergeCue.IsValid && AudioManager.HasInstance)
+            {
+                AudioManager.Instance.Play2D(cfg.defaultRewardConvergeCue);
+            }
+
+            SpawnOrEnsureMaxMaskPickup(targetPos, ldBoss);
+        }
         else
         {
             yield return new WaitForSeconds(waitSeconds);
+            if (pickups.Count == 0 && ldBoss == null)
+            {
+                SpawnBossSoulRewardOrbs(defeatPos);
+            }
         }
 
         endWaitRoutine = null;
@@ -542,6 +735,21 @@ public class ArenaEncounterController : MonoBehaviour
             battleCameraLock.gameObject.SetActive(false);
         }
         ApplyVictoryObjects();
+
+        Boss_LumenDouble ldBoss = ResolveLumenDoubleBoss();
+        if (ldBoss != null)
+        {
+            List<AbilityPickup> pickups = new List<AbilityPickup>(2);
+            CollectVictoryAbilityPickups(pickups);
+            if (pickups.Count > 0)
+            {
+                ApplyBossDeathMaskToPickups(pickups, ldBoss);
+            }
+            else
+            {
+                SpawnOrEnsureMaxMaskPickup(ResolveMaxMaskSpawnPosition(transform.position), ldBoss);
+            }
+        }
 
         if (victoryStingCue.IsValid && AudioManager.HasInstance)
         {
@@ -614,6 +822,21 @@ public class ArenaEncounterController : MonoBehaviour
             }
         }
         ApplyVictoryObjects();
+
+        Boss_LumenDouble ldBoss = ResolveLumenDoubleBoss();
+        if (ldBoss != null)
+        {
+            List<AbilityPickup> pickups = new List<AbilityPickup>(2);
+            CollectVictoryAbilityPickups(pickups);
+            if (pickups.Count > 0)
+            {
+                ApplyBossDeathMaskToPickups(pickups, ldBoss);
+            }
+            else
+            {
+                SpawnOrEnsureMaxMaskPickup(ResolveMaxMaskSpawnPosition(transform.position), ldBoss);
+            }
+        }
 
         if (sceneEnemies != null)
         {

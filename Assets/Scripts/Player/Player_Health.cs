@@ -32,6 +32,8 @@ public class Player_Health : Entity_Health, IHealable
     [SerializeField] private float normalHitStopDuration = 0.25f;
     [SerializeField] private float heavyHitStopDuration = 0.25f;
 
+    public const int BaseMaxMasks = 5;
+    public const int MaxMasksCap = 9;
     public const float DefaultParryInvulnDuration = 0.25f;
 
     private bool isInvincible;
@@ -58,7 +60,8 @@ public class Player_Health : Entity_Health, IHealable
         base.Awake();
         ownerPlayer = GetComponent<Player>();
         sr = GetComponentInChildren<SpriteRenderer>();
-        currentMasks = 5;
+        maxMasks = Mathf.Clamp(BaseMaxMasks + SceneData.Instance.BonusMaxMasks, BaseMaxMasks, MaxMasksCap);
+        currentMasks = maxMasks;
     }
 
     private void OnEnable()
@@ -263,6 +266,27 @@ public class Player_Health : Entity_Health, IHealable
     }
 
     /// <summary>
+    /// Increases maximum health mask capacity (up to <see cref="MaxMasksCap"/>), refills masks,
+    /// persists the bonus in <see cref="SceneData"/>, and notifies the HUD to play Health Max Up.
+    /// </summary>
+    public bool AddMaxMask(int amount = 1)
+    {
+        if (isDead || amount <= 0) return false;
+        int nextMax = Mathf.Clamp(maxMasks + amount, BaseMaxMasks, MaxMasksCap);
+        if (nextMax == maxMasks)
+        {
+            HealToFull();
+            return false;
+        }
+
+        maxMasks = nextMax;
+        currentMasks = maxMasks;
+        SceneData.Instance.BonusMaxMasks = Mathf.Max(0, maxMasks - BaseMaxMasks);
+        EventBus.Publish(new PlayerHealthChangedEvent(currentMasks, maxMasks, true));
+        return true;
+    }
+
+    /// <summary>
     /// Resets masks and invincibility flags for a clean new gameplay session.
     /// </summary>
     public void ResetToFullForNewSession()
@@ -276,6 +300,7 @@ public class Player_Health : Entity_Health, IHealable
         postSpellInvulnTimer = 0f;
         parryInvulnTimer = 0f;
         lastDamageFreezeTotal = 0f;
+        maxMasks = Mathf.Clamp(BaseMaxMasks + SceneData.Instance.BonusMaxMasks, BaseMaxMasks, MaxMasksCap);
         currentMasks = maxMasks;
         if (sr != null)
         {

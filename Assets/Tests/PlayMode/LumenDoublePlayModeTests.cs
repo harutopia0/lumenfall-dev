@@ -47,6 +47,11 @@ namespace Lumenfall.Tests.PlayMode
         public IEnumerator TearDown()
         {
             Time.timeScale = 1f;
+            SceneData.Instance.Reset();
+            foreach (MaxMaskPickup stray in Object.FindObjectsByType<MaxMaskPickup>(FindObjectsInactive.Include))
+            {
+                if (stray != null) Object.Destroy(stray.gameObject);
+            }
             if (testRoot != null) Object.Destroy(testRoot);
             yield return null;
         }
@@ -626,20 +631,32 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ExportAltHeroDeath_SpawnsBouncingHead_HidesBodyAtShatter_AndRestoresOnPlayerRevive()
+        public IEnumerator ExportAltHeroDeath_SpawnsSettlingHead_HidesBodyAtShatter_AndRestoresOnPlayerRevive()
         {
             GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
             GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(14f, 0f, 0f), Quaternion.identity);
             bossGo.transform.SetParent(testRoot.transform);
             Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
-            boss.SetDeathDurationForTest(0.30f);
+            boss.SetDeathDurationForTest(0.36f);
             yield return null;
 
             boss.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
-            yield return new WaitForSeconds(0.32f);
-            HeroDeathHeadVFX bossHead = Object.FindAnyObjectByType<HeroDeathHeadVFX>();
-            Assert.IsNotNull(bossHead, "Boss_LumenDouble death shatter must spawn HeroDeathHeadVFX");
-            PoolManager.Instance.Despawn(bossHead.gameObject);
+            HeroDeathParticlesVFX bossDeathVfx = Object.FindAnyObjectByType<HeroDeathParticlesVFX>();
+            Assert.IsNotNull(bossDeathVfx, "Boss death must spawn HeroDeathParticlesVFX");
+            Transform bossPermaLoop = bossDeathVfx.transform.Find("perma_death_looping_effects");
+            Assert.IsNotNull(bossPermaLoop, "Boss HeroDeathParticlesVFX missing perma_death_looping_effects");
+            Assert.IsFalse(bossPermaLoop.gameObject.activeSelf, "perma_death_looping_effects must stay inactive before blowTime");
+
+            yield return new WaitForSeconds(0.14f); // past blowTime (~0.10s), before shatterTime (~0.353s)
+            Assert.IsTrue(bossPermaLoop.gameObject.activeSelf, "Boss death must activate Steel Soul perma_death_looping_effects at blowTime");
+
+            yield return new WaitForSeconds(0.26f); // past 0.36s duration
+            Assert.IsFalse(bossPermaLoop.gameObject.activeSelf, "Boss death must stop perma_death_looping_effects at shatter");
+            // LumenDouble now dissolves into light streams -> floating Death Mask instead of dropping a rolling head on the ground
+            Assert.IsNull(Object.FindAnyObjectByType<HeroDeathHeadVFX>(), "Boss_LumenDouble must not drop a ground rolling head; it dissolves into floating Death Mask");
+            Assert.IsNull(GameObject.Find("HurtGhostDark_VFX(Clone)"), "Boss death must NOT spawn HurtGhostDark_VFX black slashes");
+            PoolManager.Instance.Despawn(bossDeathVfx.gameObject);
+            yield return null;
 
             // Player death -> shatter at 1.35s spawns HeroDeathHeadVFX & hides body, then respawns at 2.65s
             bool respawnFired = false;
@@ -655,9 +672,22 @@ namespace Lumenfall.Tests.PlayMode
                 player.health.TakeDamage(99f, bossGo.transform);
                 SpriteRenderer playerSr = player.anim.GetComponent<SpriteRenderer>();
                 Assert.IsTrue(playerSr.enabled, "Player body must remain visible during death animation before shatter");
-                Assert.IsNotNull(Object.FindAnyObjectByType<HeroDeathParticlesVFX>(), "Player death must spawn HeroDeathParticlesVFX");
+                HeroDeathParticlesVFX deathVfx = Object.FindAnyObjectByType<HeroDeathParticlesVFX>();
+                Assert.IsNotNull(deathVfx, "Player death must spawn HeroDeathParticlesVFX");
+                Transform deathCrack = deathVfx.transform.Find("Death Crack");
+                Assert.IsNotNull(deathCrack);
+                Assert.IsTrue(deathCrack.gameObject.activeSelf, "Death Crack must activate immediately on death");
+                Transform playerPermaLoop = deathVfx.transform.Find("perma_death_looping_effects");
+                Assert.IsNotNull(playerPermaLoop);
+                Assert.IsFalse(playerPermaLoop.gameObject.activeSelf, "Normal Player death must NOT activate perma_death_looping_effects at t=0");
+                Assert.IsNull(GameObject.Find("PlayerDeathCrack_VFX(Clone)"), "Player death must NOT spawn 024-crack PlayerDeathCrack_VFX");
+                Assert.IsNull(GameObject.Find("HurtGhostDark_VFX(Clone)"), "Player death must NOT spawn HurtGhostDark_VFX black slashes");
 
-                yield return new WaitForSeconds(1.65f);
+                yield return new WaitForSecondsRealtime(0.55f);
+                Assert.Greater(deathCrack.localScale.x, 3.0f, "Death Crack shockwave must expand cleanly");
+
+                yield return new WaitForSeconds(1.45f);
+                Assert.IsFalse(playerPermaLoop.gameObject.activeSelf, "Normal Player death must NOT activate perma_death_looping_effects after BlowTime (0.50s)");
                 Assert.IsTrue(playerSr.enabled, "Player body must stay visible through full 18-frame clip before 1.80s shatter");
 
                 yield return new WaitForSeconds(0.25f);
@@ -674,9 +704,17 @@ namespace Lumenfall.Tests.PlayMode
                 }
                 Assert.IsTrue(playerHead.HasChipped, "HeroDeathHeadVFX must chip and swap to 020-death-head-cracked on ground impact");
                 Assert.IsNotNull(Object.FindAnyObjectByType<HeroDeathChipVFX>(), "Chip impact must spawn HeroDeathChipVFX");
+
+                float settleWait = 0f;
+                while (settleWait < 2.0f && !playerHead.HasSettled)
+                {
+                    yield return null;
+                    settleWait += Time.deltaTime;
+                }
+                Assert.IsTrue(playerHead.HasSettled, "HeroDeathHeadVFX must settle to rest and never roll forever");
                 PoolManager.Instance.Despawn(playerHead.gameObject);
 
-                float remainWait = Mathf.Max(0.15f, 2.95f - (1.90f + chipWait));
+                float remainWait = Mathf.Max(0.15f, 2.95f - (1.90f + chipWait + settleWait));
                 yield return new WaitForSeconds(remainWait);
                 Assert.IsTrue(respawnFired, "PlayerDeathRespawnRequestedEvent must fire after ~2.85s");
 
@@ -692,6 +730,135 @@ namespace Lumenfall.Tests.PlayMode
                     SceneTransitionManager.Instance.enabled = prevTransitionEnabled;
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator StandbyChallengeBoss_SlashedByPlayer_GrantsZeroSoul_And_ZeroCombatHit()
+        {
+            GameObject echoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoDash.prefab");
+            GameObject bossGo = Object.Instantiate(echoPrefab, Origin + new Vector3(1.2f, 0f, 0f), Quaternion.identity);
+            bossGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
+            yield return null;
+
+            Assert.IsTrue(boss.Health.IsInvulnerable, "Standby Echo boss must be invulnerable before Challenge");
+            player.lumen.ClearLumen();
+            int hitEvents = 0;
+            void OnHit(CombatHitEvent _) => hitEvents++;
+            EventBus.Subscribe<CombatHitEvent>(OnHit);
+
+            try
+            {
+                float hpBefore = boss.Health.CurrentHp;
+                Entity_Combat combat = player.GetComponent<Entity_Combat>();
+                combat.currentAttackDir = Entity_Combat.AttackDirection.Side;
+                Physics2D.SyncTransforms();
+
+                combat.ArmSlashWindow();
+                combat.BeginSlashWindow();
+                combat.TickSlashWindow();
+
+                Assert.AreEqual(hpBefore, boss.Health.CurrentHp, 0.001f);
+                Assert.AreEqual(0, player.lumen.CurrentLumen, "Slashing standby Challenge boss must NOT grant Soul");
+                Assert.AreEqual(0, hitEvents, "Slashing standby Challenge boss must NOT emit CombatHitEvent");
+            }
+            finally
+            {
+                EventBus.Unsubscribe<CombatHitEvent>(OnHit);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LumenDoubleVictory_EchoSetsDeathMaskOnAbilityPickup_GuardianGrantsMaxMask_And_MiniBossSpawnsSoulOrbs()
+        {
+            // 1. Guardian -> spawns MaxMaskPickup, inspecting keeps player free, heals + adds +1 MaxMask
+            var arenaGo = new GameObject("ArenaGuardian") { layer = LayerMask.NameToLayer("Default") };
+            arenaGo.transform.SetParent(testRoot.transform);
+            arenaGo.transform.position = Origin + new Vector3(12f, 0f, 0f);
+            arenaGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            var arena = arenaGo.AddComponent<ArenaEncounterController>();
+
+            GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
+            GameObject guardianGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(12f, 0f, 0f), Quaternion.identity);
+            guardianGo.transform.SetParent(testRoot.transform);
+            Boss_LumenDouble guardian = guardianGo.GetComponent<Boss_LumenDouble>();
+            guardian.SetDeathDurationForTest(0.15f);
+
+            var aso = new SerializedObject(arena);
+            aso.FindProperty("encounterId").stringValue = "TEST_GUARDIAN_MAXMASK";
+            aso.FindProperty("isBoss").boolValue = true;
+            aso.FindProperty("enableIntroRoarLock").boolValue = false;
+            aso.FindProperty("endWaitDuration").floatValue = 0.25f;
+            var enemiesProp = aso.FindProperty("sceneEnemies");
+            enemiesProp.arraySize = 1;
+            enemiesProp.GetArrayElementAtIndex(0).objectReferenceValue = guardian;
+            aso.ApplyModifiedPropertiesWithoutUndo();
+
+            yield return null;
+            arena.StartEncounter();
+            guardian.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+            yield return new WaitForSeconds(0.45f);
+
+            MaxMaskPickup[] maxPickups = Object.FindObjectsByType<MaxMaskPickup>(FindObjectsInactive.Exclude);
+            Assert.AreEqual(1, maxPickups.Length, "Guardian defeat must spawn EXACTLY ONE MaxMaskPickup (no duplicate +2 MaxMask)");
+            MaxMaskPickup maxPickup = maxPickups[0];
+
+            player.health.ApplyHazardDamage(1);
+            int beforeMax = player.health.MaxMasks;
+            Assert.IsTrue(maxPickup.TryInteract(player));
+            Assert.IsFalse(player.IsAcquiringAbility, "Inspecting MaxMaskPickup must NOT lock player movement");
+            Assert.IsNotNull(Object.FindAnyObjectByType<DeathMaskDissolveVFX>(), "Inspecting Death Mask must spawn DeathMaskDissolveVFX");
+
+            yield return new WaitForSeconds(1.35f);
+            Assert.AreEqual(beforeMax + 1, player.health.MaxMasks, "MaxMaskPickup must grant +1 MaxMask");
+            Assert.AreEqual(player.health.MaxMasks, player.health.CurrentMasks, "MaxMaskPickup must refill all masks");
+            Assert.AreEqual(1, SceneData.Instance.BonusMaxMasks, "BonusMaxMasks must persist in SceneData");
+            Object.Destroy(maxPickup.gameObject);
+
+            // 2. Non-LumenDouble mini-boss without AbilityPickup -> bursts LumenOrb_Pickup + heals 1 mask
+            var miniArenaGo = new GameObject("ArenaMiniBoss");
+            miniArenaGo.transform.SetParent(testRoot.transform);
+            miniArenaGo.transform.position = Origin + new Vector3(20f, 0f, 0f);
+            miniArenaGo.AddComponent<BoxCollider2D>().isTrigger = true;
+            var miniArena = miniArenaGo.AddComponent<ArenaEncounterController>();
+
+            GameObject duelistPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_MarrowDuelist.prefab");
+            GameObject duelistGo = Object.Instantiate(duelistPrefab, Origin + new Vector3(20f, 0f, 0f), Quaternion.identity);
+            duelistGo.transform.SetParent(testRoot.transform);
+            Enemy duelist = duelistGo.GetComponent<Enemy>();
+
+            var mso = new SerializedObject(miniArena);
+            mso.FindProperty("encounterId").stringValue = "TEST_MINIBOSS_SOUL";
+            mso.FindProperty("isBoss").boolValue = false;
+            mso.FindProperty("enableIntroRoarLock").boolValue = false;
+            mso.FindProperty("endWaitDuration").floatValue = 0.2f;
+            var meProp = mso.FindProperty("sceneEnemies");
+            meProp.arraySize = 1;
+            meProp.GetArrayElementAtIndex(0).objectReferenceValue = duelist;
+            mso.ApplyModifiedPropertiesWithoutUndo();
+
+            yield return null;
+            player.health.ApplyHazardDamage(1);
+            int hpBeforeMini = player.health.CurrentMasks;
+            miniArena.StartEncounter();
+            duelist.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
+            yield return new WaitForSeconds(0.35f);
+
+            LumenOrb_Pickup[] orbs = Object.FindObjectsByType<LumenOrb_Pickup>(FindObjectsInactive.Exclude);
+            Assert.GreaterOrEqual(orbs.Length, 12, "Mini-boss without chest/ability must spawn 12 LumenOrb_Pickup rewards");
+            Assert.AreEqual(hpBeforeMini + 1, player.health.CurrentMasks, "Mini-boss soul reward must heal 1 mask if damaged");
+
+            // 3. Regular AbilityPickup orb -> shatters via DeathMaskDissolveVFX at OrbWorldPosition
+            GameObject pedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/AbilityPickup_Pedestal.prefab");
+            GameObject pedGo = Object.Instantiate(pedPrefab, Origin + new Vector3(4f, 0f, 0f), Quaternion.identity);
+            pedGo.transform.SetParent(testRoot.transform);
+            AbilityPickup pedPickup = pedGo.GetComponent<AbilityPickup>();
+            pedPickup.Configure(AbilityId.GaleStep, player.AbilityCatalog, enforcePrerequisite: false);
+            yield return null;
+            Assert.IsTrue(pedPickup.TryInteract(player));
+            DeathMaskDissolveVFX orbShatter = Object.FindAnyObjectByType<DeathMaskDissolveVFX>();
+            Assert.IsNotNull(orbShatter, "Inspecting regular AbilityPickup must trigger orb shatter VFX");
+            Assert.Less(Vector3.Distance(orbShatter.transform.position, pedPickup.OrbWorldPosition), 0.1f, "Orb shatter must spawn at OrbWorldPosition");
         }
     }
 }

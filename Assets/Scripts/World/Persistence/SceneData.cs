@@ -52,6 +52,9 @@ public class SceneData
     /// <summary>Gets or sets the map zone of the current respawn point.</summary>
     public MapZone RespawnMapZone { get; set; }
 
+    /// <summary>Gets or sets bonus max health masks earned from boss rewards across the active run.</summary>
+    public int BonusMaxMasks { get; set; }
+
     /// <summary>Gets the read-only set of visited gameplay scene names in the current session.</summary>
     public IReadOnlyCollection<string> ScenesVisited => scenesVisited;
 
@@ -261,6 +264,7 @@ public class SceneData
         RespawnType = 0;
         RespawnFacingRight = false;
         RespawnMapZone = MapZone.GlowcapCaverns;
+        BonusMaxMasks = 0;
     }
 
     private int FindBoolIndex(PersistentBoolData data)

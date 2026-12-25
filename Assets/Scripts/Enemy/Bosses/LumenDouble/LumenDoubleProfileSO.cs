@@ -70,6 +70,13 @@ public class LumenDoubleProfileSO : ScriptableObject
     public float phase2DecisionSpeedMultiplier = 0.78f;
     [Range(0f, 1f)] public float phase2ComboChance = 0.55f;
 
+    [Header("Death Mask Reward Visual")]
+    public Sprite deathMaskSprite;
+    public Vector2 deathMaskVisualOffset = Vector2.zero;
+    public Color deathMaskCoreColor = new Color(1f, 0.99f, 0.94f, 1f);
+    public Color deathMaskPrimaryColor = new Color(0.58f, 0.95f, 1f, 1f);
+    public Color deathMaskAccentColor = new Color(0.26f, 0.58f, 0.92f, 1f);
+
     [Header("Pooled VFX & Projectiles (Per-Skin)")]
     public GameObject fireballProjectilePrefab;
     public GameObject fireballMuzzlePrefab;

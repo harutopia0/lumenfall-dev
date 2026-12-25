@@ -1475,8 +1475,8 @@ Transform:
   m_GameObject: {fileID: 1113536973436036034}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -0.2, z: 0.0001}
-  m_LocalScale: {x: 1, y: 0.3, z: 1}
+  m_LocalPosition: {x: 0, y: -0.68, z: 0.001}
+  m_LocalScale: {x: 1, y: 0.01, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3173265058692832367}
@@ -1518,9 +1518,9 @@ ParticleSystem:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  moveWithTransform: 0
+  moveWithTransform: 1
   moveWithCustomTransform: {fileID: 0}
-  scalingMode: 0
+  scalingMode: 2
   randomSeed: 0
   InitialModule:
     serializedVersion: 3
@@ -1728,7 +1728,7 @@ ParticleSystem:
         m_RotationOrder: 4
     randomizeRotationDirection: 0
     gravitySource: 0
-    maxNumParticles: 1000
+    maxNumParticles: 9999
     customEmitterVelocity: {x: 0, y: 0, z: 0}
     size3D: 0
     rotation3D: 0
@@ -1895,7 +1895,7 @@ ParticleSystem:
         m_Curve:
         - serializedVersion: 3
           time: 0
-          value: 0.189
+          value: 0.18918926
           inSlope: 0
           outSlope: 0
           tangentMode: 0
@@ -1903,8 +1903,8 @@ ParticleSystem:
           inWeight: 0
           outWeight: 0
         - serializedVersion: 3
-          time: 0.241
-          value: 0.942
+          time: 0.24069329
+          value: 0.9420667
           inSlope: 0
           outSlope: 0
           tangentMode: 0
@@ -1912,8 +1912,8 @@ ParticleSystem:
           inWeight: 0
           outWeight: 0
         - serializedVersion: 3
-          time: 0.77
-          value: 0.675
+          time: 0.77033716
+          value: 0.675465
           inSlope: 0
           outSlope: 0
           tangentMode: 0
@@ -2074,7 +2074,7 @@ ParticleSystem:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 0}
         key1: {r: 1, g: 1, b: 1, a: 1}
-        key2: {r: 0, g: 0, b: 0, a: 0}
+        key2: {r: 0, g: 0, b: 0, a: 1}
         key3: {r: 0, g: 0, b: 0, a: 0}
         key4: {r: 0, g: 0, b: 0, a: 0}
         key5: {r: 0, g: 0, b: 0, a: 0}
@@ -2089,7 +2089,7 @@ ParticleSystem:
         ctime6: 0
         ctime7: 0
         atime0: 0
-        atime1: 23920
+        atime1: 23901
         atime2: 65535
         atime3: 0
         atime4: 0
@@ -2452,7 +2452,7 @@ ParticleSystem:
     enabled: 1
     x:
       serializedVersion: 3
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -2470,8 +2470,8 @@ ParticleSystem:
     y:
       serializedVersion: 3
       minMaxState: 3
-      scalar: -0.5
-      minScalar: -1
+      scalar: 1.5
+      minScalar: 0.5
       maxCurve:
         serializedVersion: 2
         m_Curve: []
@@ -2486,7 +2486,7 @@ ParticleSystem:
         m_RotationOrder: 4
     z:
       serializedVersion: 3
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -3710,7 +3710,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d620de06565d3504c99ff576be8747f1, type: 2}
+  - {fileID: 2100000, guid: 9593bea027f445d4a8c0a3b3690b6bb9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3776,7 +3776,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72daadd7c41d76147b5c2cd3203fb7fb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Lumenfall.UI.HUD.LowHealthLeakController
-  leakEmissionRate: 40
+  leakEmissionRate: 18
 --- !u!1 &1230014219322147704
 GameObject:
   m_ObjectHideFlags: 0

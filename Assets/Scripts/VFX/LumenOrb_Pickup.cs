@@ -100,6 +100,19 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
         ApplyOrientationAndSquash(initialVelocity);
     }
 
+    /// <summary>
+    /// Overrides the orb sprite tint for themed dissolve bursts (reset automatically on pool return).
+    /// </summary>
+    public void SetVisualTint(Color tint)
+    {
+        if (orbSprite == null) orbSprite = GetComponentInChildren<SpriteRenderer>();
+        if (orbSprite != null)
+        {
+            tint.a = 1f;
+            orbSprite.color = tint;
+        }
+    }
+
     private void Update()
     {
         if (!activeOrb) return;
@@ -268,7 +281,11 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
         transform.localEulerAngles = Vector3.zero;
         transform.localScale = new Vector3(baseVisualScale, baseVisualScale, 1f);
         if (orbSprite == null) orbSprite = GetComponent<SpriteRenderer>();
-        if (orbSprite != null) orbSprite.enabled = true;
+        if (orbSprite != null)
+        {
+            orbSprite.enabled = true;
+            orbSprite.color = Color.white;
+        }
         if (rb == null) rb = GetComponent<Rigidbody2D>();
         if (rb != null)
         {
@@ -291,6 +308,7 @@ public class LumenOrb_Pickup : MonoBehaviour, IPoolable
         targetTransform = null;
         targetLumen = null;
         lumenAmount = 0;
+        if (orbSprite != null) orbSprite.color = Color.white;
         if (rb != null)
         {
             rb.linearVelocity = Vector2.zero;

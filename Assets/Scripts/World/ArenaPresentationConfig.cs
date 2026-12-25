@@ -35,4 +35,15 @@ public class ArenaPresentationConfig : ScriptableObject
     public SoundCue defaultRewardConvergeCue;
     public int defaultRewardStreamCount = 10;
     public float defaultRewardStreamDuration = 0.75f;
+
+    [Header("Boss Death Mask & Soul Rewards")]
+    public GameObject defaultMaxMaskPickupPrefab;
+    public GameObject defaultDeathMaskDissolveVfxPrefab;
+    public GameObject defaultSoulRewardOrbPrefab;
+    public int defaultSoulRewardOrbCount = 12;
+    public int defaultSoulRewardLumenPerOrb = 5;
+    public bool defaultSoulRewardHealOneMask = true;
+    public SoundCue defaultHeartPieceCollectCue;
+    public SoundCue defaultFinalHeartPieceCue;
+    public SoundCue defaultHudMoverCue;
 }
