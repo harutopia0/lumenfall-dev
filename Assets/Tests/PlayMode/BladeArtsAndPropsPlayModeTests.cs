@@ -115,11 +115,6 @@ namespace Lumenfall.Tests.PlayMode
             BreakableWall greatWall = greatWallGo.GetComponent<BreakableWall>();
             SetField(greatWall, "breakRequirement", BreakRequirement.NailArtGreat);
 
-            GameObject dashWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(3.5f, 0f, 0f), Quaternion.identity));
-            dashWallGo.name = "Test_NailArtDash_Wall";
-            BreakableWall dashWall = dashWallGo.GetComponent<BreakableWall>();
-            SetField(dashWall, "breakRequirement", BreakRequirement.NailArtDash);
-
             GameObject cycWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(-2.5f, 3.5f, 0f), Quaternion.identity));
             cycWallGo.name = "Test_NailArtCyclone_Wall";
             BreakableWall cycWall = cycWallGo.GetComponent<BreakableWall>();
@@ -139,8 +134,14 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(greatWall.IsBroken, "Sunder Slash must not break barrier before 0.117s wind-up.");
             yield return new WaitForSeconds(0.14f);
             Assert.IsTrue(greatWall.IsBroken, "Sunder Slash must break NailArtGreat barrier after wind-up.");
-            Assert.IsFalse(dashWall.IsBroken);
             yield return new WaitForSeconds(0.30f);
+
+            // Spawn Gale Rend barrier after Sunder Slash finishes (export_alt parity allows any Blade Art to one-shot breakable walls)
+            GameObject dashWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(3.5f, 0f, 0f), Quaternion.identity));
+            dashWallGo.name = "Test_NailArtDash_Wall";
+            BreakableWall dashWall = dashWallGo.GetComponent<BreakableWall>();
+            SetField(dashWall, "breakRequirement", BreakRequirement.NailArtDash);
+            yield return null;
 
             // Gale Rend breaks NailArtDash and decelerates immediately (export_alt Dash Slash)
             player.transform.position = Vector3.zero;
