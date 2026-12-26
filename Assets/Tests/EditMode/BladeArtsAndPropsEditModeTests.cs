@@ -533,5 +533,76 @@ namespace Lumenfall.Tests.EditMode
             }
             Assert.IsTrue(hasDirect, $"Player.controller missing direct transition {fromState} -> {toState}");
         }
+
+        [Test]
+        public void AllPrefabs_ParticleSystems_UseUnity6SerializedVersion8()
+        {
+            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" });
+            Assert.Greater(prefabGuids.Length, 0);
+
+            var legacyPattern = new System.Text.RegularExpressions.Regex(
+                @"--- !u!198 &\d+\s*\nParticleSystem:[\s\S]*?serializedVersion:\s*(\d+)");
+
+            foreach (string guid in prefabGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string yaml = System.IO.File.ReadAllText(path);
+                foreach (System.Text.RegularExpressions.Match m in legacyPattern.Matches(yaml))
+                {
+                    Assert.AreEqual("8", m.Groups[1].Value,
+                        $"{path} contains legacy ParticleSystem serializedVersion {m.Groups[1].Value} (must be 8 for Unity 6).");
+                }
+            }
+        }
+
+        [Test]
+        public void WorldPromptMarkers_OnPickupsAndEchoBosses_SerializeExpectedEditModeLabels()
+        {
+            AssertPromptText("Assets/Prefabs/World/Interactables/AbilityPickup_Pedestal.prefab", "INSPECT");
+            AssertPromptText("Assets/Prefabs/World/Interactables/MaxMaskPickup_DeathMask.prefab", "INSPECT");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoDash.prefab", "CHALLENGE");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoGreat.prefab", "CHALLENGE");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoCyclone.prefab", "CHALLENGE");
+        }
+
+        [Test]
+        public void DiveMegaWavePrefabs_DoNotProtrudeDeepBelowFloor()
+        {
+            string[] paths =
+            {
+                "Assets/Prefabs/Cataclysm_MegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/GoldenKnight/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/LittleRadiance/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/PrayingRabbit/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/WindElfWendy/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/ZSmallBriquette/DiveMegaWave.prefab",
+            };
+
+            foreach (string path in paths)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go, $"Missing {path}");
+                Transform pillar = go.transform.Find("Pillar_VFX");
+                Transform mega = go.transform.Find("Mega_VFX");
+                Assert.IsNotNull(pillar, $"{path} missing Pillar_VFX");
+                Assert.IsNotNull(mega, $"{path} missing Mega_VFX");
+                Assert.GreaterOrEqual(pillar.localPosition.y, 7.0f, $"{path} Pillar_VFX must not protrude deep below floor.");
+                Assert.GreaterOrEqual(mega.localPosition.y, 0.5f, $"{path} Mega_VFX must not protrude deep below floor.");
+            }
+        }
+
+        private static void AssertPromptText(string prefabPath, string expected)
+        {
+            GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            Assert.IsNotNull(go, $"Missing {prefabPath}");
+            PromptMarker pm = go.GetComponentInChildren<PromptMarker>(true);
+            Assert.IsNotNull(pm, $"{prefabPath} missing PromptMarker");
+            SerializedObject soPm = new SerializedObject(pm);
+            Object actionLabelObj = soPm.FindProperty("actionLabelText").objectReferenceValue;
+            Assert.IsNotNull(actionLabelObj, $"{prefabPath} PromptMarker missing actionLabelText");
+            SerializedObject soTmp = new SerializedObject(actionLabelObj);
+            Assert.AreEqual(expected, soTmp.FindProperty("m_text").stringValue,
+                $"{prefabPath} must serialize '{expected}' in EditMode (not 'REST').");
+        }
     }
 }

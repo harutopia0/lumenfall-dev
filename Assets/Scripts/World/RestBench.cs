@@ -40,6 +40,16 @@ public class RestBench : MonoBehaviour
     public bool CanSitNow => reSitCooldownTimer <= 0f;
     public bool IsLit => litVisualObject != null && litVisualObject.activeSelf;
 
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (promptMarker != null)
+        {
+            promptMarker.SetActionLabel(promptActionText);
+        }
+#endif
+    }
+
     private void Start()
     {
         if (restBurstParticles != null)

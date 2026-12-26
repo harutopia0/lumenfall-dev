@@ -33,6 +33,13 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     [SerializeField] private float bobAmplitude = 0f;
     [SerializeField] private float bobSpeed = 2.4f;
 
+    [Header("Gizmos")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
+
     private bool isCollected;
     private bool isAcquiring;
     private float missingWarningTimer;
@@ -51,6 +58,16 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
     public Vector3 OrbWorldPosition => activeOrbVisual != null ? activeOrbVisual.transform.position : transform.position;
     public bool IsCollected => isCollected;
     public int InteractionPriority => 20;
+
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (promptMarker != null)
+        {
+            promptMarker.SetActionLabel(promptActionText);
+        }
+#endif
+    }
 
     private void Awake()
     {
@@ -390,5 +407,48 @@ public class AbilityPickup : MonoBehaviour, IWorldInteractable
 
         player.SetNearInteractable(false, this);
         if (promptMarker != null) promptMarker.Hide();
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawAbilityGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawAbilityGizmos(selected: true);
+    }
+
+    private void DrawAbilityGizmos(bool selected)
+    {
+        Color baseColor = new Color(1f, 0.88f, 0.25f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = triggerCollider != null ? triggerCollider : GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(transform, col, wireColor, fillColor, selected, null, wireColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+            string labelText = $"[ABILITY] {abilityId}";
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }

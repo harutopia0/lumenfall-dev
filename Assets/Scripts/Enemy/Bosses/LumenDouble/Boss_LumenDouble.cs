@@ -60,6 +60,13 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     [SerializeField] private SoundCue deathTailCue;
     [SerializeField] private float deathAnimDuration = 1.80f;
 
+    [Header("Gizmos")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedBossGizmoLabelStyle;
+#endif
+
     public enum LumenDoubleComboFollowUp
     {
         None,
@@ -730,5 +737,53 @@ public class Boss_LumenDouble : Enemy, IArenaBossEncounter
     private void HandleBossDefeated(Enemy _)
     {
         NotifyEncounterDefeated();
+    }
+
+    protected override void OnDrawGizmos()
+    {
+        base.OnDrawGizmos();
+        if (!showGizmos) return;
+        DrawBossGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawBossGizmos(selected: true);
+    }
+
+    private void DrawBossGizmos(bool selected)
+    {
+        Color baseColor = new Color(1f, 0.35f, 0.55f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(transform, col, wireColor, fillColor, selected, null, wireColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedBossGizmoLabelStyle == null)
+            {
+                cachedBossGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedBossGizmoLabelStyle.normal.textColor = wireColor;
+            string prefix = (profile != null && profile.isEchoChallenge) ? "[ECHO]" : "[BOSS]";
+            string title = (profile != null && !string.IsNullOrEmpty(profile.displayName)) ? profile.displayName : gameObject.name;
+            string hpLine = profile != null ? $"\n(HP {profile.maxHp:0})" : string.Empty;
+
+            string labelText = $"{prefix} {title}{hpLine}";
+            float halfHeight = col != null ? col.bounds.extents.y : 1.0f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.75f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedBossGizmoLabelStyle);
+        }
+#endif
     }
 }

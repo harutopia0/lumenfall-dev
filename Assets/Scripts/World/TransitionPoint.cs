@@ -64,6 +64,16 @@ public class TransitionPoint : MonoBehaviour
     private static GUIStyle cachedGizmoLabelStyle;
 #endif
 
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (isADoor && doorPromptMarker != null)
+        {
+            doorPromptMarker.SetActionLabel(doorPromptActionText);
+        }
+#endif
+    }
+
     private void Start()
     {
         if (doorPromptMarker != null)

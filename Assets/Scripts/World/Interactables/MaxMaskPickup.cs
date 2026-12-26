@@ -32,6 +32,13 @@ public class MaxMaskPickup : MonoBehaviour, IWorldInteractable
     [Header("Audio")]
     [SerializeField] private AudioSource ambientLoopSource;
 
+    [Header("Gizmos")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
+
     private bool isCollected;
     private bool isAcquiring;
     private bool rewardGranted;
@@ -49,6 +56,16 @@ public class MaxMaskPickup : MonoBehaviour, IWorldInteractable
     public int InteractionPriority => 22;
     public string SharedGlobalFlagKey => sharedGlobalFlagKey;
     public Vector3 OrbWorldPosition => activeOrbVisual != null ? activeOrbVisual.transform.position : transform.position;
+
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (promptMarker != null)
+        {
+            promptMarker.SetActionLabel(promptActionText);
+        }
+#endif
+    }
 
     private void Awake()
     {
@@ -343,5 +360,48 @@ public class MaxMaskPickup : MonoBehaviour, IWorldInteractable
 
         player.SetNearInteractable(false, this);
         if (promptMarker != null) promptMarker.Hide();
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawMaskGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawMaskGizmos(selected: true);
+    }
+
+    private void DrawMaskGizmos(bool selected)
+    {
+        Color baseColor = new Color(1f, 0.48f, 0.62f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = triggerCollider != null ? triggerCollider : GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(transform, col, wireColor, fillColor, selected, null, wireColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+            string labelText = $"[MAX MASK] {gameObject.name}";
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }

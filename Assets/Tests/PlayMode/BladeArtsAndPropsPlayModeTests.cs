@@ -727,6 +727,49 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PrismBeamTimedHazard_Prefab_TransitionsToFireAndPlaysImpactParticlesWithoutCrash()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
+            Assert.IsNotNull(prefab, "Missing PrismBeam_TimedHazard.prefab");
+
+            GameObject wall = TrackGo(new GameObject("TestLaserWall"));
+            wall.layer = LayerMask.NameToLayer("Ground");
+            wall.transform.position = new Vector3(-6f, 0f, 0f);
+            BoxCollider2D wallCol = wall.AddComponent<BoxCollider2D>();
+            wallCol.size = new Vector2(1f, 6f);
+
+            GameObject hazardGo = TrackGo(Object.Instantiate(prefab, Vector3.zero, Quaternion.identity));
+            PrismBeamEmitter emitter = hazardGo.GetComponent<PrismBeamEmitter>();
+            Assert.IsNotNull(emitter);
+
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.left,
+                1 << groundLayer,
+                0,
+                chargeSec: 0.10f,
+                fireSec: 0.30f,
+                cooldownSec: 0.20f,
+                phaseOffset: 0f);
+
+            float elapsed = 0f;
+            while (emitter.CurrentHazardPhase != PrismBeamEmitter.HazardPhase.Fire && elapsed < 1.0f)
+            {
+                elapsed += Time.fixedDeltaTime;
+                yield return new WaitForFixedUpdate();
+            }
+
+            Assert.AreEqual(PrismBeamEmitter.HazardPhase.Fire, emitter.CurrentHazardPhase, "PrismBeamEmitter must enter Fire phase.");
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            ParticleSystem impactPs = hazardGo.transform.Find("ImpactParticles")?.GetComponent<ParticleSystem>();
+            Assert.IsNotNull(impactPs);
+            Assert.IsTrue(impactPs.isPlaying, "ImpactParticles must play cleanly in Fire phase without crashing.");
+        }
+
+        [UnityTest]
         public IEnumerator BoneLift_CrossSceneRemoteCallChain_OverridesSavedStopAndSummonsLift()
         {
             const string topFlag = "test_rh03_gc03_lift_grate";

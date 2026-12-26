@@ -19,6 +19,16 @@ public class EchoChallengeInteractable : MonoBehaviour, IWorldInteractable
 
     public int InteractionPriority => 25;
 
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (promptMarker != null)
+        {
+            promptMarker.SetActionLabel(promptActionText);
+        }
+#endif
+    }
+
     private void Awake()
     {
         if (boss == null) boss = GetComponentInParent<Boss_LumenDouble>();

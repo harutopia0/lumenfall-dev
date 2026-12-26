@@ -67,9 +67,10 @@ public class PromptMarker : MonoBehaviour
     /// </summary>
     public void SetActionLabel(string text)
     {
-        if (actionLabelText != null)
+        string target = text ?? string.Empty;
+        if (actionLabelText != null && actionLabelText.text != target)
         {
-            actionLabelText.text = text ?? string.Empty;
+            actionLabelText.text = target;
         }
     }
 

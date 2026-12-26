@@ -456,7 +456,7 @@ namespace Lumenfall.Tests.EditMode
 
             Assert.AreEqual(-0.58f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").transform.Find("Blast_VFX").localPosition.y, 0.001f);
             Assert.AreEqual(-0.80f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").transform.Find("Blast_VFX").localPosition.y, 0.001f);
-            Assert.AreEqual(-4.27f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab").transform.Find("Pillar_VFX").localPosition.y, 0.001f);
+            Assert.AreEqual(7.6f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab").transform.Find("Pillar_VFX").localPosition.y, 0.001f);
 
             ParticleSystem umbralPs = soVfx.FindProperty("umbralVeilParticles").objectReferenceValue as ParticleSystem;
             Assert.IsNotNull(umbralPs, "Player_VFX.umbralVeilParticles must be assigned.");
@@ -479,9 +479,9 @@ namespace Lumenfall.Tests.EditMode
         [Test]
         public void ParityFix4_FullExportAltOffsetScaleHitboxAndTimingParity()
         {
-            // 1. Cataclysm_MegaWave Pillar_VFX matches export_alt Q Pillar (-0.14, -4.27)
+            // 1. Cataclysm_MegaWave Pillar_VFX aligned to keep bottom above floor (-0.55u from feet)
             GameObject megaWave = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab");
-            Assert.AreEqual(new Vector3(-0.14f, -4.27f, -0.0005f), megaWave.transform.Find("Pillar_VFX").localPosition);
+            Assert.AreEqual(new Vector3(-0.14f, 7.6f, -0.0005f), megaWave.transform.Find("Pillar_VFX").localPosition);
 
             // 2. Cataclysm_Shockwave: no Shade_VFX, Blast_VFX scale (2.88, 3.29), 008-quake-blast clip, delayed hitbox
             GameObject catWave = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab");
