@@ -883,6 +883,62 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CameraLockArea_MultiBoxBufferTube_UsesFirstBoxForBoundsAndKeepsLockAcrossTubeBoundary()
+        {
+            CreateGroundFloor(new Vector2(25f, 0f), new Vector2(60f, 2f));
+            Player player = SpawnPlayer(new Vector3(38f, 2.5f, 0f));
+            yield return WaitForGroundDetection(player);
+
+            var roomGo = new GameObject("Zone_Room_MultiBox");
+            spawnedObjects.Add(roomGo);
+            roomGo.transform.position = new Vector3(20f, 10f, 0f);
+            BoxCollider2D box0 = roomGo.AddComponent<BoxCollider2D>();
+            box0.isTrigger = true;
+            box0.offset = Vector2.zero;
+            box0.size = new Vector2(40f, 20f); // X: 0..40, Y: 0..20
+
+            BoxCollider2D box1 = roomGo.AddComponent<BoxCollider2D>();
+            box1.isTrigger = true;
+            box1.offset = new Vector2(23f, -6f);
+            box1.size = new Vector2(6f, 8f); // Buffer tube X: 40..46, Y: 0..8
+
+            CameraLockArea zone = roomGo.AddComponent<CameraLockArea>();
+            Assert.AreEqual(0f, zone.MinX, 0.01f);
+            Assert.AreEqual(40f, zone.MaxX, 0.01f, "MaxX must come strictly from first BoxCollider2D.");
+            Assert.IsTrue(zone.ContainsPoint(new Vector2(43f, 4f)), "ContainsPoint must cover buffer-tube BoxCollider2D.");
+
+            int exitEvents = 0;
+            void OnAreaEvent(CameraAreaChangedEvent evt)
+            {
+                if (evt.Area == zone && !evt.IsRegistered) exitEvents++;
+            }
+            Lumenfall.Core.EventBus.Subscribe<CameraAreaChangedEvent>(OnAreaEvent);
+            try
+            {
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+
+                // Walk from Box 0 (x = 38) across boundary into Box 1 buffer tube (x = 42.5)
+                player.rb.position = new Vector2(42.5f, 2.5f);
+                Physics2D.SyncTransforms();
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.AreEqual(0, exitEvents, "Crossing from Box 0 into buffer-tube Box 1 must NOT fire CameraAreaChangedEvent(false).");
+
+                // Leave both boxes (x = 52)
+                player.rb.position = new Vector2(52f, 2.5f);
+                Physics2D.SyncTransforms();
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.GreaterOrEqual(exitEvents, 1, "Leaving all BoxCollider2Ds must release CameraLockArea.");
+            }
+            finally
+            {
+                Lumenfall.Core.EventBus.Unsubscribe<CameraAreaChangedEvent>(OnAreaEvent);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SceneTransition_LeftRightGateEntry_LocksTier1CamFloorBeforeFadeIn_NoPostFadeJerk()
         {
             Player player = SpawnPlayer(new Vector3(-1.5f, 12f, 0f));

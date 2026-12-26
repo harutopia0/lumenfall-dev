@@ -2,9 +2,11 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Slash-activated elevator chain matching export_alt Lift Call Lever / cabin chain:
-/// reacts to nail hits via <see cref="IBreakable"/>, plays damped pendulum swing feedback,
-/// and dispatches toggle or bottom/top call requests to a linked <see cref="BoneLift"/>.
+/// Slash-activated elevator lever matching export_alt Control Lever &amp; Lift Call Lever:
+/// keeps the stone base stationary, rotates the ornate lever arm around its dome pivot
+/// (cabin lever holds engaged angle while riding and returns to center on arrival; call lever
+/// springs back to center after calling), and plays subtle blocked rattle when the lift is busy
+/// or already at the requested floor.
 /// </summary>
 public class BoneLiftChain : MonoBehaviour, IBreakable
 {
@@ -28,22 +30,34 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     [SerializeField] private bool nailOnly = true;
     [SerializeField] private float hitCooldown = 0.35f;
     [SerializeField] private Transform chainVisualRoot;
-    [SerializeField] private bool toggleLeverFlipOnHit = true;
-    [SerializeField] private float swingAngle = 14f;
-    [SerializeField] private float swingDuration = 0.28f;
+    [SerializeField] private Transform leverArmPivot;
+    [SerializeField] private float engagedAngle = 38f;
+    [SerializeField] private float engageDuration = 0.10f;
+    [SerializeField] private float returnDuration = 0.22f;
+    [SerializeField] private float callHoldDuration = 0.14f;
+    [SerializeField] private float blockedRattleAngle = 7f;
+    [SerializeField] private float blockedRattleDuration = 0.18f;
     [SerializeField] private SoundCue chainHitCue;
 
     private float hitCooldownTimer;
-    private float swingTimer;
-    private float swingDirection = 1f;
-    private Quaternion visualBaseRotation;
-    private Vector3 visualBaseScale = Vector3.one;
-    private bool leverFlipped;
+    private BoneLift subscribedLift;
+    private Quaternion armBaseRotation = Quaternion.identity;
+    private float currentArmAngle;
+    private float startArmAngle;
+    private float targetArmAngle;
+    private float animTimer;
+    private float animDuration;
+    private float holdTimer;
+    private bool springBackAfterHold;
+    private float rattleTimer;
+    private float rattleDirection = 1f;
 
     public bool IsBroken => false;
     public ChainAction Action => action;
     public BoneLift TargetLift => targetLift;
     public string TargetLiftStateGlobalFlagKey => targetLiftStateGlobalFlagKey;
+    public Transform LeverArmPivot => leverArmPivot;
+    public float CurrentArmAngle => currentArmAngle;
 
     private void Awake()
     {
@@ -57,8 +71,31 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
             chainVisualRoot = transform;
         }
 
-        visualBaseRotation = chainVisualRoot.localRotation;
-        visualBaseScale = chainVisualRoot.localScale;
+        Transform arm = ResolveArmTransform();
+        if (arm != null)
+        {
+            armBaseRotation = arm.localRotation;
+        }
+    }
+
+    private void OnEnable()
+    {
+        EnsureLiftSubscription();
+    }
+
+    private void Start()
+    {
+        EnsureLiftSubscription();
+    }
+
+    private void OnDisable()
+    {
+        ClearLiftSubscription();
+    }
+
+    private void OnDestroy()
+    {
+        ClearLiftSubscription();
     }
 
     private void Update()
@@ -68,18 +105,40 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
             hitCooldownTimer = Mathf.Max(0f, hitCooldownTimer - Time.deltaTime);
         }
 
-        if (swingTimer > 0f && chainVisualRoot != null)
-        {
-            swingTimer = Mathf.Max(0f, swingTimer - Time.deltaTime);
-            float t = swingDuration > 0.001f ? swingTimer / swingDuration : 0f;
-            float angle = Mathf.Sin((1f - t) * Mathf.PI * 2f) * swingAngle * t * swingDirection;
-            chainVisualRoot.localRotation = visualBaseRotation * Quaternion.Euler(0f, 0f, angle);
+        Transform arm = ResolveArmTransform();
+        if (arm == null) return;
 
-            if (swingTimer <= 0f)
+        if (holdTimer > 0f && animTimer <= 0f)
+        {
+            holdTimer -= Time.deltaTime;
+            if (holdTimer <= 0f && springBackAfterHold)
             {
-                chainVisualRoot.localRotation = visualBaseRotation;
+                springBackAfterHold = false;
+                BeginArmTransition(0f, returnDuration);
             }
         }
+
+        if (animTimer > 0f)
+        {
+            animTimer = Mathf.Max(0f, animTimer - Time.deltaTime);
+            float u = animDuration > 0.0001f ? 1f - (animTimer / animDuration) : 1f;
+            float smooth = u * u * (3f - 2f * u);
+            currentArmAngle = Mathf.Lerp(startArmAngle, targetArmAngle, smooth);
+        }
+        else if (rattleTimer <= 0f)
+        {
+            currentArmAngle = targetArmAngle;
+        }
+
+        float finalAngle = currentArmAngle;
+        if (rattleTimer > 0f)
+        {
+            rattleTimer = Mathf.Max(0f, rattleTimer - Time.deltaTime);
+            float t = blockedRattleDuration > 0.0001f ? rattleTimer / blockedRattleDuration : 0f;
+            finalAngle += Mathf.Sin((1f - t) * Mathf.PI * 2f) * blockedRattleAngle * t * rattleDirection;
+        }
+
+        arm.localRotation = armBaseRotation * Quaternion.Euler(0f, 0f, finalAngle);
     }
 
     public BreakHitResult TryHit(in BreakHitInfo hit)
@@ -94,39 +153,24 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
             return BreakHitResult.Ignored;
         }
 
+        EnsureLiftSubscription();
         hitCooldownTimer = hitCooldown;
-        swingDirection = hit.HitDirection.x < 0f ? -1f : 1f;
-        swingTimer = swingDuration;
 
-        if (toggleLeverFlipOnHit && chainVisualRoot != null)
-        {
-            leverFlipped = !leverFlipped;
-            float baseAbsX = Mathf.Abs(visualBaseScale.x) > 0.0001f ? Mathf.Abs(visualBaseScale.x) : 1f;
-            chainVisualRoot.localScale = new Vector3(
-                baseAbsX * (leverFlipped ? -1f : 1f),
-                visualBaseScale.y,
-                visualBaseScale.z);
-        }
-
-        if (chainHitCue.IsValid && AudioManager.HasInstance)
-        {
-            AudioManager.Instance.PlayAtPosition(chainHitCue, transform.position);
-        }
-
-        EventBus.Publish(new HitStopRequestedEvent(0.025f, 0f, 0.03f, 0.03f));
+        bool accepted = false;
+        bool isCabinToggle = action == ChainAction.ToggleCabin;
 
         if (targetLift != null)
         {
             switch (action)
             {
                 case ChainAction.ToggleCabin:
-                    targetLift.RequestToggle();
+                    accepted = targetLift.RequestToggle();
                     break;
                 case ChainAction.CallToBottom:
-                    targetLift.RequestCallToBottom();
+                    accepted = targetLift.RequestCallToBottom();
                     break;
                 case ChainAction.CallToTop:
-                    targetLift.RequestCallToTop();
+                    accepted = targetLift.RequestCallToTop();
                     break;
             }
         }
@@ -140,10 +184,39 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
                 _ => !currentAtTop
             };
             SceneData.Instance.SetGlobalBool(targetLiftStateGlobalFlagKey, desiredAtTop);
-            if ((!hadSavedState || currentAtTop != desiredAtTop) && remoteCallShake != CameraShakeCue.Custom)
+            accepted = !hadSavedState || currentAtTop != desiredAtTop;
+            if (accepted && remoteCallShake != CameraShakeCue.Custom)
             {
                 EventBus.Publish(new CameraShakeEvent(remoteCallShake));
             }
+        }
+
+        if (!accepted)
+        {
+            rattleDirection = hit.HitDirection.x < 0f ? 1f : -1f;
+            rattleTimer = blockedRattleDuration;
+            return BreakHitResult.Ignored;
+        }
+
+        if (chainHitCue.IsValid && AudioManager.HasInstance)
+        {
+            AudioManager.Instance.PlayAtPosition(chainHitCue, transform.position);
+        }
+
+        EventBus.Publish(new HitStopRequestedEvent(0.025f, 0f, 0.03f, 0.03f));
+
+        if (isCabinToggle && targetLift != null)
+        {
+            springBackAfterHold = false;
+            holdTimer = 0f;
+            BeginArmTransition(targetLift.MovingToTop ? engagedAngle : -engagedAngle, engageDuration);
+        }
+        else
+        {
+            float pushDir = hit.HitDirection.x < 0f ? 1f : -1f;
+            springBackAfterHold = true;
+            holdTimer = callHoldDuration;
+            BeginArmTransition(engagedAngle * pushDir, engageDuration);
         }
 
         return BreakHitResult.Damaged;
@@ -152,5 +225,54 @@ public class BoneLiftChain : MonoBehaviour, IBreakable
     public void Break(Vector2 hitPoint, Vector2 hitDirection)
     {
         TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, hitPoint, hitDirection));
+    }
+
+    private Transform ResolveArmTransform()
+    {
+        return leverArmPivot != null ? leverArmPivot : chainVisualRoot;
+    }
+
+    private void BeginArmTransition(float goalAngle, float duration)
+    {
+        rattleTimer = 0f;
+        startArmAngle = currentArmAngle;
+        targetArmAngle = goalAngle;
+        animDuration = Mathf.Max(0.001f, duration);
+        animTimer = animDuration;
+    }
+
+    private void EnsureLiftSubscription()
+    {
+        if (subscribedLift == targetLift) return;
+        ClearLiftSubscription();
+        if (targetLift == null) return;
+
+        subscribedLift = targetLift;
+        subscribedLift.OnMoveStarted += HandleLiftMoveStarted;
+        subscribedLift.OnArrived += HandleLiftArrived;
+    }
+
+    private void ClearLiftSubscription()
+    {
+        if (subscribedLift == null) return;
+        subscribedLift.OnMoveStarted -= HandleLiftMoveStarted;
+        subscribedLift.OnArrived -= HandleLiftArrived;
+        subscribedLift = null;
+    }
+
+    private void HandleLiftMoveStarted(bool movingToTop)
+    {
+        if (action != ChainAction.ToggleCabin) return;
+        springBackAfterHold = false;
+        holdTimer = 0f;
+        BeginArmTransition(movingToTop ? engagedAngle : -engagedAngle, engageDuration);
+    }
+
+    private void HandleLiftArrived(bool _)
+    {
+        if (action != ChainAction.ToggleCabin) return;
+        springBackAfterHold = false;
+        holdTimer = 0f;
+        BeginArmTransition(0f, returnDuration);
     }
 }

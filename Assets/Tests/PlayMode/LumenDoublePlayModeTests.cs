@@ -633,11 +633,17 @@ namespace Lumenfall.Tests.PlayMode
         [UnityTest]
         public IEnumerator ExportAltHeroDeath_SpawnsSettlingHead_HidesBodyAtShatter_AndRestoresOnPlayerRevive()
         {
+            foreach (HeroDeathParticlesVFX stale in Object.FindObjectsByType<HeroDeathParticlesVFX>(FindObjectsSortMode.None))
+            {
+                if (PoolManager.HasInstance) PoolManager.Instance.Despawn(stale.gameObject);
+                else Object.Destroy(stale.gameObject);
+            }
+
             GameObject guardianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_LumenDouble_Guardian.prefab");
             GameObject bossGo = Object.Instantiate(guardianPrefab, Origin + new Vector3(14f, 0f, 0f), Quaternion.identity);
             bossGo.transform.SetParent(testRoot.transform);
             Boss_LumenDouble boss = bossGo.GetComponent<Boss_LumenDouble>();
-            boss.SetDeathDurationForTest(0.36f);
+            boss.SetDeathDurationForTest(0.60f);
             yield return null;
 
             boss.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
@@ -647,10 +653,10 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsNotNull(bossPermaLoop, "Boss HeroDeathParticlesVFX missing perma_death_looping_effects");
             Assert.IsFalse(bossPermaLoop.gameObject.activeSelf, "perma_death_looping_effects must stay inactive before blowTime");
 
-            yield return new WaitForSeconds(0.14f); // past blowTime (~0.10s), before shatterTime (~0.353s)
+            yield return new WaitForSeconds(0.22f); // past blowTime (~0.167s), well before shatterTime (~0.588s)
             Assert.IsTrue(bossPermaLoop.gameObject.activeSelf, "Boss death must activate Steel Soul perma_death_looping_effects at blowTime");
 
-            yield return new WaitForSeconds(0.26f); // past 0.36s duration
+            yield return new WaitForSeconds(0.42f); // past 0.60s duration
             Assert.IsFalse(bossPermaLoop.gameObject.activeSelf, "Boss death must stop perma_death_looping_effects at shatter");
             // LumenDouble now dissolves into light streams -> floating Death Mask instead of dropping a rolling head on the ground
             Assert.IsNull(Object.FindAnyObjectByType<HeroDeathHeadVFX>(), "Boss_LumenDouble must not drop a ground rolling head; it dissolves into floating Death Mask");

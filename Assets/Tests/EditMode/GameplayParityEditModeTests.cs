@@ -588,7 +588,6 @@ namespace Lumenfall.Tests.EditMode
             Assert.AreEqual(0f, marker.CurrentAlpha, 0.001f);
 
             marker.SetActionLabel("ENTER");
-            marker.SetKeyLabel("W");
             marker.Show();
             Assert.IsTrue(marker.IsVisible);
             foreach (SpriteRenderer sr in instance.GetComponentsInChildren<SpriteRenderer>(true))

@@ -28,7 +28,6 @@ public class TransitionPoint : MonoBehaviour
     [Header("Optional Door Prompt UI")]
     [SerializeField] private PromptMarker doorPromptMarker;
     [SerializeField] private string doorPromptActionText = "ENTER";
-    [SerializeField] private string doorPromptKeyText = "";
 
     [Header("Gate Entry")]
     [Tooltip("Extra delay in seconds after fade-in starts before player entry movement begins.")]
@@ -70,7 +69,6 @@ public class TransitionPoint : MonoBehaviour
         if (doorPromptMarker != null)
         {
             doorPromptMarker.SetActionLabel(doorPromptActionText);
-            doorPromptMarker.SetKeyLabel(doorPromptKeyText);
             doorPromptMarker.HideImmediate();
         }
     }
@@ -135,7 +133,6 @@ public class TransitionPoint : MonoBehaviour
             if (doorPromptMarker != null && !player.IsInSceneTransition)
             {
                 doorPromptMarker.SetActionLabel(doorPromptActionText);
-                doorPromptMarker.SetKeyLabel(doorPromptKeyText);
                 doorPromptMarker.Show();
             }
             return;

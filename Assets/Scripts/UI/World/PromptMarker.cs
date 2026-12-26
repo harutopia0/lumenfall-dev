@@ -19,7 +19,6 @@ public class PromptMarker : MonoBehaviour
     [SerializeField] private SpriteRenderer[] spriteRenderers;
     [SerializeField] private TMP_Text[] labelTexts;
     [SerializeField] private TMP_Text actionLabelText;
-    [SerializeField] private TMP_Text keyLabelText;
 
     [Header("Timing & Motion")]
     [SerializeField] private float fadeInTime = 0.4f;
@@ -53,14 +52,12 @@ public class PromptMarker : MonoBehaviour
         Transform root,
         SpriteRenderer[] sprites,
         TMP_Text[] texts,
-        TMP_Text actionText,
-        TMP_Text keyText)
+        TMP_Text actionText)
     {
         visualRoot = root;
         spriteRenderers = sprites;
         labelTexts = texts;
         actionLabelText = actionText;
-        keyLabelText = keyText;
         initialized = false;
         EnsureInitialized();
     }
@@ -73,17 +70,6 @@ public class PromptMarker : MonoBehaviour
         if (actionLabelText != null)
         {
             actionLabelText.text = text ?? string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Updates the key guide label text (e.g. W).
-    /// </summary>
-    public void SetKeyLabel(string keyText)
-    {
-        if (keyLabelText != null)
-        {
-            keyLabelText.text = keyText ?? string.Empty;
         }
     }
 

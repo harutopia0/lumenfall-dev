@@ -66,6 +66,7 @@ public class CameraLockArea : MonoBehaviour
     [SerializeField] private Color gizmoColor = new Color(0f, 1f, 0.5f, 0.2f);
 
     private BoxCollider2D box;
+    private BoxCollider2D[] allBoxes;
 
     private BoxCollider2D Box
     {
@@ -73,6 +74,18 @@ public class CameraLockArea : MonoBehaviour
         {
             if (box == null) box = GetComponent<BoxCollider2D>();
             return box;
+        }
+    }
+
+    private BoxCollider2D[] AllBoxes
+    {
+        get
+        {
+            if (allBoxes == null || allBoxes.Length == 0)
+            {
+                allBoxes = GetComponents<BoxCollider2D>();
+            }
+            return allBoxes;
         }
     }
 
@@ -159,9 +172,28 @@ public class CameraLockArea : MonoBehaviour
         cameraYMax = yMax;
     }
 
+    /// <summary>Gets whether <paramref name="worldPoint"/> lies inside any enabled <see cref="BoxCollider2D"/> on this zone.</summary>
+    public bool ContainsPoint(Vector2 worldPoint)
+    {
+        BoxCollider2D[] boxes = AllBoxes;
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            BoxCollider2D b = boxes[i];
+            if (b == null || !b.enabled) continue;
+            Bounds bounds = b.bounds;
+            if (worldPoint.x >= bounds.min.x && worldPoint.x <= bounds.max.x &&
+                worldPoint.y >= bounds.min.y && worldPoint.y <= bounds.max.y)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void Awake()
     {
         box = GetComponent<BoxCollider2D>();
+        allBoxes = GetComponents<BoxCollider2D>();
     }
 
     private void OnDisable()
@@ -188,10 +220,26 @@ public class CameraLockArea : MonoBehaviour
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (IsPlayer(other))
+        if (IsPlayer(other) && !IsPlayerStillOverlappingAnyBox(other))
         {
             EventBus.Publish(new CameraAreaChangedEvent(this, false));
         }
+    }
+
+    private bool IsPlayerStillOverlappingAnyBox(Collider2D other)
+    {
+        if (other == null || !other.isActiveAndEnabled) return false;
+        BoxCollider2D[] boxes = AllBoxes;
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            BoxCollider2D b = boxes[i];
+            if (b == null || !b.isActiveAndEnabled) continue;
+            if (Physics2D.Distance(b, other).isOverlapped)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool IsPlayer(Collider2D other)
@@ -216,6 +264,19 @@ public class CameraLockArea : MonoBehaviour
             {
                 Gizmos.color = new Color(gizmoColor.r, gizmoColor.g, gizmoColor.b, 0.8f);
                 Gizmos.DrawWireCube(Box.bounds.center, Box.bounds.size);
+
+                BoxCollider2D[] boxes = GetComponents<BoxCollider2D>();
+                if (boxes.Length > 1)
+                {
+                    Gizmos.color = new Color(gizmoColor.r, gizmoColor.g, gizmoColor.b, 0.45f);
+                    for (int i = 1; i < boxes.Length; i++)
+                    {
+                        if (boxes[i] != null && boxes[i].enabled)
+                        {
+                            Gizmos.DrawWireCube(boxes[i].bounds.center, boxes[i].bounds.size);
+                        }
+                    }
+                }
             }
 
             if (useExplicitCameraBounds)

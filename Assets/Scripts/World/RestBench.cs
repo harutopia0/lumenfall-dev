@@ -15,7 +15,6 @@ public class RestBench : MonoBehaviour
     [Header("Optional Prompt UI")]
     [SerializeField] private PromptMarker promptMarker;
     [SerializeField] private string promptActionText = "REST";
-    [SerializeField] private string promptKeyText = "";
     [SerializeField] private GameObject promptObject;
 
     [Header("Visuals, VFX & Audio (export_alt bench_control)")]
@@ -55,7 +54,6 @@ public class RestBench : MonoBehaviour
         if (promptMarker != null)
         {
             promptMarker.SetActionLabel(promptActionText);
-            promptMarker.SetKeyLabel(promptKeyText);
             promptMarker.HideImmediate();
         }
 
@@ -83,7 +81,6 @@ public class RestBench : MonoBehaviour
             if (visible)
             {
                 promptMarker.SetActionLabel(promptActionText);
-                promptMarker.SetKeyLabel(promptKeyText);
                 promptMarker.Show();
             }
             else

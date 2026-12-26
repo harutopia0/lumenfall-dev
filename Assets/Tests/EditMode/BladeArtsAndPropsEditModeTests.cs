@@ -244,16 +244,45 @@ namespace Lumenfall.Tests.EditMode
             SpriteRenderer cabinLeverSr = cabinChainTr.Find("ChainVisual")?.GetComponent<SpriteRenderer>();
             Assert.IsNotNull(cabinLeverSr);
             Assert.IsNotNull(cabinLeverSr.sprite);
-            Assert.IsTrue(cabinLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Cabin lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("BoneLift_Lever_Base", cabinLeverSr.sprite.name, "Cabin lever base must use BoneLift_Lever_Base sprite.");
             Assert.AreEqual("Gameplay", cabinLeverSr.sortingLayerName);
             Assert.AreEqual(0, cabinLeverSr.sortingOrder);
+
+            Transform cabinArmTr = cabinChainTr.Find("LeverArmPivot");
+            Assert.IsNotNull(cabinArmTr, "CabinChain must have LeverArmPivot child.");
+            Assert.Greater(cabinArmTr.localPosition.z, cabinLeverSr.transform.localPosition.z, "LeverArmPivot must tuck behind base rim via Z.");
+            SpriteRenderer cabinArmSr = cabinArmTr.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(cabinArmSr);
+            Assert.AreEqual("BoneLift_Lever_Arm", cabinArmSr.sprite.name);
+            Assert.AreEqual("Gameplay", cabinArmSr.sortingLayerName);
+            Assert.AreEqual(0, cabinArmSr.sortingOrder);
+            Assert.AreEqual(cabinArmTr, cabinChain.LeverArmPivot);
+
+            SpriteRenderer shaftChainSr = liftPrefab.transform.Find("Visual/ShaftChainTiled")?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(shaftChainSr, "BoneLift.prefab must have Visual/ShaftChainTiled.");
+            Assert.AreEqual(SpriteDrawMode.Tiled, shaftChainSr.drawMode);
+            Assert.AreEqual(SpriteTileMode.Continuous, shaftChainSr.tileMode);
+            Assert.AreEqual("RH_Hang_Censer_01_ChainRepeat", shaftChainSr.sprite.name);
+            Assert.AreEqual("Gameplay", shaftChainSr.sortingLayerName);
+            Assert.AreEqual(0, shaftChainSr.sortingOrder);
+            Assert.AreEqual(shaftChainSr, lift.TiledShaftChainRenderer);
 
             SpriteRenderer callLeverSr = callChainPrefab.transform.Find("Visual")?.GetComponent<SpriteRenderer>();
             Assert.IsNotNull(callLeverSr);
             Assert.IsNotNull(callLeverSr.sprite);
-            Assert.IsTrue(callLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Call lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("BoneLift_Lever_Base", callLeverSr.sprite.name, "Call lever base must use BoneLift_Lever_Base sprite.");
             Assert.AreEqual("Gameplay", callLeverSr.sortingLayerName);
             Assert.AreEqual(0, callLeverSr.sortingOrder);
+
+            Transform callArmTr = callChainPrefab.transform.Find("LeverArmPivot");
+            Assert.IsNotNull(callArmTr, "BoneLift_CallChain.prefab must have LeverArmPivot child.");
+            Assert.Greater(callArmTr.localPosition.z, callLeverSr.transform.localPosition.z, "Call LeverArmPivot must tuck behind base rim via Z.");
+            SpriteRenderer callArmSr = callArmTr.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(callArmSr);
+            Assert.AreEqual("BoneLift_Lever_Arm", callArmSr.sprite.name);
+            Assert.AreEqual("Gameplay", callArmSr.sortingLayerName);
+            Assert.AreEqual(0, callArmSr.sortingOrder);
+            Assert.AreEqual(callArmTr, callChainPrefab.GetComponent<BoneLiftChain>().LeverArmPivot);
         }
 
         [Test]
