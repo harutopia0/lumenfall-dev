@@ -14,6 +14,24 @@ namespace Lumenfall.Tests.EditMode
         private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
         private const string DebugToolsPath = "Assets/Scripts/Player/Player_DebugTools.cs";
         private readonly List<GameObject> spawnedObjects = new List<GameObject>();
+        private GameplaySceneScanCache sceneScanCache;
+
+        private sealed class GameplaySceneScanCache
+        {
+            public int gameplaySceneCount;
+            public int glowcapSceneCount;
+            public int checkedSpikeRooms;
+            public int spikesLayer;
+            public readonly List<string> glowcapSpikeTriggerViolations = new List<string>();
+            public readonly List<string> spikeLayerViolations = new List<string>();
+            public readonly List<string> glowcapTransitionViolations = new List<string>();
+        }
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown()
+        {
+            sceneScanCache = null;
+        }
 
         [TearDown]
         public void TearDown()
@@ -99,50 +117,292 @@ namespace Lumenfall.Tests.EditMode
             Assert.AreEqual(overrideMarker.RespawnPosition, spike.ResolveRespawnPosition(player, fallback));
         }
 
-        [Test]
-        public void ScenesWithPaintedSpikes_HaveWiredHazardRespawnTriggersAndZeroMissingScripts()
+        private GameplaySceneScanCache EnsureGameplayScenesScanned()
         {
-            string previousScenePath = SceneManager.GetActiveScene().path;
-            string[] sceneGuids = AssetDatabase.FindAssets("t:Scene Glowcap_Caverns_", new[] { "Assets/Scenes" });
-            Assert.Greater(sceneGuids.Length, 0, "No Glowcap_Caverns scenes found.");
+            if (sceneScanCache != null)
+            {
+                return sceneScanCache;
+            }
 
-            int checkedSpikeRooms = 0;
+            string previousScenePath = SceneManager.GetActiveScene().path;
+            int spikesLayer = LayerMask.NameToLayer("Spikes");
+
+            string[] allSceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
+            var gameplayScenePaths = new List<string>();
+            foreach (string guid in allSceneGuids)
+            {
+                string scenePath = AssetDatabase.GUIDToAssetPath(guid);
+                string fileName = Path.GetFileNameWithoutExtension(scenePath);
+                if (fileName.StartsWith("Glowcap_Caverns_") ||
+                    fileName.StartsWith("Ribhaven_") ||
+                    fileName.StartsWith("Trefoil_Sanctum_"))
+                {
+                    gameplayScenePaths.Add(scenePath);
+                }
+            }
+            gameplayScenePaths.Sort();
+
+            var cache = new GameplaySceneScanCache
+            {
+                gameplaySceneCount = gameplayScenePaths.Count,
+                spikesLayer = spikesLayer,
+            };
+
+            var gateLinks = new Dictionary<(string scene, string gate), (string targetScene, string entryPoint)>();
+            string[] forbiddenDoorNames = { "Left_Door", "Right_Door", "Top_Door", "Bottom_Door" };
+
             try
             {
-                foreach (string guid in sceneGuids)
+                foreach (string scenePath in gameplayScenePaths)
                 {
-                    string scenePath = AssetDatabase.GUIDToAssetPath(guid);
                     Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                    string sceneName = scene.name;
+                    bool isGlowcap = sceneName.StartsWith("Glowcap_Caverns_");
+                    if (isGlowcap)
+                    {
+                        cache.glowcapSceneCount++;
+                    }
 
                     foreach (GameObject root in scene.GetRootGameObjects())
                     {
                         foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                         {
-                            Assert.AreEqual(0, GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject),
-                                $"Missing script found on {t.name} in {scenePath}");
+                            GameObject go = t.gameObject;
+
+                            if (isGlowcap)
+                            {
+                                if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(go) != 0)
+                                {
+                                    cache.glowcapSpikeTriggerViolations.Add($"Missing script found on {t.name} in {scenePath}");
+                                    cache.glowcapTransitionViolations.Add($"Missing script on {t.name} in {sceneName}");
+                                }
+
+                                foreach (string forbidden in forbiddenDoorNames)
+                                {
+                                    if (t.name == forbidden)
+                                    {
+                                        cache.glowcapTransitionViolations.Add($"Legacy spawn door '{forbidden}' must be removed in {sceneName}.");
+                                    }
+                                }
+                                if (!sceneName.EndsWith("_Boss") && t.name == "_Auto_Doors")
+                                {
+                                    cache.glowcapTransitionViolations.Add($"Empty container '_Auto_Doors' must be removed in {sceneName}.");
+                                }
+                                if (t.name.StartsWith("HazardRespawn_"))
+                                {
+                                    cache.glowcapTransitionViolations.Add($"Legacy flat marker '{t.name}' must be migrated under its gate in {sceneName}.");
+                                }
+                            }
+
+                            Tilemap tilemap = go.GetComponent<Tilemap>();
+                            bool isSpikeCandidate = go.layer == spikesLayer || (go.name == "Spike" && tilemap != null);
+                            if (!isSpikeCandidate) continue;
+
+                            int tileCount = tilemap != null ? CountTilesOnTilemap(tilemap) : 0;
+
+                            if (go.layer != spikesLayer)
+                            {
+                                cache.spikeLayerViolations.Add($"{scene.name}/{go.name}: expected layer {spikesLayer} (Spikes), got {go.layer} (tiles={tileCount})");
+                            }
+
+                            if (go.GetComponent<SpikeHazard>() == null)
+                            {
+                                cache.spikeLayerViolations.Add($"{scene.name}/{go.name}: missing SpikeHazard component (tiles={tileCount})");
+                            }
+
+                            CompositeCollider2D composite = go.GetComponent<CompositeCollider2D>();
+                            if (composite != null)
+                            {
+                                if (!composite.isTrigger)
+                                {
+                                    cache.spikeLayerViolations.Add($"{scene.name}/{go.name}: CompositeCollider2D.isTrigger must be true (tiles={tileCount})");
+                                }
+                            }
+                            else
+                            {
+                                Collider2D[] cols = go.GetComponents<Collider2D>();
+                                bool hasTrigger = false;
+                                foreach (Collider2D col in cols)
+                                {
+                                    if (col.isTrigger)
+                                    {
+                                        hasTrigger = true;
+                                        break;
+                                    }
+                                }
+                                if (!hasTrigger)
+                                {
+                                    cache.spikeLayerViolations.Add($"{scene.name}/{go.name}: missing trigger Collider2D (tiles={tileCount})");
+                                }
+                            }
                         }
                     }
 
+                    if (!isGlowcap) continue;
+
                     SpikeHazard[] spikes = Object.FindObjectsByType<SpikeHazard>(FindObjectsInactive.Include);
                     int paintedTiles = CountPaintedSpikeTiles(spikes);
-                    if (paintedTiles == 0) continue;
-
-                    checkedSpikeRooms++;
-                    HazardRespawnTrigger[] triggers = Object.FindObjectsByType<HazardRespawnTrigger>(FindObjectsInactive.Include);
-                    Assert.GreaterOrEqual(triggers.Length, 2, $"{scenePath} has {paintedTiles} painted spike tiles but fewer than 2 HazardRespawnTriggers.");
-                    foreach (HazardRespawnTrigger trigger in triggers)
+                    if (paintedTiles > 0)
                     {
-                        Assert.IsNotNull(trigger.RespawnMarker, $"HazardRespawnTrigger {trigger.name} in {scenePath} has null RespawnMarker.");
-                        Assert.IsTrue(trigger.name.StartsWith("Hazard Respawn Trigger"),
-                            $"HazardRespawnTrigger '{trigger.name}' in {scenePath} must follow 'Hazard Respawn Trigger' naming.");
-                        Assert.AreSame(trigger.transform, trigger.RespawnMarker.transform.parent,
-                            $"HazardRespawnMarker under '{trigger.name}' in {scenePath} must be a direct child.");
-                        Assert.AreEqual("Hazard Respawn Marker", trigger.RespawnMarker.name,
-                            $"HazardRespawnMarker under '{trigger.name}' in {scenePath} must be named 'Hazard Respawn Marker'.");
+                        cache.checkedSpikeRooms++;
+                        HazardRespawnTrigger[] triggers = Object.FindObjectsByType<HazardRespawnTrigger>(FindObjectsInactive.Include);
+                        if (triggers.Length < 2)
+                        {
+                            cache.glowcapSpikeTriggerViolations.Add($"{scenePath} has {paintedTiles} painted spike tiles but fewer than 2 HazardRespawnTriggers.");
+                        }
+                        foreach (HazardRespawnTrigger trigger in triggers)
+                        {
+                            if (trigger.RespawnMarker == null)
+                            {
+                                cache.glowcapSpikeTriggerViolations.Add($"HazardRespawnTrigger {trigger.name} in {scenePath} has null RespawnMarker.");
+                                continue;
+                            }
+                            if (!trigger.name.StartsWith("Hazard Respawn Trigger"))
+                            {
+                                cache.glowcapSpikeTriggerViolations.Add($"HazardRespawnTrigger '{trigger.name}' in {scenePath} must follow 'Hazard Respawn Trigger' naming.");
+                            }
+                            if (trigger.RespawnMarker.transform.parent != trigger.transform)
+                            {
+                                cache.glowcapSpikeTriggerViolations.Add($"HazardRespawnMarker under '{trigger.name}' in {scenePath} must be a direct child.");
+                            }
+                            if (trigger.RespawnMarker.name != "Hazard Respawn Marker")
+                            {
+                                cache.glowcapSpikeTriggerViolations.Add($"HazardRespawnMarker under '{trigger.name}' in {scenePath} must be named 'Hazard Respawn Marker'.");
+                            }
+                        }
+                    }
+
+                    RoomSceneSettings settings = Object.FindAnyObjectByType<RoomSceneSettings>(FindObjectsInactive.Include);
+                    if (settings == null)
+                    {
+                        cache.glowcapTransitionViolations.Add($"{sceneName} is missing RoomSceneSettings.");
+                    }
+                    else if (settings.mapZone != MapZone.GlowcapCaverns)
+                    {
+                        cache.glowcapTransitionViolations.Add($"{sceneName} should use MapZone.GlowcapCaverns.");
+                    }
+
+                    TransitionPoint[] gates = Object.FindObjectsByType<TransitionPoint>(FindObjectsInactive.Include);
+                    if (gates.Length < 1)
+                    {
+                        cache.glowcapTransitionViolations.Add($"{sceneName} has no TransitionPoints.");
+                    }
+
+                    foreach (TransitionPoint tp in gates)
+                    {
+                        if (tp.GetGatePosition() == GatePosition.Unknown)
+                        {
+                            cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' in {sceneName} has Unknown GatePosition.");
+                        }
+                        if (string.IsNullOrEmpty(tp.targetScene))
+                        {
+                            cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' in {sceneName} has empty targetScene.");
+                        }
+                        if (string.IsNullOrEmpty(tp.entryPoint))
+                        {
+                            cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' in {sceneName} has empty entryPoint.");
+                        }
+                        if (tp.respawnMarker == null)
+                        {
+                            cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' in {sceneName} is missing respawnMarker.");
+                        }
+                        else
+                        {
+                            if (tp.respawnMarker.parent != tp.transform)
+                            {
+                                cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must be a direct child.");
+                            }
+                            if (tp.respawnMarker.name != "Hazard Respawn Marker")
+                            {
+                                cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must be named 'Hazard Respawn Marker'.");
+                            }
+                            if (tp.respawnMarker.GetComponent<HazardRespawnMarker>() == null)
+                            {
+                                cache.glowcapTransitionViolations.Add($"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must have HazardRespawnMarker.");
+                            }
+                        }
+
+                        gateLinks[(sceneName, tp.name)] = (tp.targetScene, tp.entryPoint);
+
+                        if ((sceneName == "Glowcap_Caverns_04" || sceneName == "Glowcap_Caverns_07" || sceneName == "Glowcap_Caverns_08")
+                            && tp.name == "bot1")
+                        {
+                            if (!tp.alwaysEnterRight)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName}/bot1 must have alwaysEnterRight = true.");
+                            }
+                            if (tp.entryOffset.y <= 0f)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName}/bot1 must have positive entryOffset.y to clear high pit rim under export_alt launch.");
+                            }
+                        }
+                    }
+
+                    if (sceneName == "Glowcap_Caverns_01")
+                    {
+                        Transform spawnDefault = null;
+                        foreach (GameObject root in scene.GetRootGameObjects())
+                        {
+                            Transform candidate = root.transform.Find("Spawn_Default");
+                            if (candidate != null) { spawnDefault = candidate; break; }
+                        }
+                        if (spawnDefault != null && spawnDefault.TryGetComponent<RespawnMarker>(out var defaultMarker))
+                        {
+                            if (defaultMarker.respawnFacingRight)
+                            {
+                                cache.glowcapTransitionViolations.Add("Glowcap_Caverns_01 Spawn_Default must face Left (defaultFacing) on first entry.");
+                            }
+                        }
+                    }
+
+                    if (sceneName == "Glowcap_Caverns_03" || sceneName == "Glowcap_Caverns_11")
+                    {
+                        RestBench bench = Object.FindAnyObjectByType<RestBench>(FindObjectsInactive.Include);
+                        if (bench == null)
+                        {
+                            cache.glowcapTransitionViolations.Add($"{sceneName} must have a wired RestBench.");
+                        }
+                        else
+                        {
+                            if (bench.GetComponent<RespawnMarker>() == null)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench must have a RespawnMarker.");
+                            }
+                            if (bench.PromptMarker == null)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench must have a wired PromptMarker.");
+                            }
+                            if (bench.SitOffset.y < 0.7f)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench sitOffset.y must align with seat top.");
+                            }
+                            SpriteRenderer benchSr = bench.GetComponent<SpriteRenderer>();
+                            if (benchSr == null)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench must have SpriteRenderer.");
+                            }
+                            else if (benchSr.sortingOrder != 0)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench must keep sortingOrder == 0 (project sorts by Z axis).");
+                            }
+                            if (bench.transform.position.z <= 0f)
+                            {
+                                cache.glowcapTransitionViolations.Add($"{sceneName} RestBench must have z > 0 to render behind Player (z = 0) under CustomAxis Z sorting.");
+                            }
+                        }
                     }
                 }
 
-                Assert.GreaterOrEqual(checkedSpikeRooms, 1, "Expected at least one Glowcap_Caverns room with painted spikes.");
+                foreach (var kvp in gateLinks)
+                {
+                    var key = kvp.Key;
+                    var dest = kvp.Value;
+                    if (!dest.targetScene.StartsWith("Glowcap_Caverns_")) continue;
+                    if (!gateLinks.ContainsKey((dest.targetScene, dest.entryPoint)))
+                    {
+                        cache.glowcapTransitionViolations.Add($"Gate {key.scene}/{key.gate} targets missing {dest.targetScene}/{dest.entryPoint}.");
+                    }
+                }
             }
             finally
             {
@@ -155,6 +415,18 @@ namespace Lumenfall.Tests.EditMode
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 }
             }
+
+            sceneScanCache = cache;
+            return cache;
+        }
+
+        [Test]
+        public void ScenesWithPaintedSpikes_HaveWiredHazardRespawnTriggersAndZeroMissingScripts()
+        {
+            GameplaySceneScanCache cache = EnsureGameplayScenesScanned();
+            Assert.Greater(cache.glowcapSceneCount, 0, "No Glowcap_Caverns scenes found.");
+            Assert.IsEmpty(cache.glowcapSpikeTriggerViolations, string.Join("\n", cache.glowcapSpikeTriggerViolations));
+            Assert.GreaterOrEqual(cache.checkedSpikeRooms, 1, "Expected at least one Glowcap_Caverns room with painted spikes.");
         }
 
         private static int CountPaintedSpikeTiles(SpikeHazard[] spikes)
@@ -175,95 +447,11 @@ namespace Lumenfall.Tests.EditMode
         [Test]
         public void AllGameplayScenes_SpikeLayerObjects_HaveSpikeHazardAndTriggerColliders()
         {
-            string previousScenePath = SceneManager.GetActiveScene().path;
-            int spikesLayer = LayerMask.NameToLayer("Spikes");
-            Assert.GreaterOrEqual(spikesLayer, 0, "Layer 'Spikes' must exist in TagManager.");
-
-            string[] allSceneGuids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
-            var gameplayScenePaths = new List<string>();
-            foreach (string guid in allSceneGuids)
-            {
-                string scenePath = AssetDatabase.GUIDToAssetPath(guid);
-                string fileName = Path.GetFileNameWithoutExtension(scenePath);
-                if (fileName.StartsWith("Glowcap_Caverns_") ||
-                    fileName.StartsWith("Ribhaven_") ||
-                    fileName.StartsWith("Trefoil_Sanctum_"))
-                {
-                    gameplayScenePaths.Add(scenePath);
-                }
-            }
-            gameplayScenePaths.Sort();
-            Assert.Greater(gameplayScenePaths.Count, 0, "No gameplay scenes found in Assets/Scenes.");
-
-            var violations = new List<string>();
-            try
-            {
-                foreach (string scenePath in gameplayScenePaths)
-                {
-                    Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                    foreach (GameObject root in scene.GetRootGameObjects())
-                    {
-                        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                        {
-                            GameObject go = t.gameObject;
-                            Tilemap tilemap = go.GetComponent<Tilemap>();
-                            bool isSpikeCandidate = go.layer == spikesLayer || (go.name == "Spike" && tilemap != null);
-                            if (!isSpikeCandidate) continue;
-
-                            int tileCount = tilemap != null ? CountTilesOnTilemap(tilemap) : 0;
-
-                            if (go.layer != spikesLayer)
-                            {
-                                violations.Add($"{scene.name}/{go.name}: expected layer {spikesLayer} (Spikes), got {go.layer} (tiles={tileCount})");
-                            }
-
-                            if (go.GetComponent<SpikeHazard>() == null)
-                            {
-                                violations.Add($"{scene.name}/{go.name}: missing SpikeHazard component (tiles={tileCount})");
-                            }
-
-                            CompositeCollider2D composite = go.GetComponent<CompositeCollider2D>();
-                            if (composite != null)
-                            {
-                                if (!composite.isTrigger)
-                                {
-                                    violations.Add($"{scene.name}/{go.name}: CompositeCollider2D.isTrigger must be true (tiles={tileCount})");
-                                }
-                            }
-                            else
-                            {
-                                Collider2D[] cols = go.GetComponents<Collider2D>();
-                                bool hasTrigger = false;
-                                foreach (Collider2D col in cols)
-                                {
-                                    if (col.isTrigger)
-                                    {
-                                        hasTrigger = true;
-                                        break;
-                                    }
-                                }
-                                if (!hasTrigger)
-                                {
-                                    violations.Add($"{scene.name}/{go.name}: missing trigger Collider2D (tiles={tileCount})");
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Assert.IsEmpty(violations, $"Found {violations.Count} Spike/Layer-9 hazard wiring violation(s):\n" + string.Join("\n", violations));
-            }
-            finally
-            {
-                if (!string.IsNullOrEmpty(previousScenePath) && File.Exists(previousScenePath))
-                {
-                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
-                }
-                else
-                {
-                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                }
-            }
+            GameplaySceneScanCache cache = EnsureGameplayScenesScanned();
+            Assert.GreaterOrEqual(cache.spikesLayer, 0, "Layer 'Spikes' must exist in TagManager.");
+            Assert.Greater(cache.gameplaySceneCount, 0, "No gameplay scenes found in Assets/Scenes.");
+            Assert.IsEmpty(cache.spikeLayerViolations,
+                $"Found {cache.spikeLayerViolations.Count} Spike/Layer-9 hazard wiring violation(s):\n" + string.Join("\n", cache.spikeLayerViolations));
         }
 
         private static int CountTilesOnTilemap(Tilemap tm)
@@ -279,122 +467,9 @@ namespace Lumenfall.Tests.EditMode
         [Test]
         public void Scenes_TransitionPoints_HaveValidDirectionsBidirectionalTargetsAndRespawnMarkers()
         {
-            string previousScenePath = SceneManager.GetActiveScene().path;
-            string[] sceneGuids = AssetDatabase.FindAssets("t:Scene Glowcap_Caverns_", new[] { "Assets/Scenes" });
-            Assert.AreEqual(14, sceneGuids.Length, "Expected 14 Glowcap_Caverns scenes (01-13 + 05_Boss).");
-
-            var gateLinks = new Dictionary<(string scene, string gate), (string targetScene, string entryPoint)>();
-            string[] forbiddenDoorNames = { "Left_Door", "Right_Door", "Top_Door", "Bottom_Door" };
-
-            try
-            {
-                foreach (string guid in sceneGuids)
-                {
-                    string scenePath = AssetDatabase.GUIDToAssetPath(guid);
-                    Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                    string sceneName = scene.name;
-
-                    RoomSceneSettings settings = Object.FindAnyObjectByType<RoomSceneSettings>(FindObjectsInactive.Include);
-                    Assert.IsNotNull(settings, $"{sceneName} is missing RoomSceneSettings.");
-                    Assert.AreEqual(MapZone.GlowcapCaverns, settings.mapZone, $"{sceneName} should use MapZone.GlowcapCaverns.");
-
-                    foreach (GameObject root in scene.GetRootGameObjects())
-                    {
-                        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                        {
-                            Assert.AreEqual(0, GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject),
-                                $"Missing script on {t.name} in {sceneName}");
-                            foreach (string forbidden in forbiddenDoorNames)
-                            {
-                                Assert.AreNotEqual(forbidden, t.name, $"Legacy spawn door '{forbidden}' must be removed in {sceneName}.");
-                            }
-                            if (!sceneName.EndsWith("_Boss"))
-                            {
-                                Assert.AreNotEqual("_Auto_Doors", t.name, $"Empty container '_Auto_Doors' must be removed in {sceneName}.");
-                            }
-                            Assert.IsFalse(t.name.StartsWith("HazardRespawn_"), $"Legacy flat marker '{t.name}' must be migrated under its gate in {sceneName}.");
-                        }
-                    }
-
-                    TransitionPoint[] gates = Object.FindObjectsByType<TransitionPoint>(FindObjectsInactive.Include);
-                    Assert.GreaterOrEqual(gates.Length, 1, $"{sceneName} has no TransitionPoints.");
-
-                    foreach (TransitionPoint tp in gates)
-                    {
-                        Assert.AreNotEqual(GatePosition.Unknown, tp.GetGatePosition(),
-                            $"TransitionPoint '{tp.name}' in {sceneName} has Unknown GatePosition.");
-                        Assert.IsFalse(string.IsNullOrEmpty(tp.targetScene),
-                            $"TransitionPoint '{tp.name}' in {sceneName} has empty targetScene.");
-                        Assert.IsFalse(string.IsNullOrEmpty(tp.entryPoint),
-                            $"TransitionPoint '{tp.name}' in {sceneName} has empty entryPoint.");
-                        Assert.IsNotNull(tp.respawnMarker,
-                            $"TransitionPoint '{tp.name}' in {sceneName} is missing respawnMarker.");
-                        Assert.AreSame(tp.transform, tp.respawnMarker.parent,
-                            $"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must be a direct child.");
-                        Assert.AreEqual("Hazard Respawn Marker", tp.respawnMarker.name,
-                            $"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must be named 'Hazard Respawn Marker'.");
-                        Assert.IsNotNull(tp.respawnMarker.GetComponent<HazardRespawnMarker>(),
-                            $"TransitionPoint '{tp.name}' respawnMarker in {sceneName} must have HazardRespawnMarker.");
-
-                        gateLinks[(sceneName, tp.name)] = (tp.targetScene, tp.entryPoint);
-
-                        if ((sceneName == "Glowcap_Caverns_04" || sceneName == "Glowcap_Caverns_07" || sceneName == "Glowcap_Caverns_08")
-                            && tp.name == "bot1")
-                        {
-                            Assert.IsTrue(tp.alwaysEnterRight, $"{sceneName}/bot1 must have alwaysEnterRight = true.");
-                            Assert.Greater(tp.entryOffset.y, 0f, $"{sceneName}/bot1 must have positive entryOffset.y to clear high pit rim under export_alt launch.");
-                        }
-                    }
-
-                    if (sceneName == "Glowcap_Caverns_01")
-                    {
-                        Transform spawnDefault = null;
-                        foreach (GameObject root in scene.GetRootGameObjects())
-                        {
-                            Transform candidate = root.transform.Find("Spawn_Default");
-                            if (candidate != null) { spawnDefault = candidate; break; }
-                        }
-                        if (spawnDefault != null && spawnDefault.TryGetComponent<RespawnMarker>(out var defaultMarker))
-                        {
-                            Assert.IsFalse(defaultMarker.respawnFacingRight,
-                                "Glowcap_Caverns_01 Spawn_Default must face Left (defaultFacing) on first entry.");
-                        }
-                    }
-
-                    if (sceneName == "Glowcap_Caverns_03" || sceneName == "Glowcap_Caverns_11")
-                    {
-                        RestBench bench = Object.FindAnyObjectByType<RestBench>(FindObjectsInactive.Include);
-                        Assert.IsNotNull(bench, $"{sceneName} must have a wired RestBench.");
-                        Assert.IsNotNull(bench.GetComponent<RespawnMarker>(), $"{sceneName} RestBench must have a RespawnMarker.");
-                        Assert.IsNotNull(bench.PromptMarker, $"{sceneName} RestBench must have a wired PromptMarker.");
-                        Assert.GreaterOrEqual(bench.SitOffset.y, 0.7f, $"{sceneName} RestBench sitOffset.y must align with seat top.");
-                        SpriteRenderer benchSr = bench.GetComponent<SpriteRenderer>();
-                        Assert.IsNotNull(benchSr, $"{sceneName} RestBench must have SpriteRenderer.");
-                        Assert.AreEqual(0, benchSr.sortingOrder, $"{sceneName} RestBench must keep sortingOrder == 0 (project sorts by Z axis).");
-                        Assert.Greater(bench.transform.position.z, 0f, $"{sceneName} RestBench must have z > 0 to render behind Player (z = 0) under CustomAxis Z sorting.");
-                    }
-                }
-
-                foreach (var kvp in gateLinks)
-                {
-                    var key = kvp.Key;
-                    var dest = kvp.Value;
-                    if (!dest.targetScene.StartsWith("Glowcap_Caverns_")) continue;
-                    Assert.IsTrue(gateLinks.ContainsKey((dest.targetScene, dest.entryPoint)),
-                        $"Gate {key.scene}/{key.gate} targets missing {dest.targetScene}/{dest.entryPoint}.");
-                }
-            }
-            finally
-            {
-                if (!string.IsNullOrEmpty(previousScenePath) && File.Exists(previousScenePath))
-                {
-                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
-                }
-                else
-                {
-                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                }
-            }
+            GameplaySceneScanCache cache = EnsureGameplayScenesScanned();
+            Assert.AreEqual(14, cache.glowcapSceneCount, "Expected 14 Glowcap_Caverns scenes (01-13 + 05_Boss).");
+            Assert.IsEmpty(cache.glowcapTransitionViolations, string.Join("\n", cache.glowcapTransitionViolations));
         }
 
         [Test]
@@ -513,7 +588,6 @@ namespace Lumenfall.Tests.EditMode
             Assert.AreEqual(0f, marker.CurrentAlpha, 0.001f);
 
             marker.SetActionLabel("ENTER");
-            marker.SetKeyLabel("W");
             marker.Show();
             Assert.IsTrue(marker.IsVisible);
             foreach (SpriteRenderer sr in instance.GetComponentsInChildren<SpriteRenderer>(true))

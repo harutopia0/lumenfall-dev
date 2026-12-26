@@ -83,8 +83,11 @@ public class Boss_RingfallElder : Enemy
     };
 
     private float nextWarpAllowedTime;
+    private float roarLockTimer;
     private int attacksSinceMega;
     private bool doneFirstMega;
+
+    public bool IsRoarLocked => roarLockTimer > 0f;
 
     public Vector2 LeftEndpoint => AnchorPoints != null && AnchorPoints.Length > 0 ? AnchorPoints[0] : (Vector2)transform.position;
     public Vector2 RightEndpoint => AnchorPoints != null && AnchorPoints.Length > 0 ? AnchorPoints[AnchorPoints.Length - 1] : (Vector2)transform.position;
@@ -165,13 +168,36 @@ public class Boss_RingfallElder : Enemy
     protected override void OnEnable()
     {
         base.OnEnable();
+        EventBus.Subscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit += OnDamaged;
     }
 
     protected override void OnDisable()
     {
         base.OnDisable();
+        EventBus.Unsubscribe<BossRoarEvent>(HandleBossRoar);
         if (Health != null) Health.OnHit -= OnDamaged;
+    }
+
+    public void TickRoarLock(float dt)
+    {
+        if (roarLockTimer > 0f)
+        {
+            roarLockTimer = Mathf.Max(0f, roarLockTimer - dt);
+        }
+    }
+
+    private void HandleBossRoar(BossRoarEvent evt)
+    {
+        if (!evt.LockPlayer) return;
+        if (Health != null && Health.IsDead) return;
+        roarLockTimer = Mathf.Max(roarLockTimer, evt.Duration);
+        EnemyAudio?.SetMovementLoop(false);
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+        if (stateMachine != null && stateMachine.currentState != deadState)
+        {
+            stateMachine.ChangeState(HoverState);
+        }
     }
 
     private void OnDamaged(Transform attacker)
@@ -182,7 +208,7 @@ public class Boss_RingfallElder : Enemy
         }
 
         // export_alt Movement :: TOOK DAMAGE -> Warp Check (50% chance to instant-warp opposite Hero)
-        if (CurrentState == HoverState && CanWarp() && Random.value < 0.5f)
+        if (!IsRoarLocked && CurrentState == HoverState && CanWarp() && Random.value < 0.5f)
         {
             ExecuteInstantWarpAwayFromTarget();
         }

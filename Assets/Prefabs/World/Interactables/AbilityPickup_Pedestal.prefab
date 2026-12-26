@@ -2722,6 +2722,8 @@ MonoBehaviour:
   promptMarker: {fileID: 8798799140403706740}
   promptActionText: INSPECT
   activeOrbVisual: {fileID: 3579585835806597304}
+  bossDeathMaskRenderer: {fileID: 0}
+  bossAuraRingRenderer: {fileID: 0}
   whiteWaveEffect: {fileID: 6087760986267475402}
   missingPrereqIconRenderer: {fileID: 6129391521872661680}
   missingPrereqLabel: {fileID: 1815746998946450400}
@@ -2952,13 +2954,17 @@ PrefabInstance:
       propertyPath: m_Name
       value: WorldPromptMarker
       objectReference: {fileID: 0}
+    - target: {fileID: 5292069835170409099, guid: b136a5ff65d661d41973ddedad6e3481, type: 3}
+      propertyPath: m_text
+      value: INSPECT
+      objectReference: {fileID: 0}
     - target: {fileID: 4502364563582290498, guid: b136a5ff65d661d41973ddedad6e3481, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4502364563582290498, guid: b136a5ff65d661d41973ddedad6e3481, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.35
+      value: 3.55
       objectReference: {fileID: 0}
     - target: {fileID: 4502364563582290498, guid: b136a5ff65d661d41973ddedad6e3481, type: 3}
       propertyPath: m_LocalPosition.z

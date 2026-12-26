@@ -5,7 +5,7 @@ using Lumenfall.Core;
 /// <summary>
 /// Handles Starfall Slam and Abyssal Cataclysm ground impact area damage, breakable floor shattering, and hitbox windowing.
 /// </summary>
-[RequireComponent(typeof(BoxCollider2D), typeof(PooledObject))]
+[RequireComponent(typeof(Collider2D), typeof(PooledObject))]
 public class Starfall_Shockwave : MonoBehaviour, IPoolable
 {
     [Header("Damage Settings")]
@@ -23,7 +23,7 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
     private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
     private readonly HashSet<Collider2D> hitBreakables = new HashSet<Collider2D>();
     private readonly Collider2D[] overlapBuffer = new Collider2D[16];
-    private BoxCollider2D shockwaveCollider;
+    private Collider2D shockwaveCollider;
     private Animator[] childAnimators;
     private bool hasTriggeredThisSpawn;
     private bool hitboxActive;
@@ -32,7 +32,7 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
 
     private void Awake()
     {
-        shockwaveCollider = GetComponent<BoxCollider2D>();
+        shockwaveCollider = GetComponent<Collider2D>();
         childAnimators = GetComponentsInChildren<Animator>(true);
         SyncColliderBounds();
     }
@@ -46,13 +46,13 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
     {
         if (shockwaveCollider == null)
         {
-            shockwaveCollider = GetComponent<BoxCollider2D>();
+            shockwaveCollider = GetComponent<Collider2D>();
         }
 
-        if (shockwaveCollider != null)
+        if (shockwaveCollider is BoxCollider2D box)
         {
-            shockwaveCollider.size = shockwaveBoxSize;
-            shockwaveCollider.offset = shockwaveBoxOffset;
+            box.size = shockwaveBoxSize;
+            box.offset = shockwaveBoxOffset;
         }
     }
 
@@ -88,6 +88,18 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
     {
         hasTriggeredThisSpawn = true;
         Vector2 center = (Vector2)transform.position + shockwaveBoxOffset;
+        bool restoredCollider = false;
+        bool prevEnabled = false;
+        if (shockwaveCollider != null)
+        {
+            if (!shockwaveCollider.enabled)
+            {
+                prevEnabled = shockwaveCollider.enabled;
+                shockwaveCollider.enabled = true;
+                restoredCollider = true;
+            }
+            Physics2D.SyncTransforms();
+        }
 
         if (whatIsTarget != 0)
         {
@@ -98,7 +110,9 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
             };
             targetFilter.SetLayerMask(whatIsTarget);
 
-            int targetCount = Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, targetFilter, overlapBuffer);
+            int targetCount = shockwaveCollider != null
+                ? Physics2D.OverlapCollider(shockwaveCollider, targetFilter, overlapBuffer)
+                : Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, targetFilter, overlapBuffer);
             for (int i = 0; i < targetCount; i++)
             {
                 if (overlapBuffer[i] != null)
@@ -117,7 +131,9 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
             };
             breakableFilter.SetLayerMask(whatIsBreakable);
 
-            int breakableCount = Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, breakableFilter, overlapBuffer);
+            int breakableCount = shockwaveCollider != null
+                ? Physics2D.OverlapCollider(shockwaveCollider, breakableFilter, overlapBuffer)
+                : Physics2D.OverlapBox(center, shockwaveBoxSize, 0f, breakableFilter, overlapBuffer);
             for (int i = 0; i < breakableCount; i++)
             {
                 Collider2D col = overlapBuffer[i];
@@ -133,6 +149,11 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
                         gameObject));
                 }
             }
+        }
+
+        if (restoredCollider && shockwaveCollider != null)
+        {
+            shockwaveCollider.enabled = prevEnabled;
         }
     }
 
@@ -228,6 +249,17 @@ public class Starfall_Shockwave : MonoBehaviour, IPoolable
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.magenta;
+        if (shockwaveCollider is PolygonCollider2D poly && poly.pathCount > 0)
+        {
+            Vector2[] pts = poly.GetPath(0);
+            for (int i = 0; i < pts.Length; i++)
+            {
+                Vector3 a = transform.TransformPoint(pts[i] + poly.offset);
+                Vector3 b = transform.TransformPoint(pts[(i + 1) % pts.Length] + poly.offset);
+                Gizmos.DrawLine(a, b);
+            }
+            return;
+        }
         Gizmos.DrawWireCube((Vector2)transform.position + shockwaveBoxOffset, shockwaveBoxSize);
     }
 }

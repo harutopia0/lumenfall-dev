@@ -213,6 +213,7 @@ public class Player_Audio : MonoBehaviour
         StopAllLoops();
         Play2D(deathCue);
         Play2D(deathTailCue);
+        Play2D(hurtCue);
     }
 
     private void HandleLumenChanged(PlayerLumenChangedEvent evt)

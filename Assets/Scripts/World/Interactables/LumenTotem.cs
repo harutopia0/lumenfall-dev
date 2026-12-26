@@ -32,6 +32,13 @@ public class LumenTotem : MonoBehaviour, IBreakable
     [SerializeField] private SoundCue awakeCue;
     [SerializeField] private SoundCue slashCue;
 
+    [Header("Gizmos")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
+
     private Player cachedPlayer;
     private int remainingHits;
     private float hitCooldownTimer;
@@ -265,5 +272,50 @@ public class LumenTotem : MonoBehaviour, IBreakable
         {
             ambientParticles.Play();
         }
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawTotemGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawTotemGizmos(selected: true);
+    }
+
+    private void DrawTotemGizmos(bool selected)
+    {
+        Color baseColor = new Color(0.45f, 0.92f, 1f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(transform, col, wireColor, fillColor, selected, null, wireColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+            string labelText = isInfinite
+                ? $"[TOTEM:INF] {gameObject.name}"
+                : $"[TOTEM:{maxHits}] {gameObject.name}";
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }

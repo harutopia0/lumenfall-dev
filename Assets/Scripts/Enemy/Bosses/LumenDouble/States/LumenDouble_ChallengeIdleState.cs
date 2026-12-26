@@ -12,7 +12,7 @@ public class LumenDouble_ChallengeIdleState : EnemyState
 
     public override void Enter()
     {
-        base.Enter();
+        boss.SetExclusiveAnimBool("idle");
         boss.SetChallengeStandby(true);
         boss.DeactivateAllHitboxes();
         boss.DeactivateAllChildVfx();

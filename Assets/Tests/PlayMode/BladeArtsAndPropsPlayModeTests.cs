@@ -115,11 +115,6 @@ namespace Lumenfall.Tests.PlayMode
             BreakableWall greatWall = greatWallGo.GetComponent<BreakableWall>();
             SetField(greatWall, "breakRequirement", BreakRequirement.NailArtGreat);
 
-            GameObject dashWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(3.5f, 0f, 0f), Quaternion.identity));
-            dashWallGo.name = "Test_NailArtDash_Wall";
-            BreakableWall dashWall = dashWallGo.GetComponent<BreakableWall>();
-            SetField(dashWall, "breakRequirement", BreakRequirement.NailArtDash);
-
             GameObject cycWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(-2.5f, 3.5f, 0f), Quaternion.identity));
             cycWallGo.name = "Test_NailArtCyclone_Wall";
             BreakableWall cycWall = cycWallGo.GetComponent<BreakableWall>();
@@ -139,8 +134,14 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(greatWall.IsBroken, "Sunder Slash must not break barrier before 0.117s wind-up.");
             yield return new WaitForSeconds(0.14f);
             Assert.IsTrue(greatWall.IsBroken, "Sunder Slash must break NailArtGreat barrier after wind-up.");
-            Assert.IsFalse(dashWall.IsBroken);
             yield return new WaitForSeconds(0.30f);
+
+            // Spawn Gale Rend barrier after Sunder Slash finishes (export_alt parity allows any Blade Art to one-shot breakable walls)
+            GameObject dashWallGo = TrackGo(Object.Instantiate(wallPrefab, new Vector3(3.5f, 0f, 0f), Quaternion.identity));
+            dashWallGo.name = "Test_NailArtDash_Wall";
+            BreakableWall dashWall = dashWallGo.GetComponent<BreakableWall>();
+            SetField(dashWall, "breakRequirement", BreakRequirement.NailArtDash);
+            yield return null;
 
             // Gale Rend breaks NailArtDash and decelerates immediately (export_alt Dash Slash)
             player.transform.position = Vector3.zero;
@@ -423,11 +424,33 @@ namespace Lumenfall.Tests.PlayMode
 
             // 1. Player nail combat overlap must hit trigger-based CabinChain on Layer 12 and ride UP
             BoneLiftChain cabinChain = liftGo.transform.Find("CabinChain").GetComponent<BoneLiftChain>();
+            Transform cabinBaseVisual = liftGo.transform.Find("CabinChain/ChainVisual");
+            SpriteRenderer tiledShaft = lift.TiledShaftChainRenderer;
+            Assert.IsNotNull(tiledShaft);
+            float initialShaftHeight = tiledShaft.size.y;
+            float initialShaftTopWorldY = tiledShaft.transform.position.y + initialShaftHeight * 0.5f;
+
             SetField(cabinChain, "hitCooldown", 0f);
             player.SetFacing(FacingDirection.Right);
             Entity_Combat combat = player.GetComponent<Entity_Combat>();
             SetField(combat, "currentAttackDir", Entity_Combat.AttackDirection.Up);
             combat.PerformAttack();
+
+            float hitWait = 1.0f;
+            while (!lift.IsMoving && hitWait > 0f)
+            {
+                hitWait -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(lift.IsMoving, "PerformAttack(Up) must hit CabinChain and start moving lift UP.");
+
+            // Busy hit while moving must be ignored and must never flip base scale
+            yield return new WaitForSeconds(0.12f);
+            Assert.Greater(cabinChain.CurrentArmAngle, 20f, "Cabin lever arm must stay engaged (+angle) while riding UP.");
+            Assert.Greater(cabinBaseVisual.localScale.x, 0f, "Lever base must NEVER flip horizontally.");
+            Assert.AreEqual(BreakHitResult.Ignored, cabinChain.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, cabinChain.transform.position, Vector2.right, player.gameObject)),
+                "Slashing cabin lever while lift is moving must be Ignored.");
 
             float timeout = 3f;
             while (!lift.IsAtTop && timeout > 0f)
@@ -437,15 +460,21 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsTrue(lift.IsAtTop, "Lift must reach top stop after slashing CabinChain.");
+            Assert.Less(tiledShaft.size.y, initialShaftHeight - 10f, "TiledShaftChain must shrink smoothly as cabin climbs.");
+            Assert.AreEqual(initialShaftTopWorldY, tiledShaft.transform.position.y + tiledShaft.size.y * 0.5f, 0.05f,
+                "TiledShaftChain top anchor in ceiling must stay fixed while climbing.");
             Assert.Greater(player.transform.position.y, 11.5f, "Player must be carried smoothly to the top stop.");
             Assert.AreEqual(originalParent, player.transform.parent);
             Assert.IsTrue(topGate.IsOpen, "Reaching top must open linked RH03 Grate T.");
             Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag), "Reaching top must set global flag for GC03 B.");
 
-            // Wait past arrival pause, then slash CabinChain again to ride DOWN
-            yield return new WaitForSeconds(0.06f);
+            // Wait past arrival pause + lever returnDuration, verify cabin lever springs back to ~0 deg, then slash DOWN
+            yield return new WaitForSeconds(0.28f);
+            Assert.AreEqual(0f, cabinChain.CurrentArmAngle, 1.5f, "Cabin lever arm must return to neutral 0 deg on arrival.");
             Assert.AreEqual(BreakHitResult.Damaged, cabinChain.TryHit(new BreakHitInfo(
                 BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, cabinChain.transform.position, Vector2.right, player.gameObject)));
+            yield return new WaitForSeconds(0.12f);
+            Assert.Less(cabinChain.CurrentArmAngle, -20f, "Cabin lever arm must hold negative engaged angle while riding DOWN.");
 
             timeout = 3f;
             while (!lift.IsAtBottom && timeout > 0f)
@@ -455,14 +484,20 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsTrue(lift.IsAtBottom, "Lift must return to bottom stop.");
+            Assert.AreEqual(initialShaftHeight, tiledShaft.size.y, 0.05f, "TiledShaftChain must re-extend to full height at bottom.");
             Assert.Less(player.transform.position.y, 2.5f, "Player must be carried smoothly down to bottom stop.");
 
             // 2. Move player off cabin and test Top & Bottom CallChains
             player.rb.position = new Vector2(-12f, 1.3f);
             yield return new WaitForSeconds(0.06f);
+            Assert.AreEqual(BreakHitResult.Ignored, botCall.TryHit(new BreakHitInfo(
+                BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, botCall.transform.position, Vector2.right, player.gameObject)),
+                "Bottom CallChain must return Ignored when lift is already at bottom.");
 
             Assert.AreEqual(BreakHitResult.Damaged, topCall.TryHit(new BreakHitInfo(
                 BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, topCall.transform.position, Vector2.right, player.gameObject)));
+            yield return new WaitForSeconds(0.06f);
+            Assert.Less(topCall.CurrentArmAngle, -10f, "Top CallChain must swing arm toward hit direction.");
             timeout = 3f;
             while (!lift.IsAtTop && timeout > 0f)
             {
@@ -470,6 +505,8 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsTrue(lift.IsAtTop, "Top CallChain must summon lift to top.");
+            yield return new WaitForSeconds(0.40f);
+            Assert.AreEqual(0f, topCall.CurrentArmAngle, 1.5f, "CallChain arm must spring back to neutral 0 deg.");
 
             // 3. Persist Top state via PersistentBoolItem and verify fresh instance restores at Top
             EventBus.Publish(new SaveLevelStateRequestedEvent());
@@ -517,6 +554,7 @@ namespace Lumenfall.Tests.PlayMode
             SetField(lift, "easeDuration", 0.05f);
             SetField(lift, "startDelay", 0.01f);
             SetField(lift, "arrivalPauseDuration", 0.02f);
+            SetField(lift, "tiledShaftChainRenderer", null);
             SetField(lift, "shaftChainsParent", shaftParentGo.transform);
 
             GameObject pGo = TrackGo(Object.Instantiate(
@@ -686,6 +724,49 @@ namespace Lumenfall.Tests.PlayMode
             yield return null;
             Assert.IsFalse(hatchReloaded.IsOpen, "Reloaded startOpen hatch must stay sealed after trigger closed it.");
             Assert.IsTrue(hatchReloadedGo.GetComponent<Collider2D>().enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator PrismBeamTimedHazard_Prefab_TransitionsToFireAndPlaysImpactParticlesWithoutCrash()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
+            Assert.IsNotNull(prefab, "Missing PrismBeam_TimedHazard.prefab");
+
+            GameObject wall = TrackGo(new GameObject("TestLaserWall"));
+            wall.layer = LayerMask.NameToLayer("Ground");
+            wall.transform.position = new Vector3(-6f, 0f, 0f);
+            BoxCollider2D wallCol = wall.AddComponent<BoxCollider2D>();
+            wallCol.size = new Vector2(1f, 6f);
+
+            GameObject hazardGo = TrackGo(Object.Instantiate(prefab, Vector3.zero, Quaternion.identity));
+            PrismBeamEmitter emitter = hazardGo.GetComponent<PrismBeamEmitter>();
+            Assert.IsNotNull(emitter);
+
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.left,
+                1 << groundLayer,
+                0,
+                chargeSec: 0.10f,
+                fireSec: 0.30f,
+                cooldownSec: 0.20f,
+                phaseOffset: 0f);
+
+            float elapsed = 0f;
+            while (emitter.CurrentHazardPhase != PrismBeamEmitter.HazardPhase.Fire && elapsed < 1.0f)
+            {
+                elapsed += Time.fixedDeltaTime;
+                yield return new WaitForFixedUpdate();
+            }
+
+            Assert.AreEqual(PrismBeamEmitter.HazardPhase.Fire, emitter.CurrentHazardPhase, "PrismBeamEmitter must enter Fire phase.");
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            ParticleSystem impactPs = hazardGo.transform.Find("ImpactParticles")?.GetComponent<ParticleSystem>();
+            Assert.IsNotNull(impactPs);
+            Assert.IsTrue(impactPs.isPlaying, "ImpactParticles must play cleanly in Fire phase without crashing.");
         }
 
         [UnityTest]

@@ -4,18 +4,30 @@ public class LumenDouble_BladeArtState : EnemyState
 {
     private enum Phase { Charge, Start, Active, End, Recover }
 
+    private static readonly int EndingHash = Animator.StringToHash("ending");
+
     private readonly Boss_LumenDouble boss;
     private LumenDoubleBladeArt art = LumenDoubleBladeArt.DashSlash;
     private Phase phase;
     private float elapsed;
+    private float flashTimer;
+    private bool readyShown;
+    private bool hitboxActivated;
+    private bool hitboxDeactivated;
     private EnemyMeleeHitbox activeHitbox;
 
     private const float ChargeTime = 0.55f;
+    private const float ReadySwitchTime = 0.38f;
     private const float CycloneStartTime = 0.10f;
-    private const float ActiveTime = 0.28f;
+    private const float SunderHitboxDelay = 0.117f;
+    private const float SunderHitboxEnd = 0.300f;
+    private const float SunderTotalDuration = 0.40f;
+    private const float GaleRendHitboxEnd = 0.150f;
+    private const float GaleRendTotalDuration = 0.25f;
     private const float CycloneActiveTime = 0.55f;
-    private const float CycloneEndTime = 0.12f;
-    private const float RecoverTime = 0.24f;
+    private const float CycloneEndTime = 0.10f;
+    private const float RecoverTime = 0.16f;
+    private const float SharpFlashDuration = 0.1333f;
 
     public LumenDouble_BladeArtState(Boss_LumenDouble boss, StateMachine stateMachine, string animBoolName)
         : base(boss, stateMachine, animBoolName)
@@ -32,21 +44,24 @@ public class LumenDouble_BladeArtState : EnemyState
     {
         phase = Phase.Charge;
         elapsed = 0f;
+        flashTimer = 0f;
+        readyShown = false;
+        hitboxActivated = false;
+        hitboxDeactivated = false;
         boss.FaceTarget();
-        boss.SetAnimBoolSafe("nailArtCharge", true);
+        boss.SetExclusiveAnimBool("nailArtCharge");
         if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(true);
+        if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(false);
+        if (boss.BladeArtFlashObj != null) boss.BladeArtFlashObj.SetActive(false);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.bladeArtChargeCue);
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("nailArtCharge", false);
-        boss.SetAnimBoolSafe("dashSlash", false);
-        boss.SetAnimBoolSafe("greatSlash", false);
-        boss.SetAnimBoolSafe("cycloneStart", false);
-        boss.SetAnimBoolSafe("cycloneSlash", false);
-        boss.SetAnimBoolSafe("cycloneEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(false);
+        if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(false);
+        if (boss.BladeArtFlashObj != null) boss.BladeArtFlashObj.SetActive(false);
         if (boss.GaleRendVfxObj != null) boss.GaleRendVfxObj.SetActive(false);
         if (boss.SunderSlashVfxObj != null) boss.SunderSlashVfxObj.SetActive(false);
         if (boss.TempestWhirlVfxObj != null) boss.TempestWhirlVfxObj.SetActive(false);
@@ -61,8 +76,7 @@ public class LumenDouble_BladeArtState : EnemyState
 
         if (phase == Phase.Active && art == LumenDoubleBladeArt.DashSlash)
         {
-            float spd = boss.Profile != null ? boss.Profile.dashSpeed * 1.15f : 26f;
-            float vx = boss.facingDir * spd;
+            float vx = rb.linearVelocity.x * 0.75f;
             if (boss.UseArenaBounds && boss.ArenaBounds.IsResolved)
             {
                 if (boss.transform.position.x <= boss.ArenaBounds.MinX + 0.5f && vx < 0f) vx = 0f;
@@ -70,7 +84,7 @@ public class LumenDouble_BladeArtState : EnemyState
             }
             rb.linearVelocity = new Vector2(vx, 0f);
         }
-        else if (phase == Phase.Charge || phase == Phase.Start)
+        else if (phase == Phase.Charge || phase == Phase.Start || (phase == Phase.Active && art == LumenDoubleBladeArt.GreatSlash))
         {
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         }
@@ -78,50 +92,102 @@ public class LumenDouble_BladeArtState : EnemyState
 
     public override void Update()
     {
-        elapsed += Time.deltaTime;
+        float dt = Time.deltaTime;
+        elapsed += dt;
         base.Update();
 
-        if (phase == Phase.Charge && elapsed >= ChargeTime)
+        if (flashTimer > 0f)
         {
-            elapsed = 0f;
-            boss.SetAnimBoolSafe("nailArtCharge", false);
-            if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(false);
-            boss.FaceTarget();
-
-            if (art == LumenDoubleBladeArt.CycloneSlash)
+            flashTimer -= dt;
+            if (flashTimer <= 0f && boss.BladeArtFlashObj != null)
             {
-                phase = Phase.Start;
-                boss.SetAnimBoolSafe("cycloneStart", true);
+                boss.BladeArtFlashObj.SetActive(false);
             }
-            else
+        }
+
+        if (phase == Phase.Charge)
+        {
+            if (!readyShown && elapsed >= ReadySwitchTime)
             {
-                BeginActiveArt();
+                readyShown = true;
+                if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(false);
+                if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(true);
+            }
+
+            if (elapsed >= ChargeTime)
+            {
+                elapsed = 0f;
+                boss.SetAnimBoolSafe("nailArtCharge", false);
+                if (boss.NailArtChargeObj != null) boss.NailArtChargeObj.SetActive(false);
+                if (boss.BladeArtReadyObj != null) boss.BladeArtReadyObj.SetActive(false);
+                boss.FaceTarget();
+
+                if (art == LumenDoubleBladeArt.CycloneSlash)
+                {
+                    phase = Phase.Start;
+                    boss.SetExclusiveAnimBool("cycloneStart");
+                }
+                else
+                {
+                    BeginActiveArt();
+                }
             }
         }
         else if (phase == Phase.Start && elapsed >= CycloneStartTime)
         {
-            boss.SetAnimBoolSafe("cycloneStart", false);
             BeginActiveArt();
         }
         else if (phase == Phase.Active)
         {
-            float dur = art == LumenDoubleBladeArt.CycloneSlash ? CycloneActiveTime : ActiveTime;
-            if (elapsed >= dur)
+            if (art == LumenDoubleBladeArt.GreatSlash)
             {
-                elapsed = 0f;
-                activeHitbox?.Deactivate();
-                if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
-
-                if (art == LumenDoubleBladeArt.CycloneSlash)
+                if (!hitboxActivated && elapsed >= SunderHitboxDelay)
                 {
-                    phase = Phase.End;
-                    boss.SetAnimBoolSafe("cycloneSlash", false);
-                    boss.SetAnimBoolSafe("cycloneEnd", true);
-                    if (boss.TempestWhirlVfxObj != null) boss.TempestWhirlVfxObj.SetActive(false);
+                    hitboxActivated = true;
+                    float dmg = boss.Profile != null ? boss.Profile.bladeArtDamage : 1f;
+                    activeHitbox?.Activate(dmg);
                 }
-                else
+                if (hitboxActivated && !hitboxDeactivated && elapsed >= SunderHitboxEnd)
+                {
+                    hitboxDeactivated = true;
+                    activeHitbox?.Deactivate();
+                }
+                if (elapsed >= SunderTotalDuration)
                 {
                     phase = Phase.Recover;
+                    elapsed = 0f;
+                    activeHitbox?.Deactivate();
+                }
+            }
+            else if (art == LumenDoubleBladeArt.DashSlash)
+            {
+                if (hitboxActivated && !hitboxDeactivated && elapsed >= GaleRendHitboxEnd)
+                {
+                    hitboxDeactivated = true;
+                    activeHitbox?.Deactivate();
+                }
+                if (elapsed >= GaleRendTotalDuration)
+                {
+                    phase = Phase.Recover;
+                    elapsed = 0f;
+                    activeHitbox?.Deactivate();
+                    if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                }
+            }
+            else // CycloneSlash
+            {
+                if (elapsed >= CycloneActiveTime)
+                {
+                    elapsed = 0f;
+                    activeHitbox?.Deactivate();
+                    if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                    phase = Phase.End;
+                    boss.SetExclusiveAnimBool("cycloneEnd");
+                    if (boss.TempestWhirlVfxObj != null)
+                    {
+                        Animator twAnim = boss.TempestWhirlVfxObj.GetComponent<Animator>();
+                        if (twAnim != null) twAnim.SetBool(EndingHash, true);
+                    }
                 }
             }
         }
@@ -130,6 +196,7 @@ public class LumenDouble_BladeArtState : EnemyState
             phase = Phase.Recover;
             elapsed = 0f;
             boss.SetAnimBoolSafe("cycloneEnd", false);
+            if (boss.TempestWhirlVfxObj != null) boss.TempestWhirlVfxObj.SetActive(false);
         }
         else if (phase == Phase.Recover && elapsed >= RecoverTime)
         {
@@ -141,29 +208,56 @@ public class LumenDouble_BladeArtState : EnemyState
     {
         phase = Phase.Active;
         elapsed = 0f;
+        hitboxActivated = false;
+        hitboxDeactivated = false;
 
+        if (boss.BladeArtFlashObj != null)
+        {
+            flashTimer = SharpFlashDuration;
+            boss.BladeArtFlashObj.SetActive(true);
+            Animator fAnim = boss.BladeArtFlashObj.GetComponent<Animator>();
+            if (fAnim != null)
+            {
+                fAnim.Rebind();
+                fAnim.Play(0, 0, 0f);
+            }
+        }
+
+        float dmg = boss.Profile != null ? boss.Profile.bladeArtDamage : 1f;
         switch (art)
         {
             case LumenDoubleBladeArt.CycloneSlash:
-                boss.SetAnimBoolSafe("cycloneSlash", true);
+                boss.SetExclusiveAnimBool("cycloneSlash");
                 activeHitbox = boss.CycloneSlashHitbox;
-                if (boss.TempestWhirlVfxObj != null) boss.TempestWhirlVfxObj.SetActive(true);
+                hitboxActivated = true;
+                activeHitbox?.Activate(dmg);
+                if (boss.TempestWhirlVfxObj != null)
+                {
+                    boss.TempestWhirlVfxObj.SetActive(true);
+                    Animator twAnim = boss.TempestWhirlVfxObj.GetComponent<Animator>();
+                    if (twAnim != null)
+                    {
+                        twAnim.SetBool(EndingHash, false);
+                        twAnim.Play(0, 0, 0f);
+                    }
+                }
                 break;
             case LumenDoubleBladeArt.GreatSlash:
-                boss.SetAnimBoolSafe("greatSlash", true);
+                boss.SetExclusiveAnimBool("greatSlash");
                 activeHitbox = boss.GreatSlashHitbox;
                 if (boss.SunderSlashVfxObj != null) boss.SunderSlashVfxObj.SetActive(true);
                 break;
             case LumenDoubleBladeArt.DashSlash:
             default:
-                boss.SetAnimBoolSafe("dashSlash", true);
+                boss.SetExclusiveAnimBool("dashSlash");
                 activeHitbox = boss.DashSlashHitbox;
+                hitboxActivated = true;
+                activeHitbox?.Activate(dmg);
+                if (rb != null) rb.linearVelocity = new Vector2(boss.facingDir * 20f, 0f);
                 if (boss.GaleRendVfxObj != null) boss.GaleRendVfxObj.SetActive(true);
                 break;
         }
 
-        float dmg = boss.Profile != null ? boss.Profile.bladeArtDamage : 1f;
-        activeHitbox?.Activate(dmg);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.bladeArtReleaseCue);
     }
 }

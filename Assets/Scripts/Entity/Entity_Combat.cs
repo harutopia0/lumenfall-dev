@@ -356,8 +356,19 @@ public class Entity_Combat : MonoBehaviour
             if (target == null || !hitTargetsThisSwing.Add(target)) continue;
             if (!TryGetLivingDamageable(target, out IDamageable damageable)) continue;
 
+            if (damageable is Enemy_Health enemyHealth)
+            {
+                if (!enemyHealth.TakeDamageWithKnockback(damage, transform, ignoreEvasion: false, knockbackMagnitude: 1f))
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                damageable.TakeDamage(damage, transform);
+            }
+
             hitAny = true;
-            damageable.TakeDamage(damage, transform);
 
             if (damageable is Entity_Health targetHealth && targetHealth.IsDead)
             {
@@ -478,6 +489,7 @@ public class Entity_Combat : MonoBehaviour
     {
         damageable = target.GetComponent<IDamageable>();
         if (damageable == null) return false;
+        if (damageable is Enemy_Health enemyHealth && (enemyHealth.IsDead || enemyHealth.IsInvulnerable || enemyHealth.IsEvadingHit)) return false;
         if (damageable is Entity_Health health && health.IsDead) return false;
         return true;
     }

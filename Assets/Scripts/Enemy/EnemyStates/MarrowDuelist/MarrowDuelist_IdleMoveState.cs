@@ -36,6 +36,15 @@ public class MarrowDuelist_IdleMoveState : EnemyState
     public override void Update()
     {
         base.Update();
+        boss.TickRoarLock(Time.deltaTime);
+
+        if (boss.IsRoarLocked)
+        {
+            moveDir = 0;
+            boss.SetExclusiveAnimBool("idle");
+            boss.EnemyAudio?.SetMovementLoop(false);
+            return;
+        }
 
         if (boss.Target == null)
         {
@@ -101,6 +110,7 @@ public class MarrowDuelist_IdleMoveState : EnemyState
     {
         base.PhysicsUpdate();
         float vy = rb != null ? rb.linearVelocity.y : 0f;
-        boss.SetMovementVelocity(moveDir * boss.MoveSpeed, vy, allowFlip: false);
+        float vx = boss.IsRoarLocked ? 0f : moveDir * boss.MoveSpeed;
+        boss.SetMovementVelocity(vx, vy, allowFlip: false);
     }
 }

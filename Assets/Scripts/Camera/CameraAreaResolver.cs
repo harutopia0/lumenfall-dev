@@ -32,8 +32,7 @@ public class CameraAreaResolver : MonoBehaviour
         foreach (CameraLockArea area in areas)
         {
             if (area == null || !area.isActiveAndEnabled) continue;
-            if (target.position.x >= area.MinX && target.position.x <= area.MaxX &&
-                target.position.y >= area.MinY && target.position.y <= area.MaxY)
+            if (area.ContainsPoint(target.position))
             {
                 int tier = GetAreaPriority(area);
                 if (tier == 2)
@@ -93,8 +92,7 @@ public class CameraAreaResolver : MonoBehaviour
                 if (area == null || !area.gameObject.activeInHierarchy || !area.enabled) continue;
                 if (fallbackArea == null) fallbackArea = area;
 
-                if (position.x >= area.MinX && position.x <= area.MaxX &&
-                    position.y >= area.MinY && position.y <= area.MaxY)
+                if (area.ContainsPoint(position))
                 {
                     int tier = GetAreaPriority(area);
                     if (tier == 2)

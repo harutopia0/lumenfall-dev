@@ -27,7 +27,7 @@ public class LumenDouble_FocusState : EnemyState
         phase = Phase.Charging;
         elapsed = 0f;
         interrupted = false;
-        boss.SetAnimBoolSafe("focus", true);
+        boss.SetExclusiveAnimBool("focus");
         if (boss.FocusChargeObj != null) boss.FocusChargeObj.SetActive(true);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.focusCue);
         if (rb != null) rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
@@ -35,9 +35,7 @@ public class LumenDouble_FocusState : EnemyState
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("focus", false);
-        boss.SetAnimBoolSafe("focusGet", false);
-        boss.SetAnimBoolSafe("focusEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.FocusChargeObj != null) boss.FocusChargeObj.SetActive(false);
         base.Exit();
     }
@@ -55,8 +53,7 @@ public class LumenDouble_FocusState : EnemyState
         {
             phase = Phase.Complete;
             elapsed = 0f;
-            boss.SetAnimBoolSafe("focus", false);
-            boss.SetAnimBoolSafe("focusGet", true);
+            boss.SetExclusiveAnimBool("focusGet");
             if (boss.FocusChargeObj != null) boss.FocusChargeObj.SetActive(false);
 
             float healAmt = p != null ? p.focusHealAmount : 25f;
@@ -65,7 +62,7 @@ public class LumenDouble_FocusState : EnemyState
 
             if (p != null && p.focusBurstPrefab != null)
             {
-                boss.SpawnPooledVfx(p.focusBurstPrefab, boss.transform.position, false, -0.02f);
+                boss.SpawnDirectionalVfx(p.focusBurstPrefab, new Vector3(0f, 1.0f, -0.0001f));
             }
         }
         else if (phase == Phase.Complete && elapsed >= 0.30f)

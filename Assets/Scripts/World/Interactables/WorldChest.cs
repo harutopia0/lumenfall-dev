@@ -29,6 +29,13 @@ public class WorldChest : MonoBehaviour, IBreakable
     [SerializeField] private SoundCue openSoundCue;
     [SerializeField] private CameraShakeCue openShake = CameraShakeCue.Small;
 
+    [Header("Gizmos")]
+    [SerializeField] private bool showGizmos = true;
+
+#if UNITY_EDITOR
+    private static GUIStyle cachedGizmoLabelStyle;
+#endif
+
     private bool isOpened;
     private float popTimer;
     private float burstTimer;
@@ -219,5 +226,50 @@ public class WorldChest : MonoBehaviour, IBreakable
         {
             chestAnimator.Play(playOpenAnimation ? "Open" : "Opened", 0, 0f);
         }
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!showGizmos) return;
+        DrawChestGizmos(selected: false);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        if (!showGizmos) return;
+        DrawChestGizmos(selected: true);
+    }
+
+    private void DrawChestGizmos(bool selected)
+    {
+        Color baseColor = new Color(1f, 0.70f, 0.18f, 1f);
+        Color wireColor = new Color(baseColor.r, baseColor.g, baseColor.b, selected ? 1f : 0.9f);
+        Color fillColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.16f);
+
+        Collider2D col = chestCollider != null ? chestCollider : GetComponent<Collider2D>();
+        Vector3 center = TriggerGizmoDrawer.DrawTriggerGizmo(transform, col, wireColor, fillColor, selected, null, wireColor);
+
+#if UNITY_EDITOR
+        if (UnityEditor.SceneView.currentDrawingSceneView != null)
+        {
+            if (cachedGizmoLabelStyle == null)
+            {
+                cachedGizmoLabelStyle = new GUIStyle
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+            }
+
+            cachedGizmoLabelStyle.normal.textColor = wireColor;
+            string labelText = optionalContainedPickup != null
+                ? $"[CHEST] {gameObject.name}\n({lumenOrbCount} orbs + {optionalContainedPickup.name})"
+                : $"[CHEST] {gameObject.name}\n({lumenOrbCount} orbs)";
+            float halfHeight = col != null ? col.bounds.extents.y : 0.5f;
+            Vector3 labelPos = center + Vector3.up * (halfHeight + 0.55f);
+            UnityEditor.Handles.Label(labelPos, labelText, cachedGizmoLabelStyle);
+        }
+#endif
     }
 }

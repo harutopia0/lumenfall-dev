@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// 1:1 port of export_alt <c>WaveEffectControl.cs</c>:
-/// expands a ring sprite from <see cref="scaleMultiplier"/> to <c>5x</c> while fading alpha <c>1 -> 0</c>,
-/// then disables itself when <c>timer > 1</c>.
+/// 1:1 port of export_alt <c>WaveEffectControl.cs</c> with smooth framerate-independent Update deceleration:
+/// expands a ring sprite from <see cref="scaleMultiplier"/> to <c>5x</c> while fading alpha <c>1 -&gt; 0</c>,
+/// then disables itself when <c>timer &gt; 1</c>.
 /// </summary>
 public class WaveEffectControl : MonoBehaviour
 {
@@ -15,6 +15,7 @@ public class WaveEffectControl : MonoBehaviour
 
     private float accel;
     private float timer;
+    private Color tintColor = Color.white;
 
     private void Awake()
     {
@@ -29,8 +30,23 @@ public class WaveEffectControl : MonoBehaviour
 
         if (spriteRenderer != null)
         {
-            Color c = blackWave ? Color.black : Color.white;
+            Color c = blackWave ? Color.black : tintColor;
             c.a = 1f;
+            spriteRenderer.color = c;
+        }
+    }
+
+    /// <summary>
+    /// Sets the wave ring tint color (used for boss-themed Death Mask pickups).
+    /// </summary>
+    public void SetTintColor(Color tint)
+    {
+        tintColor = tint;
+        tintColor.a = 1f;
+        if (spriteRenderer != null && !blackWave)
+        {
+            Color c = tintColor;
+            c.a = Mathf.Clamp01(1f - timer);
             spriteRenderer.color = c;
         }
     }
@@ -50,6 +66,7 @@ public class WaveEffectControl : MonoBehaviour
     private void Update()
     {
         float dt = isRealtime ? Time.unscaledDeltaTime : Time.deltaTime;
+        accel = Mathf.Max(0.5f, accel * Mathf.Pow(0.95f, dt * 50f));
         timer += dt * accel;
 
         float s = (1f + timer * 4f) * scaleMultiplier;
@@ -57,7 +74,7 @@ public class WaveEffectControl : MonoBehaviour
 
         if (spriteRenderer != null)
         {
-            Color c = spriteRenderer.color;
+            Color c = blackWave ? Color.black : tintColor;
             c.a = Mathf.Clamp01(1f - timer);
             spriteRenderer.color = c;
         }
@@ -65,15 +82,6 @@ public class WaveEffectControl : MonoBehaviour
         if (timer > 1f)
         {
             gameObject.SetActive(false);
-        }
-    }
-
-    private void FixedUpdate()
-    {
-        accel *= 0.95f;
-        if (accel < 0.5f)
-        {
-            accel = 0.5f;
         }
     }
 }

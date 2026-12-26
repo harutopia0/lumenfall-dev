@@ -21,16 +21,14 @@ public class LumenDouble_SuperDashState : EnemyState
         elapsed = 0f;
         boss.FaceTarget();
         dashDir = boss.facingDir >= 0 ? 1 : -1;
-        boss.SetAnimBoolSafe("superDashCharge", true);
+        boss.SetExclusiveAnimBool("superDashCharge");
         if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(true);
         if (boss.Profile != null) boss.PlayCue(boss.Profile.superDashChargeCue);
     }
 
     public override void Exit()
     {
-        boss.SetAnimBoolSafe("superDashCharge", false);
-        boss.SetAnimBoolSafe("superDash", false);
-        boss.SetAnimBoolSafe("superDashEnd", false);
+        boss.ClearAllAnimBools();
         if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(false);
         if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(false);
         boss.SuperDashHitbox?.Deactivate();
@@ -65,8 +63,7 @@ public class LumenDouble_SuperDashState : EnemyState
         {
             phase = Phase.Dash;
             elapsed = 0f;
-            boss.SetAnimBoolSafe("superDashCharge", false);
-            boss.SetAnimBoolSafe("superDash", true);
+            boss.SetExclusiveAnimBool("superDash");
             if (boss.SuperDashChargeObj != null) boss.SuperDashChargeObj.SetActive(false);
             if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(true);
 
@@ -77,7 +74,7 @@ public class LumenDouble_SuperDashState : EnemyState
                 boss.PlayCue(p.superDashBurstCue);
                 if (p.superDashBurstPrefab != null)
                 {
-                    boss.SpawnPooledVfx(p.superDashBurstPrefab, boss.transform.position, true, -0.02f);
+                    boss.SpawnDirectionalVfx(p.superDashBurstPrefab, new Vector3(0f, 0f, -0.0005f));
                 }
             }
         }
@@ -91,11 +88,14 @@ public class LumenDouble_SuperDashState : EnemyState
             {
                 phase = Phase.End;
                 elapsed = 0f;
-                boss.SetAnimBoolSafe("superDash", false);
-                boss.SetAnimBoolSafe("superDashEnd", true);
+                boss.SetExclusiveAnimBool("superDashEnd");
                 if (boss.SuperDashTrailObj != null) boss.SuperDashTrailObj.SetActive(false);
                 boss.SuperDashHitbox?.Deactivate();
                 if (rb != null) rb.linearVelocity = Vector2.zero;
+                if (p != null && p.superDashTrailEndPrefab != null)
+                {
+                    boss.SpawnDirectionalVfx(p.superDashTrailEndPrefab, new Vector3(0f, 0f, -0.0001f));
+                }
             }
         }
         else if (phase == Phase.End && elapsed >= 0.25f)

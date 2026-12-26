@@ -64,16 +64,31 @@ public class LumenDoubleProfileSO : ScriptableObject
     public float focusChargeDuration = 1.15f;
     [Range(0.1f, 0.9f)] public float focusHpThresholdRatio = 0.6f;
 
+    [Header("Phase 2 Escalation")]
+    public bool enablePhase2 = false;
+    [Range(0.2f, 0.8f)] public float phase2HpThresholdRatio = 0.5f;
+    public float phase2DecisionSpeedMultiplier = 0.78f;
+    [Range(0f, 1f)] public float phase2ComboChance = 0.55f;
+
+    [Header("Death Mask Reward Visual")]
+    public Sprite deathMaskSprite;
+    public Vector2 deathMaskVisualOffset = Vector2.zero;
+    public Color deathMaskCoreColor = new Color(1f, 0.99f, 0.94f, 1f);
+    public Color deathMaskPrimaryColor = new Color(0.58f, 0.95f, 1f, 1f);
+    public Color deathMaskAccentColor = new Color(0.26f, 0.58f, 0.92f, 1f);
+
     [Header("Pooled VFX & Projectiles (Per-Skin)")]
     public GameObject fireballProjectilePrefab;
     public GameObject fireballMuzzlePrefab;
     public GameObject dashEffectPrefab;
+    public GameObject dashPuffPrefab;
     public GameObject shadowDashEffectPrefab;
     public GameObject diveShockwavePrefab;
     public GameObject diveMegaWavePrefab;
     public GameObject wailBurstPrefab;
     public GameObject focusBurstPrefab;
     public GameObject superDashBurstPrefab;
+    public GameObject superDashTrailEndPrefab;
 
     [Header("Audio Cues")]
     public SoundCue slashCue;

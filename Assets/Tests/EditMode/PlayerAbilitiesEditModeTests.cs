@@ -207,11 +207,15 @@ namespace Lumenfall.Tests.EditMode
                 }
             }
 
-            // Verify export_alt shockwave hitbox sizes
-            BoxCollider2D lv1WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").GetComponent<BoxCollider2D>();
-            Assert.AreEqual(16.0f, lv1WaveCol.size.x, 0.01f);
-            BoxCollider2D lv2WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").GetComponent<BoxCollider2D>();
-            Assert.AreEqual(20.25f, lv2WaveCol.size.x, 0.01f);
+            // Verify export_alt shockwave polygon hitbox widths
+            PolygonCollider2D lv1WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").GetComponent<PolygonCollider2D>();
+            Assert.IsNotNull(lv1WaveCol);
+            Vector2[] lv1Pts = lv1WaveCol.GetPath(0);
+            Assert.AreEqual(16.02f, lv1Pts.Max(p => p.x) - lv1Pts.Min(p => p.x), 0.05f);
+            PolygonCollider2D lv2WaveCol = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").GetComponent<PolygonCollider2D>();
+            Assert.IsNotNull(lv2WaveCol);
+            Vector2[] lv2Pts = lv2WaveCol.GetPath(0);
+            Assert.AreEqual(20.24f, lv2Pts.Max(p => p.x) - lv2Pts.Min(p => p.x), 0.05f);
 
             // Verify export_alt blend mode shaders on Spell VFX
             Assert.AreEqual("Lumenfall/Sprite-Unlit-Screen", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").transform.Find("Blast_VFX").GetComponent<SpriteRenderer>().sharedMaterial.shader.name);
@@ -452,7 +456,7 @@ namespace Lumenfall.Tests.EditMode
 
             Assert.AreEqual(-0.58f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Starfall_Shockwave.prefab").transform.Find("Blast_VFX").localPosition.y, 0.001f);
             Assert.AreEqual(-0.80f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab").transform.Find("Blast_VFX").localPosition.y, 0.001f);
-            Assert.AreEqual(-4.27f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab").transform.Find("Pillar_VFX").localPosition.y, 0.001f);
+            Assert.AreEqual(7.6f, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab").transform.Find("Pillar_VFX").localPosition.y, 0.001f);
 
             ParticleSystem umbralPs = soVfx.FindProperty("umbralVeilParticles").objectReferenceValue as ParticleSystem;
             Assert.IsNotNull(umbralPs, "Player_VFX.umbralVeilParticles must be assigned.");
@@ -475,9 +479,9 @@ namespace Lumenfall.Tests.EditMode
         [Test]
         public void ParityFix4_FullExportAltOffsetScaleHitboxAndTimingParity()
         {
-            // 1. Cataclysm_MegaWave Pillar_VFX matches export_alt Q Pillar (-0.14, -4.27)
+            // 1. Cataclysm_MegaWave Pillar_VFX aligned to keep bottom above floor (-0.55u from feet)
             GameObject megaWave = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_MegaWave.prefab");
-            Assert.AreEqual(new Vector3(-0.14f, -4.27f, -0.0005f), megaWave.transform.Find("Pillar_VFX").localPosition);
+            Assert.AreEqual(new Vector3(-0.14f, 7.6f, -0.0005f), megaWave.transform.Find("Pillar_VFX").localPosition);
 
             // 2. Cataclysm_Shockwave: no Shade_VFX, Blast_VFX scale (2.88, 3.29), 008-quake-blast clip, delayed hitbox
             GameObject catWave = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Cataclysm_Shockwave.prefab");

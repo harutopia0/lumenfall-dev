@@ -41,6 +41,13 @@ public class BoneLift : MonoBehaviour
     [SerializeField] private Transform shaftChainsParent;
     [SerializeField] private float shaftChainAttachOffsetY = 7.5f;
 
+    [Header("Built-in Tiled Shaft Chain")]
+    [SerializeField] private SpriteRenderer tiledShaftChainRenderer;
+    [SerializeField] private float shaftChainAttachLocalY = 9.55f;
+    [SerializeField] private float shaftChainCeilingOffsetY = 14f;
+    [SerializeField] private float shaftChainWidth = 0.65625f;
+    [SerializeField] private float shaftChainLocalZ = 0.0013f;
+
     [Header("Unlock Gates on Reaching Top")]
     [SerializeField] private ShortcutGate[] linkedGatesOnReachTop;
     [Tooltip("Optional global flag set when the cabin reaches the top (e.g. rh03_gc03_lift_grate).")]
@@ -80,6 +87,7 @@ public class BoneLift : MonoBehaviour
     private bool chainsMoveWithCabin;
 
     public bool IsMoving => isMoving || isWaitingStartDelay;
+    public bool MovingToTop => movingToTop;
     public bool IsAtTop => isAtTop;
     public bool IsAtBottom => !isAtTop;
     public bool HasPassenger => DetectPassenger() != null;
@@ -89,6 +97,10 @@ public class BoneLift : MonoBehaviour
     public float CallSpeed => callSpeed;
     public string OnReachTopGlobalFlagKey => onReachTopGlobalFlagKey;
     public string LiftStateGlobalFlagKey => liftStateGlobalFlagKey;
+    public SpriteRenderer TiledShaftChainRenderer => tiledShaftChainRenderer;
+
+    public event System.Action<bool> OnMoveStarted;
+    public event System.Action<bool> OnArrived;
 
     private void Awake()
     {
@@ -274,7 +286,9 @@ public class BoneLift : MonoBehaviour
             rb.position = new Vector2(fixedX, targetY);
         }
         transform.position = new Vector3(fixedX, targetY, transform.position.z);
+        lastShaftChainY = float.NaN;
         UpdateShaftChains(targetY);
+        OnArrived?.Invoke(isAtTop);
     }
 
     private void BeginMove(bool toTop)
@@ -293,6 +307,8 @@ public class BoneLift : MonoBehaviour
         {
             EventBus.Publish(new CameraShakeEvent(activateShake));
         }
+
+        OnMoveStarted?.Invoke(movingToTop);
 
         if (startDelay > 0.001f)
         {
@@ -359,6 +375,7 @@ public class BoneLift : MonoBehaviour
             SceneData.Instance.SetGlobalBool(liftStateGlobalFlagKey, isAtTop);
         }
         UpdateShaftChains(targetY);
+        OnArrived?.Invoke(isAtTop);
 
         if (isAtTop)
         {
@@ -520,6 +537,21 @@ public class BoneLift : MonoBehaviour
         chainsMoveWithCabin = false;
         if (shaftChainsParent == null) return;
 
+        // When the built-in continuous Tiled shaft chain is active, hide any legacy scene-placed chain links
+        // so they never double-render or pop in/out while the scene is cleaned up.
+        if (tiledShaftChainRenderer != null)
+        {
+            for (int i = 0; i < shaftChainsParent.childCount; i++)
+            {
+                Transform child = shaftChainsParent.GetChild(i);
+                if (child != null)
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
+            return;
+        }
+
         chainsMoveWithCabin = shaftChainsParent.IsChildOf(transform);
 
         for (int i = 0; i < shaftChainsParent.childCount; i++)
@@ -536,8 +568,23 @@ public class BoneLift : MonoBehaviour
 
     private void UpdateShaftChains(float currentY)
     {
-        if (shaftChains.Count == 0 || Mathf.Approximately(currentY, lastShaftChainY)) return;
+        if (Mathf.Approximately(currentY, lastShaftChainY)) return;
         lastShaftChainY = currentY;
+
+        if (tiledShaftChainRenderer != null)
+        {
+            float hookWorldY = currentY + shaftChainAttachLocalY;
+            float ceilingWorldY = topStopY + shaftChainCeilingOffsetY;
+            float height = Mathf.Max(0f, ceilingWorldY - hookWorldY);
+            tiledShaftChainRenderer.enabled = height > 0.01f;
+            tiledShaftChainRenderer.size = new Vector2(shaftChainWidth, height);
+            tiledShaftChainRenderer.transform.localPosition = new Vector3(
+                0f,
+                shaftChainAttachLocalY + height * 0.5f,
+                shaftChainLocalZ);
+        }
+
+        if (shaftChains.Count == 0) return;
 
         if (chainsMoveWithCabin)
         {

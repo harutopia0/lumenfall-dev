@@ -244,16 +244,45 @@ namespace Lumenfall.Tests.EditMode
             SpriteRenderer cabinLeverSr = cabinChainTr.Find("ChainVisual")?.GetComponent<SpriteRenderer>();
             Assert.IsNotNull(cabinLeverSr);
             Assert.IsNotNull(cabinLeverSr.sprite);
-            Assert.IsTrue(cabinLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Cabin lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("BoneLift_Lever_Base", cabinLeverSr.sprite.name, "Cabin lever base must use BoneLift_Lever_Base sprite.");
             Assert.AreEqual("Gameplay", cabinLeverSr.sortingLayerName);
             Assert.AreEqual(0, cabinLeverSr.sortingOrder);
+
+            Transform cabinArmTr = cabinChainTr.Find("LeverArmPivot");
+            Assert.IsNotNull(cabinArmTr, "CabinChain must have LeverArmPivot child.");
+            Assert.Greater(cabinArmTr.localPosition.z, cabinLeverSr.transform.localPosition.z, "LeverArmPivot must tuck behind base rim via Z.");
+            SpriteRenderer cabinArmSr = cabinArmTr.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(cabinArmSr);
+            Assert.AreEqual("BoneLift_Lever_Arm", cabinArmSr.sprite.name);
+            Assert.AreEqual("Gameplay", cabinArmSr.sortingLayerName);
+            Assert.AreEqual(0, cabinArmSr.sortingOrder);
+            Assert.AreEqual(cabinArmTr, cabinChain.LeverArmPivot);
+
+            SpriteRenderer shaftChainSr = liftPrefab.transform.Find("Visual/ShaftChainTiled")?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(shaftChainSr, "BoneLift.prefab must have Visual/ShaftChainTiled.");
+            Assert.AreEqual(SpriteDrawMode.Tiled, shaftChainSr.drawMode);
+            Assert.AreEqual(SpriteTileMode.Continuous, shaftChainSr.tileMode);
+            Assert.AreEqual("RH_Hang_Censer_01_ChainRepeat", shaftChainSr.sprite.name);
+            Assert.AreEqual("Gameplay", shaftChainSr.sortingLayerName);
+            Assert.AreEqual(0, shaftChainSr.sortingOrder);
+            Assert.AreEqual(shaftChainSr, lift.TiledShaftChainRenderer);
 
             SpriteRenderer callLeverSr = callChainPrefab.transform.Find("Visual")?.GetComponent<SpriteRenderer>();
             Assert.IsNotNull(callLeverSr);
             Assert.IsNotNull(callLeverSr.sprite);
-            Assert.IsTrue(callLeverSr.sprite.name.StartsWith("BoneLift_Lever"), "Call lever must use BoneLift_Lever sprite.");
+            Assert.AreEqual("BoneLift_Lever_Base", callLeverSr.sprite.name, "Call lever base must use BoneLift_Lever_Base sprite.");
             Assert.AreEqual("Gameplay", callLeverSr.sortingLayerName);
             Assert.AreEqual(0, callLeverSr.sortingOrder);
+
+            Transform callArmTr = callChainPrefab.transform.Find("LeverArmPivot");
+            Assert.IsNotNull(callArmTr, "BoneLift_CallChain.prefab must have LeverArmPivot child.");
+            Assert.Greater(callArmTr.localPosition.z, callLeverSr.transform.localPosition.z, "Call LeverArmPivot must tuck behind base rim via Z.");
+            SpriteRenderer callArmSr = callArmTr.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(callArmSr);
+            Assert.AreEqual("BoneLift_Lever_Arm", callArmSr.sprite.name);
+            Assert.AreEqual("Gameplay", callArmSr.sortingLayerName);
+            Assert.AreEqual(0, callArmSr.sortingOrder);
+            Assert.AreEqual(callArmTr, callChainPrefab.GetComponent<BoneLiftChain>().LeverArmPivot);
         }
 
         [Test]
@@ -503,6 +532,77 @@ namespace Lumenfall.Tests.EditMode
                 }
             }
             Assert.IsTrue(hasDirect, $"Player.controller missing direct transition {fromState} -> {toState}");
+        }
+
+        [Test]
+        public void AllPrefabs_ParticleSystems_UseUnity6SerializedVersion8()
+        {
+            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs" });
+            Assert.Greater(prefabGuids.Length, 0);
+
+            var legacyPattern = new System.Text.RegularExpressions.Regex(
+                @"--- !u!198 &\d+\s*\nParticleSystem:[\s\S]*?serializedVersion:\s*(\d+)");
+
+            foreach (string guid in prefabGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string yaml = System.IO.File.ReadAllText(path);
+                foreach (System.Text.RegularExpressions.Match m in legacyPattern.Matches(yaml))
+                {
+                    Assert.AreEqual("8", m.Groups[1].Value,
+                        $"{path} contains legacy ParticleSystem serializedVersion {m.Groups[1].Value} (must be 8 for Unity 6).");
+                }
+            }
+        }
+
+        [Test]
+        public void WorldPromptMarkers_OnPickupsAndEchoBosses_SerializeExpectedEditModeLabels()
+        {
+            AssertPromptText("Assets/Prefabs/World/Interactables/AbilityPickup_Pedestal.prefab", "INSPECT");
+            AssertPromptText("Assets/Prefabs/World/Interactables/MaxMaskPickup_DeathMask.prefab", "INSPECT");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoDash.prefab", "CHALLENGE");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoGreat.prefab", "CHALLENGE");
+            AssertPromptText("Assets/Prefabs/Enemies/Boss_LumenDouble_EchoCyclone.prefab", "CHALLENGE");
+        }
+
+        [Test]
+        public void DiveMegaWavePrefabs_DoNotProtrudeDeepBelowFloor()
+        {
+            string[] paths =
+            {
+                "Assets/Prefabs/Cataclysm_MegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/GoldenKnight/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/LittleRadiance/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/PrayingRabbit/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/WindElfWendy/DiveMegaWave.prefab",
+                "Assets/Prefabs/VFX/LumenDouble/ZSmallBriquette/DiveMegaWave.prefab",
+            };
+
+            foreach (string path in paths)
+            {
+                GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(go, $"Missing {path}");
+                Transform pillar = go.transform.Find("Pillar_VFX");
+                Transform mega = go.transform.Find("Mega_VFX");
+                Assert.IsNotNull(pillar, $"{path} missing Pillar_VFX");
+                Assert.IsNotNull(mega, $"{path} missing Mega_VFX");
+                Assert.GreaterOrEqual(pillar.localPosition.y, 7.0f, $"{path} Pillar_VFX must not protrude deep below floor.");
+                Assert.GreaterOrEqual(mega.localPosition.y, 0.5f, $"{path} Mega_VFX must not protrude deep below floor.");
+            }
+        }
+
+        private static void AssertPromptText(string prefabPath, string expected)
+        {
+            GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            Assert.IsNotNull(go, $"Missing {prefabPath}");
+            PromptMarker pm = go.GetComponentInChildren<PromptMarker>(true);
+            Assert.IsNotNull(pm, $"{prefabPath} missing PromptMarker");
+            SerializedObject soPm = new SerializedObject(pm);
+            Object actionLabelObj = soPm.FindProperty("actionLabelText").objectReferenceValue;
+            Assert.IsNotNull(actionLabelObj, $"{prefabPath} PromptMarker missing actionLabelText");
+            SerializedObject soTmp = new SerializedObject(actionLabelObj);
+            Assert.AreEqual(expected, soTmp.FindProperty("m_text").stringValue,
+                $"{prefabPath} must serialize '{expected}' in EditMode (not 'REST').");
         }
     }
 }

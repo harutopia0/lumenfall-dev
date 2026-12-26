@@ -355,7 +355,7 @@ public class Player_AbilityAcquireState : PlayerState
 
         PoolManager.Instance.Prewarm(orbPrefab, totalOrbs + 8);
 
-        Vector3 origin = player.transform.position;
+        Vector3 origin = (pickupOrigin.sqrMagnitude > 0.0001f) ? pickupOrigin : player.transform.position;
         Color tint = displayData.orbTintColor.a > 0.01f ? displayData.orbTintColor : Color.white;
 
         for (int i = 0; i < totalOrbs; i++)

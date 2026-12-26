@@ -15,7 +15,6 @@ public class RestBench : MonoBehaviour
     [Header("Optional Prompt UI")]
     [SerializeField] private PromptMarker promptMarker;
     [SerializeField] private string promptActionText = "REST";
-    [SerializeField] private string promptKeyText = "";
     [SerializeField] private GameObject promptObject;
 
     [Header("Visuals, VFX & Audio (export_alt bench_control)")]
@@ -41,6 +40,16 @@ public class RestBench : MonoBehaviour
     public bool CanSitNow => reSitCooldownTimer <= 0f;
     public bool IsLit => litVisualObject != null && litVisualObject.activeSelf;
 
+    private void OnValidate()
+    {
+#if UNITY_EDITOR
+        if (promptMarker != null)
+        {
+            promptMarker.SetActionLabel(promptActionText);
+        }
+#endif
+    }
+
     private void Start()
     {
         if (restBurstParticles != null)
@@ -55,7 +64,6 @@ public class RestBench : MonoBehaviour
         if (promptMarker != null)
         {
             promptMarker.SetActionLabel(promptActionText);
-            promptMarker.SetKeyLabel(promptKeyText);
             promptMarker.HideImmediate();
         }
 
@@ -83,7 +91,6 @@ public class RestBench : MonoBehaviour
             if (visible)
             {
                 promptMarker.SetActionLabel(promptActionText);
-                promptMarker.SetKeyLabel(promptKeyText);
                 promptMarker.Show();
             }
             else
