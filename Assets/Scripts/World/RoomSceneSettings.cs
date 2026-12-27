@@ -25,6 +25,10 @@ public class RoomSceneSettings : MonoBehaviour
     public AudioMixerSnapshot musicSnapshot;
     public float snapshotTransitionTime = 0.5f;
 
+    [Header("Optional Room BGM / Ambient Overrides")]
+    public AudioClip overrideBgmClip;
+    public AudioClip overrideAmbientClip;
+
     private void OnEnable()
     {
         EventBus.Subscribe<RoomFinishedEnteringEvent>(OnRoomFinishedEntering);

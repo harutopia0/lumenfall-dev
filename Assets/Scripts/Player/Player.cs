@@ -172,6 +172,114 @@ public class Player : Entity
     public float ActiveLiftVelocityY { get; private set; }
     public void SetActiveLift(BoneLift lift, float velocityY) { ActiveLift = lift; ActiveLiftVelocityY = velocityY; }
     public void ClearActiveLift(BoneLift lift) { if (ActiveLift == lift) { ActiveLift = null; ActiveLiftVelocityY = 0f; } }
+
+    /// <summary>
+    /// Parents or unparents the player on moving platforms matching <c>export_alt</c> <c>HeroController.SetHeroParent</c>.
+    /// Restores <see cref="RigidbodyInterpolation2D.Interpolate"/> and <c>DontDestroyOnLoad</c> when detached.
+    /// </summary>
+    public void SetHeroParent(Transform newParent)
+    {
+        if (newParent != null && gameObject.scene.name == "DontDestroyOnLoad")
+        {
+            persistOnDetach = true;
+        }
+        if (transform.parent == newParent) return;
+
+        transform.SetParent(newParent, true);
+
+        if (newParent == null)
+        {
+            if (rb != null)
+            {
+                rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+            }
+
+            if (persistOnDetach && Application.isPlaying && gameObject.scene.name != "DontDestroyOnLoad")
+            {
+                DontDestroyOnLoad(gameObject);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cleanly detaches the player from any moving platform or lift before jumping, dying, or changing scenes.
+    /// </summary>
+    public void DetachFromPlatform()
+    {
+        if (transform.parent != null)
+        {
+            HeroPlatformStick stick = transform.parent.GetComponent<HeroPlatformStick>();
+            if (stick != null)
+            {
+                stick.Detach(this);
+                return;
+            }
+
+            SetHeroParent(null);
+        }
+
+        if (ActiveLift != null)
+        {
+            ClearActiveLift(ActiveLift);
+        }
+    }
+
+    /// <summary>
+    /// Casts 3 downward rays across the full collider width (min.x, center.x, max.x) matching
+    /// <c>export_alt</c> <c>HeroController.CheckTouchingGround()</c> so standing on edges or lifts stays reliable.
+    /// </summary>
+    protected override RaycastHit2D CastGround(float distance)
+    {
+        if (mainCollider == null || !mainCollider.enabled)
+        {
+            return base.CastGround(distance);
+        }
+
+        Vector2 rbBase = rb != null ? rb.position : (Vector2)transform.position;
+        Vector3 lossy = transform.lossyScale;
+        float scaleX = Mathf.Abs(lossy.x);
+        float scaleY = Mathf.Abs(lossy.y);
+
+        Vector2 localOffset = Vector2.zero;
+        Vector2 localSize = Vector2.one;
+        if (mainCollider is CapsuleCollider2D capsule)
+        {
+            localOffset = capsule.offset;
+            localSize = capsule.size;
+        }
+        else if (mainCollider is BoxCollider2D box)
+        {
+            localOffset = box.offset;
+            localSize = box.size;
+        }
+        else
+        {
+            return base.CastGround(distance);
+        }
+
+        Vector2 center = rbBase + new Vector2(localOffset.x * lossy.x, localOffset.y * scaleY);
+        float halfWidth = localSize.x * 0.5f * scaleX;
+        float halfHeight = localSize.y * 0.5f * scaleY;
+
+        float extraMargin = Mathf.Max(0.055f, distance - GetColliderFeetOffset());
+        float rayDist = halfHeight + extraMargin;
+        float inset = Mathf.Min(0.06f, halfWidth * 0.25f);
+
+        ContactFilter2D filter = CreateSolidSensorFilter(whatIsGround);
+
+        Vector2 originCenter = center;
+        Vector2 originLeft = new Vector2(center.x - halfWidth + inset, center.y);
+        Vector2 originRight = new Vector2(center.x + halfWidth - inset, center.y);
+
+        if (Physics2D.Raycast(originCenter, Vector2.down, filter, playerGroundCastBuffer, rayDist) > 0)
+            return playerGroundCastBuffer[0];
+        if (Physics2D.Raycast(originLeft, Vector2.down, filter, playerGroundCastBuffer, rayDist) > 0)
+            return playerGroundCastBuffer[0];
+        if (Physics2D.Raycast(originRight, Vector2.down, filter, playerGroundCastBuffer, rayDist) > 0)
+            return playerGroundCastBuffer[0];
+
+        return default;
+    }
     public Player_BladeSlashController bladeSlash { get; private set; }
     public bool IsInputIgnored { get; private set; }
     public bool IsEnteringFromTransition { get; set; }
@@ -522,6 +630,8 @@ public class Player : Entity
 
     private Collider2D mainCollider;
     private readonly Collider2D[] hardLandCheckBuffer = new Collider2D[4];
+    private readonly RaycastHit2D[] playerGroundCastBuffer = new RaycastHit2D[1];
+    private bool persistOnDetach;
     private bool isFallRumbleActive;
     private float pogoBounceTimer;
     private float pogoBounceSpeed;
@@ -670,6 +780,8 @@ public class Player : Entity
         bladeArts = GetComponent<Player_BladeArts>();
         mainCollider = GetComponent<Collider2D>();
         defaultGravityScale = rb.gravityScale;
+        persistOnDetach = gameObject.scene.name == "DontDestroyOnLoad" ||
+                          string.Equals(gameObject.scene.name, SceneNames.PersistentCore, System.StringComparison.OrdinalIgnoreCase);
 
         InitializeStates();
     }
@@ -1091,6 +1203,7 @@ public class Player : Entity
     /// </summary>
     public void LeaveScene(GatePosition leaveDirection)
     {
+        DetachFromPlatform();
         if (stateMachine == null || sceneTransitionState == null) return;
 
         EntityState previousState = stateMachine.currentState;
@@ -1265,6 +1378,7 @@ public class Player : Entity
     /// </summary>
     public void ResetSessionState()
     {
+        DetachFromPlatform();
         IsEnteringFromTransition = false;
         SetInputIgnored(false);
         ExitedAstralSurging = false;
@@ -1356,6 +1470,7 @@ public class Player : Entity
     /// </summary>
     public override void EntityDeath()
     {
+        DetachFromPlatform();
         base.EntityDeath();
         EventBus.Publish(new PlayerDeathEvent(transform.position));
         stateMachine.ChangeState(deadState);
@@ -1385,6 +1500,7 @@ public class Player : Entity
     public void TriggerSpikeHazard(Vector3 respawnPosition, int damage = 1)
     {
         if (!CanTriggerSpikeHazard()) return;
+        DetachFromPlatform();
 
         if (!health.ApplyHazardDamage(damage))
         {

@@ -76,10 +76,18 @@ public class Player_Audio : MonoBehaviour
     [Header("World Interaction Cues")]
     [SerializeField] private SoundCue benchRestCue;
 
+    [Header("Low Health Heartbeat")]
+    [SerializeField] private SoundCue lowHealthHeartbeatCue;
+    [SerializeField] private float lowHealthHeartbeatInterval = 1.15f;
+
     private Player_Health playerHealth;
     private bool fallingLoopActive;
     private float fallingFadeTimer;
     private bool wasReadyForMend;
+    private bool isLowHealthActive;
+    private float heartbeatTimer;
+
+    public bool IsLowHealthHeartbeatActive => isLowHealthActive;
 
     private void Awake()
     {
@@ -91,6 +99,7 @@ public class Player_Audio : MonoBehaviour
         EventBus.Subscribe<TerrainThunkEvent>(HandleTerrainThunk);
         EventBus.Subscribe<NailParryEvent>(HandleNailParry);
         EventBus.Subscribe<PlayerDeathEvent>(HandlePlayerDeath);
+        EventBus.Subscribe<PlayerHealthChangedEvent>(HandlePlayerHealthChanged);
         EventBus.Subscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
         if (playerHealth != null)
         {
@@ -104,7 +113,9 @@ public class Player_Audio : MonoBehaviour
         EventBus.Unsubscribe<TerrainThunkEvent>(HandleTerrainThunk);
         EventBus.Unsubscribe<NailParryEvent>(HandleNailParry);
         EventBus.Unsubscribe<PlayerDeathEvent>(HandlePlayerDeath);
+        EventBus.Unsubscribe<PlayerHealthChangedEvent>(HandlePlayerHealthChanged);
         EventBus.Unsubscribe<PlayerLumenChangedEvent>(HandleLumenChanged);
+        isLowHealthActive = false;
         if (playerHealth != null)
         {
             playerHealth.OnDamaged -= HandleDamaged;
@@ -113,13 +124,21 @@ public class Player_Audio : MonoBehaviour
 
     private void Update()
     {
-        if (!fallingLoopActive || fallingLoopSource == null) return;
-
-        if (fallingFadeTimer < fallingFadeDuration)
+        if (fallingLoopActive && fallingLoopSource != null && fallingFadeTimer < fallingFadeDuration)
         {
             fallingFadeTimer += Time.deltaTime;
             float t = fallingFadeDuration > 0f ? Mathf.Clamp01(fallingFadeTimer / fallingFadeDuration) : 1f;
             fallingLoopSource.volume = fallingTargetVolume * t;
+        }
+
+        if (isLowHealthActive && Time.timeScale > 0f)
+        {
+            heartbeatTimer -= Time.deltaTime;
+            if (heartbeatTimer <= 0f)
+            {
+                Play2D(lowHealthHeartbeatCue);
+                heartbeatTimer = Mathf.Max(0.25f, lowHealthHeartbeatInterval);
+            }
         }
     }
 
@@ -210,10 +229,21 @@ public class Player_Audio : MonoBehaviour
 
     private void HandlePlayerDeath(PlayerDeathEvent _)
     {
+        isLowHealthActive = false;
         StopAllLoops();
         Play2D(deathCue);
         Play2D(deathTailCue);
         Play2D(hurtCue);
+    }
+
+    private void HandlePlayerHealthChanged(PlayerHealthChangedEvent evt)
+    {
+        bool shouldBeActive = evt.CurrentHealth == 1;
+        if (shouldBeActive && !isLowHealthActive)
+        {
+            heartbeatTimer = 0f;
+        }
+        isLowHealthActive = shouldBeActive;
     }
 
     private void HandleLumenChanged(PlayerLumenChangedEvent evt)

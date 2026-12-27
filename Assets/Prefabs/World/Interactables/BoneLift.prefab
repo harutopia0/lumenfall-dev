@@ -773,6 +773,7 @@ GameObject:
   - component: {fileID: 9194658667008352593}
   - component: {fileID: 7304001313249267957}
   - component: {fileID: 3744363216698944711}
+  - component: {fileID: 5437240298444713030}
   m_Layer: 6
   m_Name: BoneLift
   m_TagString: Untagged
@@ -807,7 +808,7 @@ Rigidbody2D:
   m_GameObject: {fileID: 2042905063996870412}
   m_BodyType: 1
   m_Simulated: 1
-  m_UseFullKinematicContacts: 1
+  m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
   m_Mass: 1
   m_LinearDamping: 0
@@ -820,10 +821,10 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 1
+  m_Interpolate: 0
   m_SleepingMode: 1
-  m_CollisionDetection: 1
-  m_Constraints: 0
+  m_CollisionDetection: 0
+  m_Constraints: 4
 --- !u!61 &2516199646471863477
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -1049,6 +1050,18 @@ MonoBehaviour:
     cooldown: 0.05
   activateShake: 1
   arriveShake: 1
+--- !u!114 &5437240298444713030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2042905063996870412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89ad1424c1626094bb89791eb09be552, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lumenfall::HeroPlatformStick
 --- !u!1 &4507334463933937699
 GameObject:
   m_ObjectHideFlags: 0

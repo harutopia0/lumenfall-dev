@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class Player_LumenMendEndState : Player_LumenMendState
 {
-    private const float MaxDuration = 0.40f;
+    private const float MaxDuration = 0.25f;
 
     public Player_LumenMendEndState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)

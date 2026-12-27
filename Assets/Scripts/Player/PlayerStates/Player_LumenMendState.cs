@@ -7,6 +7,9 @@ using UnityEngine;
 public abstract class Player_LumenMendState : PlayerState
 {
     protected const float MEND_STARTUP_DURATION = 0.25f;
+    protected const float MEND_ACTIVE_DRAIN_DURATION = 33f * 0.027f; // export_alt Time Per MP Drain UnCH (0.027s/MP)
+    protected const float MEND_HEAL_BEAT_DURATION = 0.20f;
+    protected const float MEND_GET_ONCE_DURATION = 5f / 21.73913f; // Focus Get Once 5f @ 21.739fps (0.23s)
     protected const float FIRST_REACTION_GRACE_DURATION = 0.20f;
     protected const float REACTION_GRACE_DURATION = 0.45f;
     protected const float MEND_GET_LOOP_DURATION = 10f / 12f;
@@ -89,6 +92,9 @@ public abstract class Player_LumenMendState : PlayerState
     /// Gets the remaining SOUL cost unpaid for the currently active Focus drain cycle.
     /// </summary>
     protected int RemainingDrainCost => Mathf.Max(0, targetDrainCost - drainedLumen);
+
+    protected float DrainElapsed => drainElapsed;
+    protected bool IsLumenDrainComplete => drainElapsed >= drainDuration && (player.lumen == null || drainedLumen >= targetDrainCost);
 
     public override void Exit()
     {

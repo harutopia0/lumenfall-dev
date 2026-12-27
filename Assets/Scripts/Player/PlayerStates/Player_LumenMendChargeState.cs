@@ -15,7 +15,7 @@ public class Player_LumenMendChargeState : Player_LumenMendState
     public override void Enter()
     {
         base.Enter();
-        BeginLumenDrain(player.lumenMendChargeTime, MEND_STARTUP_DURATION, FIRST_REACTION_GRACE_DURATION);
+        BeginLumenDrain(MEND_STARTUP_DURATION + MEND_ACTIVE_DRAIN_DURATION, MEND_STARTUP_DURATION, FIRST_REACTION_GRACE_DURATION);
         player.playerVfx.SetLumenMendCharging(true);
         player.playerAudio?.SetLumenMendChargingLoop(true);
     }
@@ -39,7 +39,7 @@ public class Player_LumenMendChargeState : Player_LumenMendState
             return;
         }
 
-        if (triggerCalled)
+        if (IsLumenDrainComplete)
         {
             if (CompleteLumenDrain())
             {
@@ -48,7 +48,15 @@ public class Player_LumenMendChargeState : Player_LumenMendState
                 player.entityVfx?.PlayHealFlash();
                 player.playerVfx.PlayLumenMendBurstVfx(player.transform.position);
                 EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
-                stateMachine.ChangeState(player.lumenMendGetOnceState);
+
+                if (input.Player.Focus.IsPressed() && player.health.CanHeal() && HasEnoughLumenForFullCost())
+                {
+                    stateMachine.ChangeState(player.lumenMendGetState);
+                }
+                else
+                {
+                    stateMachine.ChangeState(player.lumenMendGetOnceState);
+                }
             }
             else
             {

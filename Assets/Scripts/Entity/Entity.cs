@@ -254,14 +254,14 @@ public class Entity : MonoBehaviour, IKnockbackable
             : originBase;
     }
 
-    private RaycastHit2D CastGround(float distance)
+    protected virtual RaycastHit2D CastGround(float distance)
     {
         ContactFilter2D filter = CreateSolidSensorFilter(whatIsGround);
         int hitCount = Physics2D.BoxCast(GetSensorOrigin(groundCheck), groundBoxSize, 0f, Vector2.down, filter, sensorCastBuffer, distance);
         return hitCount > 0 ? sensorCastBuffer[0] : default;
     }
 
-    private static ContactFilter2D CreateSolidSensorFilter(LayerMask layerMask)
+    protected static ContactFilter2D CreateSolidSensorFilter(LayerMask layerMask)
     {
         ContactFilter2D filter = new ContactFilter2D
         {

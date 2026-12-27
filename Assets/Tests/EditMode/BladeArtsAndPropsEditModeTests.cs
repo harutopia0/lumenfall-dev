@@ -200,7 +200,8 @@ namespace Lumenfall.Tests.EditMode
             Rigidbody2D rb = liftPrefab.GetComponent<Rigidbody2D>();
             Assert.IsNotNull(rb);
             Assert.AreEqual(RigidbodyType2D.Kinematic, rb.bodyType);
-            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, rb.interpolation);
+            Assert.AreEqual(RigidbodyInterpolation2D.None, rb.interpolation);
+            Assert.IsNotNull(liftPrefab.GetComponent<HeroPlatformStick>());
 
             BoxCollider2D deckCol = liftPrefab.GetComponent<BoxCollider2D>();
             Assert.IsNotNull(deckCol);

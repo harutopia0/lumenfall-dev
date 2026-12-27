@@ -18,6 +18,7 @@ public class Player_JumpState : Player_AiredState
     {
         base.Enter();
 
+        player.DetachFromPlatform();
         player.CancelPogoBounce();
         jumpElapsed = 0f;
         isJumpHolding = true;
@@ -82,7 +83,7 @@ public class Player_JumpState : Player_AiredState
 
         if (!isJumpHolding)
         {
-            if (player.groundDetected && (jumpElapsed > 0.02f || rb.linearVelocity.y <= 0.1f))
+            if (player.groundDetected && rb.linearVelocity.y <= Mathf.Max(0.1f, player.ActiveLiftVelocityY + 0.1f))
             {
                 stateMachine.ChangeState(player.moveInput.x != 0 ? (EntityState)player.runState : player.landState);
                 return;

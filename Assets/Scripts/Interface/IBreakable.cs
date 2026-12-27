@@ -57,7 +57,8 @@ public enum BreakHitResult
     Ignored = 0,
     Rejected = 1,
     Damaged = 2,
-    Broken = 3
+    Broken = 3,
+    BrokenDecorative = 4
 }
 
 /// <summary>

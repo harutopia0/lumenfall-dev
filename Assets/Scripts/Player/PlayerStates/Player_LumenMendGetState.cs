@@ -2,12 +2,16 @@ using UnityEngine;
 using Lumenfall.Core;
 
 /// <summary>
-/// Loops subsequent Focus mask heals while the Focus button stays held, draining SOUL progressively per cycle.
+/// Loops subsequent Focus mask heals while the Focus button stays held, draining SOUL progressively per cycle
+/// matching export_alt Spell Control (Focus Heal 0.20s beat -> Focus MP Drain 0.891s -> Focus Heal / Focus Get Finish).
 /// </summary>
 public class Player_LumenMendGetState : Player_LumenMendState
 {
-    private const float CHARGE_START_NORMALIZED_TIME = 5f / 10f;
     private const float CHARGE_VFX_START_NORMALIZED_TIME = 7f / 13f;
+
+    private static readonly int HashLumenMendGet = Animator.StringToHash("playerLumenMendGet");
+
+    private bool chargeVfxStarted;
 
     public Player_LumenMendGetState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
@@ -18,22 +22,16 @@ public class Player_LumenMendGetState : Player_LumenMendState
     {
         base.Enter();
 
+        chargeVfxStarted = false;
         if (!ResumeTransferredLumenDrain())
         {
-            BeginLumenDrain(MEND_GET_LOOP_DURATION * (1f - CHARGE_START_NORMALIZED_TIME));
+            BeginLumenDrain(MEND_HEAL_BEAT_DURATION + MEND_ACTIVE_DRAIN_DURATION, MEND_HEAL_BEAT_DURATION, REACTION_GRACE_DURATION);
         }
 
-        player.playerVfx.SetLumenMendCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
-        player.playerAudio?.SetLumenMendChargingLoop(true);
-        player.anim.Play("playerLumenMendGet", 0, CHARGE_START_NORMALIZED_TIME);
-    }
-
-    public override void AnimationTrigger(string triggerName)
-    {
-        base.AnimationTrigger(triggerName);
-        if (triggerName == "StartCharge")
+        if (player.anim != null)
         {
-            player.playerVfx.SetLumenMendCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
+            player.anim.Play(HashLumenMendGet, 0, 0f);
+            player.anim.Update(0f);
         }
     }
 
@@ -42,6 +40,13 @@ public class Player_LumenMendGetState : Player_LumenMendState
         base.Update();
 
         if (stateMachine.currentState != this) return;
+
+        if (!chargeVfxStarted && DrainElapsed >= MEND_HEAL_BEAT_DURATION)
+        {
+            chargeVfxStarted = true;
+            player.playerVfx.SetLumenMendCharging(true, CHARGE_VFX_START_NORMALIZED_TIME);
+            player.playerAudio?.SetLumenMendChargingLoop(true);
+        }
 
         if (!input.Player.Focus.IsPressed())
         {
@@ -56,7 +61,7 @@ public class Player_LumenMendGetState : Player_LumenMendState
             return;
         }
 
-        if (triggerCalled)
+        if (IsLumenDrainComplete)
         {
             HandleHealCompletion();
         }
@@ -76,21 +81,28 @@ public class Player_LumenMendGetState : Player_LumenMendState
         player.playerVfx.PlayLumenMendBurstVfx(player.transform.position);
         EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
         player.playerVfx.SetLumenMendCharging(false);
+        player.playerAudio?.SetLumenMendChargingLoop(false);
 
         if (input.Player.Focus.IsPressed() && player.health.CanHeal() && HasEnoughLumenForFullCost())
         {
             triggerCalled = false;
-            player.anim.Play("playerLumenMendGet", 0, 0f);
-            BeginLumenDrain(MEND_GET_LOOP_DURATION);
+            chargeVfxStarted = false;
+            if (player.anim != null)
+            {
+                player.anim.Play(HashLumenMendGet, 0, 0f);
+                player.anim.Update(0f);
+            }
+            BeginLumenDrain(MEND_HEAL_BEAT_DURATION + MEND_ACTIVE_DRAIN_DURATION, MEND_HEAL_BEAT_DURATION, REACTION_GRACE_DURATION);
             return;
         }
 
-        stateMachine.ChangeState(player.lumenMendEndState);
+        stateMachine.ChangeState(player.lumenMendGetOnceState);
     }
 
     public override void Exit()
     {
         base.Exit();
+        chargeVfxStarted = false;
         player.playerVfx.SetLumenMendCharging(false);
         player.playerAudio?.SetLumenMendChargingLoop(false);
     }

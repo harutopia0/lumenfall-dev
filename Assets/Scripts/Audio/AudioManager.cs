@@ -32,6 +32,11 @@ namespace Lumenfall.Core
         private bool activeSourceIsA = true;
         private Coroutine musicFadeCoroutine;
 
+        private AudioSource ambientSourceA;
+        private AudioSource ambientSourceB;
+        private bool activeAmbientIsA = true;
+        private Coroutine ambientFadeCoroutine;
+
         private AudioClip pushedPreviousClip;
         private float pushedPreviousTime;
         private float pushedPreviousVolume = 1f;
@@ -40,10 +45,14 @@ namespace Lumenfall.Core
         /// <summary>Gets the currently active background music clip, or <c>null</c> if silent.</summary>
         public AudioClip ActiveMusicClip => GetActiveMusicSource()?.clip;
 
+        /// <summary>Gets the currently active ambient loop clip, or <c>null</c> if silent.</summary>
+        public AudioClip ActiveAmbientClip => GetActiveAmbientSource()?.clip;
+
         protected override void Awake()
         {
             base.Awake();
             EnsureMusicSources();
+            EnsureAmbientSources();
         }
 
         private void Start()
@@ -61,6 +70,11 @@ namespace Lumenfall.Core
             {
                 StopCoroutine(musicFadeCoroutine);
                 musicFadeCoroutine = null;
+            }
+            if (ambientFadeCoroutine != null)
+            {
+                StopCoroutine(ambientFadeCoroutine);
+                ambientFadeCoroutine = null;
             }
         }
 
@@ -81,8 +95,36 @@ namespace Lumenfall.Core
         /// <summary>Crossfades area background music to <paramref name="clip"/>.</summary>
         public void PlayMusic(AudioClip clip, float fadeDuration = 1.0f, float volume = 1f)
         {
+            EnsureMusicSources();
+            AudioSource current = GetActiveMusicSource();
+            if (!hasPushedBossMusic && clip != null && current != null && current.clip == clip && current.isPlaying)
+            {
+                current.volume = Mathf.Clamp01(volume);
+                return;
+            }
+
             hasPushedBossMusic = false;
             CrossfadeTo(clip, fadeDuration, Mathf.Clamp01(volume), startTime: 0f);
+        }
+
+        /// <summary>Crossfades area ambient loop to <paramref name="clip"/>.</summary>
+        public void PlayAmbient(AudioClip clip, float fadeDuration = 1.0f, float volume = 0.45f)
+        {
+            EnsureAmbientSources();
+            AudioSource current = GetActiveAmbientSource();
+            if (clip != null && current != null && current.clip == clip && current.isPlaying)
+            {
+                current.volume = Mathf.Clamp01(volume);
+                return;
+            }
+
+            CrossfadeAmbientTo(clip, fadeDuration, Mathf.Clamp01(volume));
+        }
+
+        /// <summary>Fades out all active ambient loops.</summary>
+        public void StopAmbient(float fadeDuration = 1.0f)
+        {
+            CrossfadeAmbientTo(null, fadeDuration, 0f);
         }
 
         /// <summary>Fades out all active background music.</summary>
@@ -139,6 +181,11 @@ namespace Lumenfall.Core
             {
                 StopCoroutine(musicFadeCoroutine);
                 musicFadeCoroutine = null;
+            }
+            if (ambientFadeCoroutine != null)
+            {
+                StopCoroutine(ambientFadeCoroutine);
+                ambientFadeCoroutine = null;
             }
 
             AudioSource outgoing = GetActiveMusicSource();
@@ -209,11 +256,17 @@ namespace Lumenfall.Core
 
         private void EnsureMusicSources()
         {
-            if (musicSourceA == null) musicSourceA = CreateMusicSource("MusicSource_A");
-            if (musicSourceB == null) musicSourceB = CreateMusicSource("MusicSource_B");
+            if (musicSourceA == null) musicSourceA = CreateLoopSource("MusicSource_A", musicMixerGroup);
+            if (musicSourceB == null) musicSourceB = CreateLoopSource("MusicSource_B", musicMixerGroup);
         }
 
-        private AudioSource CreateMusicSource(string childName)
+        private void EnsureAmbientSources()
+        {
+            if (ambientSourceA == null) ambientSourceA = CreateLoopSource("AmbientSource_A", sfxMixerGroup);
+            if (ambientSourceB == null) ambientSourceB = CreateLoopSource("AmbientSource_B", sfxMixerGroup);
+        }
+
+        private AudioSource CreateLoopSource(string childName, AudioMixerGroup mixerGroup)
         {
             Transform existing = transform.Find(childName);
             GameObject go = existing != null ? existing.gameObject : new GameObject(childName);
@@ -224,12 +277,88 @@ namespace Lumenfall.Core
             src.playOnAwake = false;
             src.loop = true;
             src.spatialBlend = 0f;
-            src.outputAudioMixerGroup = musicMixerGroup;
+            src.outputAudioMixerGroup = mixerGroup;
             src.volume = 0f;
             return src;
         }
 
         private AudioSource GetActiveMusicSource() => activeSourceIsA ? musicSourceA : musicSourceB;
+        private AudioSource GetActiveAmbientSource() => activeAmbientIsA ? ambientSourceA : ambientSourceB;
+
+        private void CrossfadeAmbientTo(AudioClip nextClip, float duration, float targetVolume)
+        {
+            EnsureAmbientSources();
+            if (ambientFadeCoroutine != null)
+            {
+                StopCoroutine(ambientFadeCoroutine);
+                ambientFadeCoroutine = null;
+            }
+
+            AudioSource outgoing = GetActiveAmbientSource();
+            AudioSource incoming = activeAmbientIsA ? ambientSourceB : ambientSourceA;
+            activeAmbientIsA = !activeAmbientIsA;
+
+            if (incoming == outgoing) return;
+
+            if (nextClip != null)
+            {
+                incoming.clip = nextClip;
+                incoming.time = 0f;
+                incoming.volume = duration <= 0.01f ? targetVolume : 0f;
+                incoming.Play();
+            }
+            else
+            {
+                incoming.Stop();
+                incoming.clip = null;
+                incoming.volume = 0f;
+            }
+
+            if (duration <= 0.01f || !gameObject.activeInHierarchy)
+            {
+                if (outgoing != null)
+                {
+                    outgoing.Stop();
+                    outgoing.clip = null;
+                    outgoing.volume = 0f;
+                }
+                return;
+            }
+
+            ambientFadeCoroutine = StartCoroutine(CrossfadeAmbientRoutine(outgoing, incoming, targetVolume, duration));
+        }
+
+        private IEnumerator CrossfadeAmbientRoutine(AudioSource outgoing, AudioSource incoming, float targetVolume, float duration)
+        {
+            float outStartVol = outgoing != null ? outgoing.volume : 0f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                if (outgoing != null && outgoing.isPlaying)
+                {
+                    outgoing.volume = Mathf.Lerp(outStartVol, 0f, t);
+                }
+                if (incoming != null && incoming.clip != null)
+                {
+                    incoming.volume = Mathf.Lerp(0f, targetVolume, t);
+                }
+                yield return null;
+            }
+
+            if (outgoing != null)
+            {
+                outgoing.Stop();
+                outgoing.clip = null;
+                outgoing.volume = 0f;
+            }
+            if (incoming != null && incoming.clip != null)
+            {
+                incoming.volume = targetVolume;
+            }
+            ambientFadeCoroutine = null;
+        }
 
         private void SetMixerVolume(string exposedParam, float normalized01)
         {

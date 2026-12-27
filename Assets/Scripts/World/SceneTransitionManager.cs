@@ -195,6 +195,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
     private IEnumerator LoadInitialRoomRoutine(string sceneName, string spawnPointName)
     {
+        DeactivateAllRoomScenes(excludeSceneName: sceneName);
         yield return LoadAdditiveAndActivate(sceneName);
 
         Scene loadedScene = SceneManager.GetSceneByName(sceneName);
@@ -222,6 +223,9 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
     private IEnumerator BeginSceneTransitionRoutine(SceneTransitionEvent evt)
     {
         string sourceSceneName = currentLoadedRoomScene;
+        Scene previousScene = !string.IsNullOrEmpty(sourceSceneName)
+            ? SceneManager.GetSceneByName(sourceSceneName)
+            : default;
         MapZone previousZone = GetSceneMapZone(sourceSceneName);
 
         if (IsGameplayScene(sourceSceneName))
@@ -236,6 +240,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         }
         else
         {
+            player?.DetachFromPlatform();
             PlayerSpawnResolver.SetPlayerInputEnabled(false);
         }
 
@@ -265,9 +270,12 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        if (!string.Equals(currentLoadedRoomScene, evt.SceneName, StringComparison.OrdinalIgnoreCase))
+        DeactivateAllRoomScenes();
+        if (previousScene.IsValid() && previousScene.isLoaded &&
+            string.Equals(sourceSceneName, evt.SceneName, StringComparison.OrdinalIgnoreCase))
         {
-            DeactivateSceneRoots(currentLoadedRoomScene);
+            AsyncOperation sameSceneUnload = SceneManager.UnloadSceneAsync(previousScene);
+            while (sameSceneUnload != null && !sameSceneUnload.isDone) yield return null;
         }
 
         activationAllowed = true;
@@ -418,7 +426,9 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
         PoolManager.Instance?.RecycleAllActive();
         cameraController?.ClearAreasOnUnload();
-        DeactivateSceneRoots(currentLoadedRoomScene);
+        Player activePlayer = FindAnyObjectByType<Player>(FindObjectsInactive.Include);
+        activePlayer?.DetachFromPlatform();
+        DeactivateAllRoomScenes();
 
         string targetRespawnScene = string.IsNullOrEmpty(SceneData.Instance.RespawnScene)
             ? SceneNames.DefaultRoom
@@ -535,6 +545,29 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
         yield return new WaitForSecondsRealtime(FadeInFailSafeSeconds);
         fadeHelper?.SetAlpha(0f, false);
         activeFadeFailSafeRoutine = null;
+    }
+
+    private void DeactivateAllRoomScenes(string excludeSceneName = null)
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            if (!scene.IsValid() || !scene.isLoaded) continue;
+            if (string.Equals(scene.name, persistentSceneName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(scene.name, "DontDestroyOnLoad", StringComparison.OrdinalIgnoreCase)) continue;
+            if (scene.name.StartsWith("InitTestScene", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.IsNullOrEmpty(excludeSceneName) &&
+                string.Equals(scene.name, excludeSceneName, StringComparison.OrdinalIgnoreCase)) continue;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root == null || !root.activeSelf) continue;
+                if (root.name.IndexOf("tests runner", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                root.SetActive(false);
+            }
+        }
+
+        Physics2D.SyncTransforms();
     }
 
     private void DeactivateSceneRoots(string sceneName)

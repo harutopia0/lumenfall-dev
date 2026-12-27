@@ -455,7 +455,13 @@ namespace Lumenfall.Tests.PlayMode
             float timeout = 3f;
             while (!lift.IsAtTop && timeout > 0f)
             {
-                Assert.AreEqual(originalParent, player.transform.parent, "BoneLift must NEVER reparent DontDestroyOnLoad Player.");
+                if (lift.IsMoving)
+                {
+                    Assert.AreSame(lift.transform, player.transform.parent, "HeroPlatformStick must parent Player to BoneLift while riding UP.");
+                    Assert.AreEqual(RigidbodyInterpolation2D.None, player.rb.interpolation, "HeroPlatformStick must set Interpolation=None while riding.");
+                }
+                Assert.LessOrEqual(Mathf.Abs(player.GetFeetPosition().y - lift.transform.position.y), 0.12f,
+                    "Player feet must stay glued to lift deck while riding UP with zero floating.");
                 timeout -= Time.deltaTime;
                 yield return null;
             }
@@ -464,7 +470,6 @@ namespace Lumenfall.Tests.PlayMode
             Assert.AreEqual(initialShaftTopWorldY, tiledShaft.transform.position.y + tiledShaft.size.y * 0.5f, 0.05f,
                 "TiledShaftChain top anchor in ceiling must stay fixed while climbing.");
             Assert.Greater(player.transform.position.y, 11.5f, "Player must be carried smoothly to the top stop.");
-            Assert.AreEqual(originalParent, player.transform.parent);
             Assert.IsTrue(topGate.IsOpen, "Reaching top must open linked RH03 Grate T.");
             Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag), "Reaching top must set global flag for GC03 B.");
 
@@ -479,7 +484,9 @@ namespace Lumenfall.Tests.PlayMode
             timeout = 3f;
             while (!lift.IsAtBottom && timeout > 0f)
             {
-                Assert.AreEqual(originalParent, player.transform.parent);
+                Assert.AreSame(lift.transform, player.transform.parent, "HeroPlatformStick must keep Player parented while riding DOWN.");
+                Assert.LessOrEqual(Mathf.Abs(player.GetFeetPosition().y - lift.transform.position.y), 0.12f,
+                    "Player feet must stay glued to lift deck while riding DOWN (no mid-air levitation).");
                 timeout -= Time.deltaTime;
                 yield return null;
             }
@@ -489,6 +496,10 @@ namespace Lumenfall.Tests.PlayMode
 
             // 2. Move player off cabin and test Top & Bottom CallChains
             player.rb.position = new Vector2(-12f, 1.3f);
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.AreSame(originalParent, player.transform.parent, "Leaving BoneLift must detach Player back to original root.");
+            Assert.AreEqual(RigidbodyInterpolation2D.Interpolate, player.rb.interpolation, "Leaving BoneLift must restore Interpolate.");
             yield return new WaitForSeconds(0.06f);
             Assert.AreEqual(BreakHitResult.Ignored, botCall.TryHit(new BreakHitInfo(
                 BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, botCall.transform.position, Vector2.right, player.gameObject)),
@@ -611,6 +622,8 @@ namespace Lumenfall.Tests.PlayMode
             float waitBottom = 4f;
             while (!lift.IsAtBottom && waitBottom > 0f)
             {
+                Assert.LessOrEqual(Mathf.Abs(player.GetFeetPosition().y - lift.transform.position.y), 0.12f,
+                    "Player feet must stay glued to lift deck while riding down.");
                 Assert.Less(player.fallTimer, 0.1f, "Riding down on BoneLift must not accumulate fallTimer.");
                 Assert.AreNotEqual(player.hardLandState, player.CurrentState, "Riding down on BoneLift must never trigger HardLandState.");
                 waitBottom -= Time.deltaTime;

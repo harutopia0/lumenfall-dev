@@ -428,6 +428,7 @@ public class Entity_Combat : MonoBehaviour
             {
                 hitAnyValid = true;
             }
+            // BrokenDecorative shatters props cleanly without triggering player hit recoil or pogo.
         }
 
         return hitAnyValid;

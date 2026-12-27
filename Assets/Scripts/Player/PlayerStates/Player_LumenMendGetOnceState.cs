@@ -1,12 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// Plays the post-heal recovery beat after the first Focus mask and transitions into continuous healing if held.
+/// Plays the <c>Focus Get Once</c> finishing animation (5f @ 21.74fps = 0.23s) when healing completes
+/// and stops (full HP, out of Lumen, or button released), matching export_alt <c>Focus Get Finish</c>.
 /// </summary>
 public class Player_LumenMendGetOnceState : Player_LumenMendState
 {
-    private bool isDrainingNextMask;
-
     public Player_LumenMendGetOnceState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
     {
@@ -15,15 +14,7 @@ public class Player_LumenMendGetOnceState : Player_LumenMendState
     public override void Enter()
     {
         base.Enter();
-
-        isDrainingNextMask = input.Player.Focus.IsPressed()
-            && player.health.CanHeal()
-            && HasEnoughLumenForFullCost();
-
-        if (isDrainingNextMask)
-        {
-            BeginLumenDrain(MEND_GET_LOOP_DURATION);
-        }
+        stateTimer = MEND_GET_ONCE_DURATION;
     }
 
     public override void Update()
@@ -32,37 +23,9 @@ public class Player_LumenMendGetOnceState : Player_LumenMendState
 
         if (stateMachine.currentState != this) return;
 
-        if (isDrainingNextMask)
+        if (triggerCalled || stateTimer <= 0f)
         {
-            if (!input.Player.Focus.IsPressed())
-            {
-                isDrainingNextMask = false;
-                RefundIfWithinReactionGrace();
-            }
-            else if (!StepLumenDrain(Time.deltaTime))
-            {
-                isDrainingNextMask = false;
-            }
+            stateMachine.ChangeState(player.groundDetected ? (EntityState)player.idleState : player.fallState);
         }
-
-        if (triggerCalled)
-        {
-            CompleteRecoveryPhase();
-        }
-    }
-
-    private void CompleteRecoveryPhase()
-    {
-        if (isDrainingNextMask
-            && input.Player.Focus.IsPressed()
-            && player.health.CanHeal()
-            && HasAvailableLumen(RemainingDrainCost))
-        {
-            TransferLumenDrainTo(player.lumenMendGetState);
-            stateMachine.ChangeState(player.lumenMendGetState);
-            return;
-        }
-
-        stateMachine.ChangeState(player.idleState);
     }
 }
