@@ -19,6 +19,9 @@ public class Player_SceneTransitionState : PlayerState
     public const float SuperDashEnterDuration = 0.25f;
     public const float DoorEnterDelay = 0.4f;
     public const float DoorWalkOutDuration = 0.33f;
+    public const float ExitDoorToIdleDuration = 7f / 12f;
+
+    private static readonly int HashExitDoorToIdle = Animator.StringToHash("playerExitDoorToIdle");
 
     public enum HeroTransitionPhase
     {
@@ -42,6 +45,9 @@ public class Player_SceneTransitionState : PlayerState
     private bool animMidAir;
     private bool animSuperDash;
     private bool animDive;
+    private bool animExitDoor;
+
+    public bool IsPlayingExitDoor => animExitDoor;
 
     public Player_SceneTransitionState(Player player, StateMachine stateMachine, string animBoolName)
         : base(player, stateMachine, animBoolName)
@@ -68,6 +74,7 @@ public class Player_SceneTransitionState : PlayerState
         maintainVelocity = false;
         dropHorizontalSpeed = 0f;
         Phase = HeroTransitionPhase.Inactive;
+        player.playerAudio?.SetFootstepsRunning(false);
         ClearTransitionAnim();
 
         if (cachedRenderer != null)
@@ -494,16 +501,18 @@ public class Player_SceneTransitionState : PlayerState
                         maintainVelocity = false;
                         rb.linearVelocity = Vector2.zero;
                         SetTransitionAnim(idle: true);
+                        yield return new WaitForSeconds(DoorWalkOutDuration);
                     }
                     else
                     {
-                        SetTransitionAnim(run: true);
-                        activeVelocity = new Vector2(player.facingDir * (player.moveSpeed * 0.5f), 0f);
-                        maintainVelocity = true;
-                        rb.linearVelocity = activeVelocity;
+                        maintainVelocity = false;
+                        rb.linearVelocity = Vector2.zero;
+                        SetTransitionAnim(exitDoor: true);
+                        player.playerAudio?.SetFootstepsRunning(true);
+                        yield return new WaitForSeconds(ExitDoorToIdleDuration);
+                        player.playerAudio?.SetFootstepsRunning(false);
                     }
 
-                    yield return new WaitForSeconds(DoorWalkOutDuration);
                     nextState = player.idleState;
                     break;
                 }
@@ -518,6 +527,7 @@ public class Player_SceneTransitionState : PlayerState
 
             maintainVelocity = false;
             dropHorizontalSpeed = 0f;
+            player.playerAudio?.SetFootstepsRunning(false);
             if (!keepCurrentState && rb != null)
             {
                 rb.gravityScale = player.defaultGravityScale;
@@ -542,7 +552,7 @@ public class Player_SceneTransitionState : PlayerState
         return desiredY;
     }
 
-    private void SetTransitionAnim(bool idle = false, bool run = false, bool midAir = false, bool superDash = false, bool dive = false)
+    private void SetTransitionAnim(bool idle = false, bool run = false, bool midAir = false, bool superDash = false, bool dive = false, bool exitDoor = false)
     {
         if (anim == null) return;
 
@@ -551,12 +561,20 @@ public class Player_SceneTransitionState : PlayerState
         animMidAir = midAir;
         animSuperDash = superDash;
         animDive = dive;
+        animExitDoor = exitDoor;
 
         anim.SetBool("idle", idle);
         anim.SetBool("run", run);
         anim.SetBool("isMidAir", midAir);
         anim.SetBool("astralSurge", superDash);
         anim.SetBool("starfallPlunge", dive);
+        anim.SetBool("exitDoor", exitDoor);
+
+        if (exitDoor)
+        {
+            anim.Play(HashExitDoorToIdle, 0, 0f);
+            anim.Update(0f);
+        }
     }
 
     private void ClearTransitionAnim()
@@ -568,11 +586,13 @@ public class Player_SceneTransitionState : PlayerState
         if (animMidAir) anim.SetBool("isMidAir", false);
         if (animSuperDash) anim.SetBool("astralSurge", false);
         if (animDive) anim.SetBool("starfallPlunge", false);
+        if (animExitDoor) anim.SetBool("exitDoor", false);
 
         animIdle = false;
         animRun = false;
         animMidAir = false;
         animSuperDash = false;
         animDive = false;
+        animExitDoor = false;
     }
 }

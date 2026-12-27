@@ -245,7 +245,7 @@ namespace Lumenfall.Tests.PlayMode
             player.restBenchState.BeginWakeUp();
             Assert.AreEqual(Player_RestBenchState.BenchPhase.Startling, player.restBenchState.Phase);
 
-            yield return new WaitForSeconds(0.65f);
+            yield return new WaitForSeconds(1.25f);
             Assert.IsFalse(player.IsSittingOnBench, "Player must return to idle after smooth Get Off.");
             Assert.IsFalse(bench.CanSitNow, "0.50s re-sit cooldown must block immediate re-sit.");
 

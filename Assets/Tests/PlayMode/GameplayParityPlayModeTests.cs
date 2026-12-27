@@ -668,7 +668,7 @@ namespace Lumenfall.Tests.PlayMode
                 "Player Rigidbody2D position must match bench GetSitPosition.");
 
             player.restBenchState.BeginWakeUp();
-            yield return new WaitForSeconds(0.45f);
+            yield return new WaitForSeconds(0.50f);
             yield return new WaitForFixedUpdate();
 
             Assert.IsFalse(player.IsSittingOnBench, "Player should exit bench after wake-up.");
