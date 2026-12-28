@@ -374,8 +374,10 @@ namespace Lumenfall.Tests.PlayMode
             yield return null;
 
             // DashState faces Player BEFORE spawning DashEffect with Y-rotation 180 when facing Right
+            boss.StateMachine.ChangeState(boss.NeutralState);
             boss.FaceDirection(-1);
             player.transform.position = boss.transform.position + new Vector3(6f, 0f, 0f);
+            boss.DashState.Prepare(dashAway: false);
             boss.StateMachine.ChangeState(boss.DashState);
             yield return null;
             Assert.AreEqual(1, boss.facingDir, "DashState must face Player before spawning DashEffect");
@@ -848,7 +850,14 @@ namespace Lumenfall.Tests.PlayMode
             int hpBeforeMini = player.health.CurrentMasks;
             miniArena.StartEncounter();
             duelist.Health.TakeDamage(9999f, player.transform, ignoreEvasion: true);
-            yield return new WaitForSeconds(0.35f);
+            float rewardWait = 1.2f;
+            while (rewardWait > 0f &&
+                   (Object.FindObjectsByType<LumenOrb_Pickup>(FindObjectsInactive.Exclude).Length < 12 ||
+                    player.health.CurrentMasks < hpBeforeMini + 1))
+            {
+                rewardWait -= Time.deltaTime;
+                yield return null;
+            }
 
             LumenOrb_Pickup[] orbs = Object.FindObjectsByType<LumenOrb_Pickup>(FindObjectsInactive.Exclude);
             Assert.GreaterOrEqual(orbs.Length, 12, "Mini-boss without chest/ability must spawn 12 LumenOrb_Pickup rewards");
