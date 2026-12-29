@@ -19,6 +19,9 @@ public class Enemy_Health : Entity_Health
     [Tooltip("Post-hit evasion i-frame window in seconds to prevent duplicate rapid hits.")]
     [SerializeField] private float hitEvasionDuration = 0.2f;
 
+    [Tooltip("When true, this enemy or boss ignores environmental spike hazards.")]
+    [SerializeField] private bool immuneToSpikeHazards;
+
     private Enemy enemy;
     private float evasionByHitRemaining;
 
@@ -39,6 +42,12 @@ public class Enemy_Health : Entity_Health
 
     /// <summary>Gets the remaining hit points.</summary>
     public float CurrentHp => currentHp;
+
+    /// <summary>Gets whether this enemy ignores environmental spike hazard damage.</summary>
+    public bool ImmuneToSpikeHazards => immuneToSpikeHazards;
+
+    /// <summary>Configures whether this enemy ignores environmental spike hazards.</summary>
+    public void SetImmuneToSpikeHazards(bool value) => immuneToSpikeHazards = value;
 
     /// <summary>Restores full HP and clears dead/evasion state for multi-phase or knockdown revives.</summary>
     public void ResetFullHealth()
@@ -142,6 +151,26 @@ public class Enemy_Health : Entity_Health
         enemy.ScaleActiveHitKnockback(knockbackMagnitude);
         OnHit?.Invoke(damageDealer);
         enemy.EnemyAudio?.PlayHit();
+        return true;
+    }
+
+    /// <summary>
+    /// Applies environmental spike damage matching export_alt Cave Spikes (AttackTypes.Generic,
+    /// Ignore Invuln = true, upward knockback, no player Lumen gain, no kill freeze).
+    /// </summary>
+    public bool TakeEnvironmentalSpikeDamage(float damage, Transform hazardSource, Vector2 knockbackDir, float knockbackMagnitude = 1f)
+    {
+        if (isDead || IsInvulnerable || immuneToSpikeHazards || damage <= 0f) return false;
+
+        lastDamageDealer = hazardSource;
+        GetComponent<Entity_VFX>()?.PlayOnDamageVfx();
+        ReduceHp(damage);
+
+        if (isDead) return true;
+
+        enemy?.ApplyDirectionalHitKnockback(knockbackDir, knockbackMagnitude);
+        OnHit?.Invoke(hazardSource);
+        enemy?.EnemyAudio?.PlayHit();
         return true;
     }
 

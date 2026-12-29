@@ -229,6 +229,23 @@ public abstract class Enemy : Entity
     }
 
     /// <summary>
+    /// Applies a hit knockback impulse along an explicit world-space direction
+    /// (e.g. upward direction = 90 deg for export_alt environmental Cave Spikes).
+    /// </summary>
+    public virtual void ApplyDirectionalHitKnockback(Vector2 worldDirection, float magnitudeMultiplier = 1f)
+    {
+        if (knockbackMultiplier <= 0f || hitKnockbackSpeed <= 0f || magnitudeMultiplier <= 0f) return;
+
+        Vector2 dir = worldDirection.sqrMagnitude > 0.001f ? worldDirection.normalized : Vector2.up;
+        hitImpulseVelocity = dir * (hitKnockbackSpeed * knockbackMultiplier * magnitudeMultiplier);
+        hitImpulseTimer = hitKnockbackDuration;
+        if (rb != null && dir.y > 0.1f)
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Max(rb.linearVelocity.y, hitImpulseVelocity.y));
+        }
+    }
+
+    /// <summary>
     /// Records the lethal hit source before transitioning to <see cref="deadState"/>.
     /// </summary>
     /// <param name="damageDealer">Source transform delivering the killing blow.</param>

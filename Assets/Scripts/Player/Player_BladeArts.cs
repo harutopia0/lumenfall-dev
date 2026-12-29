@@ -73,6 +73,8 @@ public class Player_BladeArts : MonoBehaviour
     [Header("Targeting")]
     [SerializeField] private LayerMask whatIsTarget = 1 << 8;
     [SerializeField] private LayerMask whatIsBreakable = 1 << 12;
+    [SerializeField] private LayerMask whatIsSpikeOrTink = 1 << 9;
+    [SerializeField] private float spikeTinkRepeatDelay = 0.25f;
 
     [Header("Child VFX Objects")]
     [SerializeField] private GameObject chargeVfxObject;
@@ -125,6 +127,8 @@ public class Player_BladeArts : MonoBehaviour
 
     private readonly Collider2D[] enemyBuffer = new Collider2D[16];
     private readonly Collider2D[] breakableBuffer = new Collider2D[8];
+    private readonly Collider2D[] spikeTinkBuffer = new Collider2D[8];
+    private float nextSpikeTinkTime;
 
     public float ChargeTimer => chargeTimer;
     public float RequiredChargeTime => (player != null && player.abilities != null && player.abilities.HasBlademasterGrace)
@@ -175,6 +179,11 @@ public class Player_BladeArts : MonoBehaviour
     {
         player = GetComponent<Player>();
         combat = GetComponent<Entity_Combat>();
+        if (whatIsSpikeOrTink == 0)
+        {
+            int spikeLayer = LayerMask.NameToLayer("Spikes");
+            if (spikeLayer >= 0) whatIsSpikeOrTink = 1 << spikeLayer;
+        }
 
         InitTimedVfx(ref sunderVfxState, sunderSlashVfxObject);
         InitTimedVfx(ref galeVfxState, galeRendVfxObject);
@@ -601,7 +610,36 @@ public class Player_BladeArts : MonoBehaviour
             }
         }
 
+        TryHandleSpikeTink(worldCenter, boxSize, hitDirection);
         return hitAny;
+    }
+
+    private bool TryHandleSpikeTink(Vector2 worldCenter, Vector2 boxSize, Vector2 hitDirection)
+    {
+        if (whatIsSpikeOrTink == 0 || Time.time < nextSpikeTinkTime) return false;
+
+        ContactFilter2D spikeFilter = new ContactFilter2D
+        {
+            useTriggers = true,
+            useLayerMask = true
+        };
+        spikeFilter.SetLayerMask(whatIsSpikeOrTink);
+
+        int spikeCount = Physics2D.OverlapBox(worldCenter, boxSize, 0f, spikeFilter, spikeTinkBuffer);
+        if (spikeCount <= 0) return false;
+
+        Collider2D hitCol = spikeTinkBuffer[0];
+        if (hitCol == null) return false;
+
+        nextSpikeTinkTime = Time.time + Mathf.Max(0.05f, spikeTinkRepeatDelay);
+        Vector2 hitPoint = hitCol.ClosestPoint(worldCenter);
+        Vector2 dir = hitDirection.sqrMagnitude > 0.001f
+            ? hitDirection.normalized
+            : new Vector2(player != null ? player.facingDir : 1, 0f);
+
+        EventBus.Publish(new TerrainThunkEvent(gameObject, hitPoint, dir, isSpikeOrBlock: true));
+        EventBus.Publish(new CameraShakeEvent(CameraShakeCue.Small));
+        return true;
     }
 
     private void UpdateChargeVisualsAndAudio()

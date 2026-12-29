@@ -47,6 +47,7 @@ public class PrismBeamEmitter : MonoBehaviour
     [SerializeField] private float coreBeamZ = -0.002f;
     [SerializeField] private float glowBeamZ = -0.001f;
     [SerializeField] private float flareZ = -0.003f;
+    [SerializeField] private float impactFlareSurfaceOffset = 0.42f;
     [SerializeField] private Color puzzleBeamColor = new Color(0.75f, 0.96f, 1f, 0.95f);
     [SerializeField] private Color chargeBeamColor = new Color(1f, 0.85f, 0.45f, 0.55f);
     [SerializeField] private Color fireBeamColor = new Color(1f, 0.95f, 0.75f, 1f);
@@ -69,6 +70,8 @@ public class PrismBeamEmitter : MonoBehaviour
 
     public PrismBeamMode Mode => mode;
     public HazardPhase CurrentHazardPhase => currentHazardPhase;
+    public Transform ImpactFlareVisual => impactFlareVisual;
+    public ParticleSystem ImpactParticles => impactParticles;
 
     private void Awake()
     {
@@ -225,6 +228,7 @@ public class PrismBeamEmitter : MonoBehaviour
         Vector2 origin = beamOrigin != null ? (Vector2)beamOrigin.position : (Vector2)transform.position;
         Vector2 dir = initialDirection.sqrMagnitude > 0.001f ? initialDirection.normalized : Vector2.right;
         beamPoints.Add(origin);
+        Vector2 impactNormal = -dir;
 
         int combinedMask = blockingLayers | mirrorAndReceiverLayers;
 
@@ -253,6 +257,7 @@ public class PrismBeamEmitter : MonoBehaviour
             }
 
             Vector2 hitPoint = validHit.point;
+            impactNormal = validHit.normal.sqrMagnitude > 0.001f ? validHit.normal.normalized : -dir;
             float segLen = Vector2.Distance(origin, hitPoint);
             beamPoints.Add(hitPoint);
 
@@ -319,16 +324,21 @@ public class PrismBeamEmitter : MonoBehaviour
             Vector3 endPt = beamPoints[count - 1];
             if (!isCharging)
             {
+                float normalAngle = Mathf.Atan2(impactNormal.y, impactNormal.x) * Mathf.Rad2Deg;
+                float impactFlareAngle = normalAngle - 180f;
                 if (impactFlareVisual != null)
                 {
                     impactFlareVisual.gameObject.SetActive(true);
-                    impactFlareVisual.position = new Vector3(endPt.x, endPt.y, flareZ);
                     float flareScale = Mathf.Max(0.35f, width * 2.4f);
+                    Vector2 flarePos = (Vector2)endPt + impactNormal * (impactFlareSurfaceOffset * flareScale);
+                    impactFlareVisual.position = new Vector3(flarePos.x, flarePos.y, flareZ);
+                    impactFlareVisual.rotation = Quaternion.Euler(0f, 0f, impactFlareAngle);
                     impactFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
                 }
                 if (impactParticles != null)
                 {
                     impactParticles.transform.position = new Vector3(endPt.x, endPt.y, flareZ);
+                    impactParticles.transform.rotation = Quaternion.Euler(0f, 0f, normalAngle);
                     if (!impactParticles.isPlaying) impactParticles.Play();
                 }
             }

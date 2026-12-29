@@ -592,6 +592,33 @@ namespace Lumenfall.Tests.EditMode
             }
         }
 
+        [Test]
+        public void Physics2D_EnemyAndSpikesLayers_CollideEnabled()
+        {
+            int enemyLayer = LayerMask.NameToLayer("Enemy");
+            int spikesLayer = LayerMask.NameToLayer("Spikes");
+            Assert.GreaterOrEqual(enemyLayer, 0, "Enemy layer must exist.");
+            Assert.GreaterOrEqual(spikesLayer, 0, "Spikes layer must exist.");
+            Assert.IsFalse(Physics2D.GetIgnoreLayerCollision(enemyLayer, spikesLayer),
+                "Enemy (Layer 8) and Spikes (Layer 9) must collide so environmental spikes damage enemies per export_alt Cave Spikes.");
+        }
+
+        [Test]
+        public void SpikeHazard_Defaults_MatchExportAltCaveSpikes()
+        {
+            GameObject go = new GameObject("TempSpikeHazard");
+            try
+            {
+                SpikeHazard hazard = go.AddComponent<SpikeHazard>();
+                Assert.IsTrue(hazard.DamageEnemies, "SpikeHazard must damage enemies by default per export_alt.");
+                Assert.AreEqual(50f, hazard.EnemyDamage, 0.001f, "SpikeHazard enemy damage must default to 50 per export_alt Cave Spikes.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         private static void AssertPromptText(string prefabPath, string expected)
         {
             GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);

@@ -849,6 +849,284 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsTrue(SceneData.Instance.GetGlobalBool(topFlag), "Top grate flag must remain unlocked after summoning lift down.");
         }
 
+        [UnityTest]
+        public IEnumerator PrismBeamEmitter_ImpactFlare_OrientsAlongHitSurfaceNormal()
+        {
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            GameObject floorGo = TrackGo(new GameObject("Test_PrismFloor"));
+            floorGo.layer = groundLayer;
+            floorGo.transform.position = new Vector3(0f, -2f, 0f);
+            BoxCollider2D floorCol = floorGo.AddComponent<BoxCollider2D>();
+            floorCol.size = new Vector2(12f, 1f);
+
+            GameObject rightWallGo = TrackGo(new GameObject("Test_PrismRightWall"));
+            rightWallGo.layer = groundLayer;
+            rightWallGo.transform.position = new Vector3(4f, 4f, 0f);
+            BoxCollider2D rightWallCol = rightWallGo.AddComponent<BoxCollider2D>();
+            rightWallCol.size = new Vector2(1f, 8f);
+
+            GameObject leftWallGo = TrackGo(new GameObject("Test_PrismLeftWall"));
+            leftWallGo.layer = groundLayer;
+            leftWallGo.transform.position = new Vector3(-4f, 4f, 0f);
+            BoxCollider2D leftWallCol = leftWallGo.AddComponent<BoxCollider2D>();
+            leftWallCol.size = new Vector2(1f, 8f);
+
+            GameObject hazardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
+            Assert.IsNotNull(hazardPrefab, "Missing PrismBeam_TimedHazard.prefab");
+            GameObject hazardGo = TrackGo(Object.Instantiate(hazardPrefab, new Vector3(0f, 4f, 0f), Quaternion.identity));
+            PrismBeamEmitter emitter = hazardGo.GetComponent<PrismBeamEmitter>();
+            Assert.IsNotNull(emitter);
+
+            // 1. Downward beam hitting floor (normal = +Y -> 90 deg, flare -X sprite rotates to -90 deg / 270 deg)
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.down,
+                1 << groundLayer,
+                0,
+                chargeSec: 0f,
+                fireSec: 1f,
+                cooldownSec: 0.2f,
+                phaseOffset: 0.05f);
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.AreEqual(PrismBeamEmitter.HazardPhase.Fire, emitter.CurrentHazardPhase);
+            Assert.IsNotNull(emitter.ImpactFlareVisual);
+            Assert.IsNotNull(emitter.ImpactParticles);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactFlareVisual.eulerAngles.z, -90f), 1.0f,
+                "Downward laser hitting floor must orient ImpactFlare upward (-90 deg).");
+            Assert.Greater(emitter.ImpactFlareVisual.position.y, -1.5f,
+                "Downward laser ImpactFlare must sit above floor hit point (-1.5f), not centered inside ground.");
+            Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactParticles.transform.eulerAngles.z, 90f), 1.0f,
+                "Downward laser hitting floor must orient ImpactParticles along floor normal (+90 deg).");
+
+            // 2. Rightward beam hitting right wall (normal = -X -> 180 deg, flare -X sprite rotates to 0 deg)
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.right,
+                1 << groundLayer,
+                0,
+                chargeSec: 0f,
+                fireSec: 1f,
+                cooldownSec: 0.2f,
+                phaseOffset: 0.05f);
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactFlareVisual.eulerAngles.z, 0f), 1.0f,
+                "Rightward laser hitting right wall must orient ImpactFlare left (0 deg).");
+
+            // 3. Leftward beam hitting left wall (normal = +X -> 0 deg, flare -X sprite rotates to -180 deg)
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.left,
+                1 << groundLayer,
+                0,
+                chargeSec: 0f,
+                fireSec: 1f,
+                cooldownSec: 0.2f,
+                phaseOffset: 0.05f);
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactFlareVisual.eulerAngles.z, -180f), 1.0f,
+                "Leftward laser hitting left wall must orient ImpactFlare right (-180 deg).");
+        }
+
+        [UnityTest]
+        public IEnumerator PrismBeamEmitter_FirePhase_DoesNotDamageEnemy_MatchesExportAlt()
+        {
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            int enemyLayer = LayerMask.NameToLayer("Enemy");
+
+            GameObject wallGo = TrackGo(new GameObject("Test_LaserStopWall"));
+            wallGo.layer = groundLayer;
+            wallGo.transform.position = new Vector3(8f, 0f, 0f);
+            BoxCollider2D wallCol = wallGo.AddComponent<BoxCollider2D>();
+            wallCol.size = new Vector2(1f, 6f);
+
+            GameObject enemyGo = TrackGo(new GameObject("Test_LaserTargetEnemy"));
+            enemyGo.layer = enemyLayer;
+            enemyGo.transform.position = new Vector3(4f, 0f, 0f);
+            Rigidbody2D enemyRb = enemyGo.AddComponent<Rigidbody2D>();
+            enemyRb.gravityScale = 0f;
+            BoxCollider2D enemyCol = enemyGo.AddComponent<BoxCollider2D>();
+            enemyCol.size = new Vector2(1.5f, 1.5f);
+            Enemy_Health enemyHealth = enemyGo.AddComponent<Enemy_Health>();
+            enemyHealth.InitializeDefaultHp(50f);
+
+            GameObject hazardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab");
+            GameObject hazardGo = TrackGo(Object.Instantiate(hazardPrefab, Vector3.zero, Quaternion.identity));
+            PrismBeamEmitter emitter = hazardGo.GetComponent<PrismBeamEmitter>();
+            emitter.Configure(
+                PrismBeamEmitter.PrismBeamMode.TimedHazard,
+                Vector2.right,
+                1 << groundLayer,
+                0,
+                chargeSec: 0f,
+                fireSec: 1f,
+                cooldownSec: 0.2f,
+                phaseOffset: 0.05f);
+
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+
+            Assert.AreEqual(PrismBeamEmitter.HazardPhase.Fire, emitter.CurrentHazardPhase);
+            Assert.AreEqual(50f, enemyHealth.CurrentHp, 0.001f,
+                "Laser hazard must NOT damage enemies per export_alt Mines_05 Beam (DamageHero only).");
+        }
+
+        [UnityTest]
+        public IEnumerator SpikeHazard_DamagesEnemy50Generic_UpwardKnockback_NoLumen_AndRespectsImmunity()
+        {
+            int enemyLayer = LayerMask.NameToLayer("Enemy");
+            int spikeLayer = LayerMask.NameToLayer("Spikes");
+
+            GameObject pGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath),
+                new Vector3(-20f, 0f, 0f), Quaternion.identity));
+            Player player = pGo.GetComponent<Player>();
+            int initialLumen = player.lumen != null ? player.lumen.CurrentLumen : 0;
+
+            GameObject spikeGo = TrackGo(new GameObject("Test_CaveSpikes"));
+            spikeGo.layer = spikeLayer;
+            spikeGo.transform.position = Vector3.zero;
+            BoxCollider2D spikeCol = spikeGo.AddComponent<BoxCollider2D>();
+            spikeCol.isTrigger = true;
+            spikeCol.size = new Vector2(6f, 2f);
+            spikeGo.AddComponent<SpikeHazard>();
+
+            GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Enemy_Sporeflit.prefab");
+            Assert.IsNotNull(enemyPrefab, "Missing Enemy_Sporeflit.prefab");
+            GameObject enemyGo = TrackGo(Object.Instantiate(enemyPrefab, new Vector3(0f, 0.25f, 0f), Quaternion.identity));
+            enemyGo.layer = enemyLayer;
+            Enemy enemy = enemyGo.GetComponent<Enemy>();
+            Enemy_Health health = enemyGo.GetComponent<Enemy_Health>();
+            health.InitializeDefaultHp(80f);
+            if (enemy.rb != null)
+            {
+                enemy.rb.gravityScale = 0f;
+                enemy.rb.linearVelocity = Vector2.zero;
+            }
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.AreEqual(30f, health.CurrentHp, 0.001f,
+                "SpikeHazard must deal 50 Generic damage to overlapping enemy per export_alt Cave Spikes.");
+            Assert.Greater(enemy.rb.linearVelocity.y, 0.1f,
+                "SpikeHazard must knock enemy upward (direction = 90) per export_alt Cave Spikes.");
+            if (player.lumen != null)
+            {
+                Assert.AreEqual(initialLumen, player.lumen.CurrentLumen,
+                    "Environmental SpikeHazard damage (AttackTypes.Generic) must NOT grant Lumen/Soul to Player.");
+            }
+
+            // Wait past 0.25s cooldown and ensure enemy still overlapping spikes takes second 50 dmg -> dies
+            yield return new WaitForSeconds(0.28f);
+            enemyGo.transform.position = new Vector3(0f, 0.25f, 0f);
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.IsTrue(health.IsDead, "Second spike hit after 0.25s cooldown must kill 30-HP enemy.");
+
+            // Immune enemy must ignore SpikeHazard
+            GameObject immuneGo = TrackGo(Object.Instantiate(enemyPrefab, new Vector3(1.5f, 0.25f, 0f), Quaternion.identity));
+            immuneGo.layer = enemyLayer;
+            Enemy_Health immuneHealth = immuneGo.GetComponent<Enemy_Health>();
+            immuneHealth.InitializeDefaultHp(80f);
+            immuneHealth.SetImmuneToSpikeHazards(true);
+            if (immuneGo.GetComponent<Rigidbody2D>() != null)
+            {
+                immuneGo.GetComponent<Rigidbody2D>().gravityScale = 0f;
+            }
+
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.AreEqual(80f, immuneHealth.CurrentHp, 0.001f,
+                "Enemy with ImmuneToSpikeHazards=true must ignore SpikeHazard damage.");
+        }
+
+        [UnityTest]
+        public IEnumerator BladeArts_CannotParryEnemyMelee_ButTriggersSpikeTink_MatchesExportAlt()
+        {
+            int spikeLayer = LayerMask.NameToLayer("Spikes");
+
+            GameObject pGo = TrackGo(Object.Instantiate(
+                AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath),
+                Vector3.zero, Quaternion.identity));
+            Player player = pGo.GetComponent<Player>();
+            Entity_Combat combat = pGo.GetComponent<Entity_Combat>();
+            Player_BladeArts bladeArts = pGo.GetComponent<Player_BladeArts>();
+
+            GameObject hitboxGo = TrackGo(new GameObject("Test_ParryableEnemyMelee"));
+            hitboxGo.transform.position = new Vector3(1.4f, 0.5f, 0f);
+            BoxCollider2D hbCol = hitboxGo.AddComponent<BoxCollider2D>();
+            hbCol.isTrigger = true;
+            hbCol.size = new Vector2(3f, 3f);
+            EnemyMeleeHitbox meleeHitbox = hitboxGo.AddComponent<EnemyMeleeHitbox>();
+            meleeHitbox.SetCanBeParried(true);
+
+            GameObject spikeGo = TrackGo(new GameObject("Test_SpikeWall"));
+            spikeGo.layer = spikeLayer;
+            spikeGo.transform.position = new Vector3(2.0f, 0.5f, 0f);
+            BoxCollider2D spikeCol = spikeGo.AddComponent<BoxCollider2D>();
+            spikeCol.isTrigger = true;
+            spikeCol.size = new Vector2(2f, 3f);
+
+            int parryCount = 0;
+            int spikeTinkCount = 0;
+            void OnParry(NailParryEvent _) => parryCount++;
+            void OnThunk(TerrainThunkEvent evt)
+            {
+                if (evt.Attacker == pGo && evt.IsSpikeOrBlock) spikeTinkCount++;
+            }
+
+            EventBus.Subscribe<NailParryEvent>(OnParry);
+            EventBus.Subscribe<TerrainThunkEvent>(OnThunk);
+            try
+            {
+                yield return new WaitForFixedUpdate();
+                meleeHitbox.Activate(1f, 1f);
+                yield return new WaitForFixedUpdate();
+
+                var hitEnemies = new HashSet<IDamageable>();
+                var hitBreakables = new HashSet<IBreakable>();
+                bladeArts.EvaluateHitbox(
+                    new Vector2(1.4f, 0.5f),
+                    bladeArts.SunderSlashBoxSize,
+                    bladeArts.SunderSlashMultiplier,
+                    BreakAttackSource.NailArtGreat,
+                    Vector2.right,
+                    hitEnemies,
+                    hitBreakables,
+                    bladeArts.SunderSlashKnockbackMult);
+
+                Assert.IsFalse(combat.IsParryWindowActive, "Blade Art evaluation must NOT open basic slash parry window.");
+                Assert.AreEqual(0, parryCount, "Nail Arts must NOT parry enemy melee attacks (export_alt Layer 16 Tinker is basic slash only).");
+                Assert.AreEqual(1, spikeTinkCount, "Nail Arts overlapping Spikes must trigger TinkEffect (TerrainThunkEvent IsSpikeOrBlock=true).");
+
+                // Immediate repeat within 0.25s must be throttled per export_alt TinkEffect repeatDelay
+                bladeArts.EvaluateHitbox(
+                    new Vector2(1.4f, 0.5f),
+                    bladeArts.SunderSlashBoxSize,
+                    bladeArts.SunderSlashMultiplier,
+                    BreakAttackSource.NailArtGreat,
+                    Vector2.right,
+                    hitEnemies,
+                    hitBreakables,
+                    bladeArts.SunderSlashKnockbackMult);
+                Assert.AreEqual(1, spikeTinkCount, "Nail Art Spike Tink must respect 0.25s repeat delay.");
+            }
+            finally
+            {
+                EventBus.Unsubscribe<NailParryEvent>(OnParry);
+                EventBus.Unsubscribe<TerrainThunkEvent>(OnThunk);
+            }
+        }
+
         private static void SetField(object target, string fieldName, object value)
         {
             FieldInfo fi = null;
