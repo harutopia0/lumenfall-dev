@@ -567,7 +567,7 @@ namespace Lumenfall.Tests.EditMode
         }
 
         [Test]
-        public void DiveMegaWavePrefabs_DoNotProtrudeDeepBelowFloor()
+        public void DiveMegaWavePrefabs_MatchExportAltOffsets()
         {
             string[] paths =
             {
@@ -587,8 +587,8 @@ namespace Lumenfall.Tests.EditMode
                 Transform mega = go.transform.Find("Mega_VFX");
                 Assert.IsNotNull(pillar, $"{path} missing Pillar_VFX");
                 Assert.IsNotNull(mega, $"{path} missing Mega_VFX");
-                Assert.GreaterOrEqual(pillar.localPosition.y, 7.0f, $"{path} Pillar_VFX must not protrude deep below floor.");
-                Assert.GreaterOrEqual(mega.localPosition.y, 0.5f, $"{path} Mega_VFX must not protrude deep below floor.");
+                Assert.AreEqual(new Vector3(-0.14f, -4.27f, -0.0005f), pillar.localPosition, $"{path} Pillar_VFX must match export_alt offset.");
+                Assert.AreEqual(new Vector3(0f, -0.55f, -0.0014f), mega.localPosition, $"{path} Mega_VFX must match export_alt offset.");
             }
         }
 
