@@ -1577,5 +1577,25 @@ namespace Lumenfall.Tests.PlayMode
             yield return new WaitForSeconds(0.12f);
             Assert.IsTrue(player.bladeSlashState.CanGaleStepDuringState, "Dash cancel must be allowed once 0.1s ATTACK_RECOVERY_TIME elapses");
         }
+
+        [UnityTest]
+        public IEnumerator EnemyDeathVFX_SpawnsAndDespawnsCleanlyFromPoolWithoutWaveOrSpatter()
+        {
+            GameObject deathVfxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/EnemyDeath_VFX.prefab");
+            Assert.IsNotNull(deathVfxPrefab);
+
+            GameObject vfxObj = PoolManager.Instance.Spawn(deathVfxPrefab, TestOrigin + new Vector3(0f, 1.5f, 0f), Quaternion.identity);
+            Assert.IsNull(vfxObj.GetComponentInChildren<WaveEffectControl>(true), "EnemyDeath_VFX must NOT include WaveEffectControl");
+            Assert.IsNotNull(vfxObj.transform.Find("LumenDropletBurst"), "EnemyDeath_VFX must include LumenDropletBurst");
+            Assert.IsNull(vfxObj.transform.Find("OrangeBloodBurst"), "EnemyDeath_VFX must not keep OrangeBloodBurst name");
+
+            float wait = 0f;
+            while (wait < 1.3f && vfxObj.activeSelf)
+            {
+                wait += Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsFalse(vfxObj.activeSelf, "EnemyDeath_VFX must return to PoolManager after autoDespawnAfterSeconds");
+        }
     }
 }

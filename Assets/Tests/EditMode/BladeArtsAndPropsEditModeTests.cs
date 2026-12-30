@@ -619,6 +619,54 @@ namespace Lumenfall.Tests.EditMode
             }
         }
 
+        [Test]
+        public void EnemyDeathVfxPrefabs_HavePooledObject_GameplaySortingOrderZero_AndNoWaveOrSpatter()
+        {
+            string[] paths =
+            {
+                "Assets/Prefabs/VFX/EnemyDeath_VFX.prefab",
+                "Assets/Prefabs/VFX/Enemies/BriarBeast_DeathVfx.prefab",
+                "Assets/Prefabs/VFX/Enemies/Ringfall_DeathVfx.prefab",
+                "Assets/Prefabs/VFX/Enemies/Bloomflame_DeathExplodeVfx.prefab"
+            };
+
+            foreach (string path in paths)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, $"Missing prefab: {path}");
+                Assert.IsNotNull(prefab.GetComponent<Lumenfall.Core.PooledObject>(), $"{path} missing PooledObject");
+
+                foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    Assert.AreEqual("Gameplay", r.sortingLayerName, $"{path}/{r.name} must use SortingLayer Gameplay");
+                    Assert.AreEqual(0, r.sortingOrder, $"{path}/{r.name} must use sortingOrder == 0");
+                }
+            }
+
+            foreach (string noWavePath in new[]
+            {
+                "Assets/Prefabs/VFX/EnemyDeath_VFX.prefab",
+                "Assets/Prefabs/VFX/Enemies/BriarBeast_DeathVfx.prefab",
+                "Assets/Prefabs/VFX/Enemies/Ringfall_DeathVfx.prefab"
+            })
+            {
+                GameObject p = AssetDatabase.LoadAssetAtPath<GameObject>(noWavePath);
+                Assert.IsNull(p.GetComponentInChildren<WaveEffectControl>(true), $"{noWavePath} must NOT have WaveEffectControl");
+            }
+
+            foreach (string burstOwnerPath in new[]
+            {
+                "Assets/Prefabs/VFX/EnemyDeath_VFX.prefab",
+                "Assets/Prefabs/VFX/Enemies/BriarBeast_DeathVfx.prefab"
+            })
+            {
+                GameObject p = AssetDatabase.LoadAssetAtPath<GameObject>(burstOwnerPath);
+                Assert.IsNotNull(p.GetComponent<EnemyDeathVFX>(), $"{burstOwnerPath} missing EnemyDeathVFX");
+                Assert.IsNotNull(p.transform.Find("LumenDropletBurst"), $"{burstOwnerPath} missing LumenDropletBurst");
+                Assert.IsNull(p.transform.Find("OrangeBloodBurst"), $"{burstOwnerPath} must not keep OrangeBloodBurst name");
+            }
+        }
+
         private static void AssertPromptText(string prefabPath, string expected)
         {
             GameObject go = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
