@@ -85,10 +85,4 @@ public abstract class Enemy_AmbushFlyer : Enemy
     {
         EnemyAudio?.PlayOneShotCue(emergeCue);
     }
-
-    protected override void HandlePlayerDeath()
-    {
-        base.HandlePlayerDeath();
-        Target = null;
-    }
 }

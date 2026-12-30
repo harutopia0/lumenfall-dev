@@ -371,15 +371,4 @@ public class Enemy_MarrowDuelist : Enemy
             corpseSteamParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
-
-    protected override void HandlePlayerDeath()
-    {
-        base.HandlePlayerDeath();
-        Target = null;
-        EnemyAudio?.SetMovementLoop(false);
-        if (Health == null || !Health.IsDead)
-        {
-            stateMachine.ChangeState(IdleMoveState);
-        }
-    }
 }

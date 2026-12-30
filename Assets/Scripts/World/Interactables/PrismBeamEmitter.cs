@@ -47,7 +47,7 @@ public class PrismBeamEmitter : MonoBehaviour
     [SerializeField] private float coreBeamZ = -0.002f;
     [SerializeField] private float glowBeamZ = -0.001f;
     [SerializeField] private float flareZ = -0.003f;
-    [SerializeField] private float impactFlareSurfaceOffset = 0.42f;
+    [SerializeField] private float impactFlareSurfaceOffset = 0f;
     [SerializeField] private Color puzzleBeamColor = new Color(0.75f, 0.96f, 1f, 0.95f);
     [SerializeField] private Color chargeBeamColor = new Color(1f, 0.85f, 0.45f, 0.55f);
     [SerializeField] private Color fireBeamColor = new Color(1f, 0.95f, 0.75f, 1f);
@@ -329,11 +329,12 @@ public class PrismBeamEmitter : MonoBehaviour
                 if (impactFlareVisual != null)
                 {
                     impactFlareVisual.gameObject.SetActive(true);
-                    float flareScale = Mathf.Max(0.35f, width * 2.4f);
-                    Vector2 flarePos = (Vector2)endPt + impactNormal * (impactFlareSurfaceOffset * flareScale);
+                    float flareHeightScale = Mathf.Max(0.35f, width * 1.75f);
+                    float flareWidthScale = Mathf.Max(0.45f, width * 2.25f);
+                    Vector2 flarePos = (Vector2)endPt + impactNormal * (impactFlareSurfaceOffset * flareWidthScale);
                     impactFlareVisual.position = new Vector3(flarePos.x, flarePos.y, flareZ);
                     impactFlareVisual.rotation = Quaternion.Euler(0f, 0f, impactFlareAngle);
-                    impactFlareVisual.localScale = new Vector3(flareScale, flareScale, 1f);
+                    impactFlareVisual.localScale = new Vector3(flareWidthScale, flareHeightScale, 1f);
                 }
                 if (impactParticles != null)
                 {

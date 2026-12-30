@@ -196,17 +196,6 @@ public abstract class Enemy_BloomflameBase : Enemy
         }
     }
 
-    protected override void HandlePlayerDeath()
-    {
-        base.HandlePlayerDeath();
-        Target = null;
-        EnemyAudio?.SetMovementLoop(false);
-        if (Health == null || !Health.IsDead)
-        {
-            stateMachine.ChangeState(FollowState);
-        }
-    }
-
     public void SpawnBallExplodeVfx(Vector3 pos)
     {
         if (ballExplodeVfxPrefab == null) return;

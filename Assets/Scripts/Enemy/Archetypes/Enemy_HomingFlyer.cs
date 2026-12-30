@@ -77,14 +77,4 @@ public abstract class Enemy_HomingFlyer : Enemy
     }
 
     public void SetTarget(Transform target) => Target = target;
-
-    protected override void HandlePlayerDeath()
-    {
-        base.HandlePlayerDeath();
-        Target = null;
-        if (Health == null || !Health.IsDead)
-        {
-            stateMachine.ChangeState(IdleState);
-        }
-    }
 }

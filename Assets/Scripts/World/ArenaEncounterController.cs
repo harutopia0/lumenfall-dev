@@ -763,9 +763,6 @@ public class ArenaEncounterController : MonoBehaviour
     {
         if (!encounterActive || encounterCompleted) return;
 
-        encounterActive = false;
-        currentWaveIndex = -1;
-        pendingSpawns.Clear();
         StopPresentationCoroutines();
 
         if (pushedBossMusic && AudioManager.HasInstance)
@@ -773,33 +770,6 @@ public class ArenaEncounterController : MonoBehaviour
             AudioManager.Instance.PopBossMusic(musicFadeOutSeconds);
             pushedBossMusic = false;
         }
-
-        if (battleCameraLock != null)
-        {
-            battleCameraLock.gameObject.SetActive(false);
-        }
-
-        SetGatesLocked(false);
-
-        if (waves != null && waves.Length > 0)
-        {
-            for (int i = activeEnemies.Count - 1; i >= 0; i--)
-            {
-                Enemy e = activeEnemies[i];
-                if (e != null)
-                {
-                    e.OnDefeated -= HandleEnemyDefeated;
-                    Destroy(e.gameObject);
-                }
-            }
-            activeEnemies.Clear();
-        }
-        else
-        {
-            UnsubscribeAllActiveEnemies();
-        }
-
-        ResolveCompositeBoss()?.ResetEncounter();
     }
 
     private void ApplySavedClearedState(bool cleared)

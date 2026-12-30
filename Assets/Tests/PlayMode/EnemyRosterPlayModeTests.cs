@@ -555,6 +555,54 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BriarBeast_DoesNotTeleportOrFreezeOnPlayerDeath_MatchesExportAlt()
+        {
+            GameObject arenaGo = new GameObject("Test_BeastArena");
+            arenaGo.transform.SetParent(testRoot.transform);
+            arenaGo.transform.position = TestOrigin;
+            arenaGo.AddComponent<BoxCollider2D>();
+
+            GameObject bossPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemies/Boss_BriarBeast.prefab");
+            GameObject bossGo = Object.Instantiate(bossPrefab, TestOrigin + new Vector3(0f, 3.47f, 0f), Quaternion.identity, arenaGo.transform);
+            Boss_BriarBeast boss = bossGo.GetComponent<Boss_BriarBeast>();
+
+            ArenaEncounterController arena = arenaGo.AddComponent<ArenaEncounterController>();
+            var cbField = typeof(ArenaEncounterController).GetField("compositeBossBehaviour",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            cbField?.SetValue(arena, boss);
+
+            yield return null;
+            arena.StartEncounter();
+            yield return null;
+            Assert.IsTrue(arena.IsActive);
+
+            Vector3 combatPos = boss.SpawnPosition + new Vector3(5.0f, 0f, 0f);
+            boss.transform.position = combatPos;
+            if (boss.rb != null)
+            {
+                boss.rb.position = combatPos;
+            }
+
+            EventBus.Publish(new PlayerDeathEvent(playerObj.transform.position));
+            yield return new WaitForSeconds(0.15f);
+
+            Assert.IsTrue(arena.IsActive, "Arena must remain active during player death animation until scene unload (export_alt parity)");
+            Assert.Greater(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 1.0f,
+                "PlayerDeathEvent must NOT teleport BriarBeast back to SpawnPosition");
+            boss.TriggerIntroRoar();
+            yield return null;
+            Assert.AreSame(boss.IntroRoarState, boss.CurrentState,
+                "PlayerDeathEvent must NOT freeze BriarBeast FSM (export_alt continues AI until scene unload)");
+
+            boss.ResetEncounter();
+            yield return null;
+
+            Assert.Less(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 0.1f,
+                "Explicit ResetEncounter must return BriarBeast to SpawnPosition");
+            Assert.AreSame(boss.ScuttleState, boss.CurrentState);
+        }
+
+        [UnityTest]
         public IEnumerator EnemyFlamePillar_RunsTelegraphEruptAfterBurn_WithZeroConsoleErrors()
         {
             LogAssert.ignoreFailingMessages = false;

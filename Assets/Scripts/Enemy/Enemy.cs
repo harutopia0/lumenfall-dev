@@ -673,13 +673,6 @@ public abstract class Enemy : Entity
     }
 
     /// <summary>
-    /// Handles resetting enemy aggro when the player dies. Override in pursuing enemies.
-    /// </summary>
-    protected virtual void HandlePlayerDeath()
-    {
-    }
-
-    /// <summary>
     /// Resolves the player target after receiving a hit from either a melee slash or a ranged spell.
     /// </summary>
     /// <param name="attacker">Transform passed from <see cref="Enemy_Health.OnHit"/>.</param>
@@ -708,17 +701,10 @@ public abstract class Enemy : Entity
 
     protected virtual void OnEnable()
     {
-        EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
 
     protected virtual void OnDisable()
     {
-        EventBus.Unsubscribe<PlayerDeathEvent>(OnPlayerDeath);
-    }
-
-    private void OnPlayerDeath(PlayerDeathEvent _)
-    {
-        HandlePlayerDeath();
     }
 
     private void CacheAnimatorParameters()

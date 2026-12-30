@@ -896,8 +896,10 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsNotNull(emitter.ImpactParticles);
             Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactFlareVisual.eulerAngles.z, -90f), 1.0f,
                 "Downward laser hitting floor must orient ImpactFlare upward (-90 deg).");
-            Assert.Greater(emitter.ImpactFlareVisual.position.y, -1.5f,
-                "Downward laser ImpactFlare must sit above floor hit point (-1.5f), not centered inside ground.");
+            Assert.AreEqual(-1.5f, emitter.ImpactFlareVisual.position.y, 0.02f,
+                "Downward laser ImpactFlare must sit directly on the floor hit point (-1.5f) with zero surface lift.");
+            Assert.Greater(emitter.ImpactFlareVisual.localScale.x, emitter.ImpactFlareVisual.localScale.y,
+                "ImpactFlare width scale must exceed height scale to match wide splash sprite proportions.");
             Assert.AreEqual(0f, Mathf.DeltaAngle(emitter.ImpactParticles.transform.eulerAngles.z, 90f), 1.0f,
                 "Downward laser hitting floor must orient ImpactParticles along floor normal (+90 deg).");
 

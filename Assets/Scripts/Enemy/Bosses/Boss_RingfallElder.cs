@@ -419,15 +419,4 @@ public class Boss_RingfallElder : Enemy
             deathBlowParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
-
-    protected override void HandlePlayerDeath()
-    {
-        base.HandlePlayerDeath();
-        Target = null;
-        EnemyAudio?.SetMovementLoop(false);
-        if (Health == null || !Health.IsDead)
-        {
-            stateMachine.ChangeState(HoverState);
-        }
-    }
 }

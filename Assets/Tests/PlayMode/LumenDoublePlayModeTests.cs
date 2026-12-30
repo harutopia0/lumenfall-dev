@@ -234,20 +234,28 @@ namespace Lumenfall.Tests.PlayMode
             Assert.AreSame(boss.NeutralState, boss.StateMachine.currentState);
             Assert.IsFalse(boss.Health.IsInvulnerable);
 
-            // Simulate player death -> resets Echo back to Challenge standby
+            // Simulate player death -> arena & Echo remain active without teleporting or freezing (export_alt parity)
+            Vector3 midFightPos = boss.SpawnPosition + new Vector3(4.5f, 0f, 0f);
+            boss.transform.position = midFightPos;
             EventBus.Publish(new PlayerDeathEvent(player.transform.position));
             yield return null;
-            Assert.IsFalse(arena.IsActive);
-            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "Player death must reset Echo to ChallengeIdleState");
-            Assert.IsTrue(echoInteract.CanInteract(player), "Challenge prompt must re-enable after player death");
+            Assert.IsTrue(arena.IsActive, "Arena must stay active during player death animation until scene unload");
+            Assert.Greater(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 1.0f,
+                "PlayerDeathEvent must NOT teleport Echo back to SpawnPosition");
+            Assert.IsTrue(boss.StateMachine.canChangeState, "Echo FSM must NOT freeze during player death animation");
 
-            // Start again and defeat Echo -> activates reward pedestal
-            Assert.IsTrue(echoInteract.TryInteract(player));
+            // Defeat still-active Echo -> activates reward pedestal
             boss.Health.TakeDamage(9999f, player.transform);
             yield return null;
             yield return null;
             Assert.IsTrue(arena.IsCompleted);
             Assert.IsTrue(rewardObj.activeSelf, "Defeating Echo must activate reward pedestal");
+
+            // Explicit ResetEncounter restores Challenge standby
+            boss.ResetEncounter();
+            yield return null;
+            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "ResetEncounter must restore Echo to ChallengeIdleState");
+            Assert.Less(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 0.05f);
         }
 
         [UnityTest]
@@ -317,10 +325,19 @@ namespace Lumenfall.Tests.PlayMode
             Assert.IsFalse(boss.Health.IsInvulnerable);
             Assert.IsFalse(boss.ContactDamage.enabled, "LumenDouble must NEVER deal contact damage");
 
+            Vector3 midFightPos = boss.SpawnPosition + new Vector3(4.5f, 0f, 0f);
+            boss.transform.position = midFightPos;
             EventBus.Publish(new PlayerDeathEvent(player.transform.position));
             yield return null;
-            Assert.IsFalse(arena.IsActive);
-            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "PlayerDeathEvent must reset arena-managed Boss to ChallengeIdleState");
+            Assert.IsTrue(arena.IsActive, "Arena must remain active during player death animation (export_alt parity)");
+            Assert.Greater(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 1.0f,
+                "PlayerDeathEvent must NOT teleport arena-managed Boss to SpawnPosition");
+            Assert.IsTrue(boss.StateMachine.canChangeState);
+
+            boss.ResetEncounter();
+            yield return null;
+            Assert.AreSame(boss.ChallengeIdleState, boss.StateMachine.currentState, "ResetEncounter must restore arena-managed Boss to ChallengeIdleState");
+            Assert.Less(Vector3.Distance(boss.transform.position, boss.SpawnPosition), 0.05f);
             Assert.IsTrue(boss.Health.IsInvulnerable);
         }
 

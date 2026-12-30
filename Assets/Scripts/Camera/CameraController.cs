@@ -88,6 +88,7 @@ public class CameraController : Singleton<CameraController>
         EventBus.Subscribe<CameraAreaChangedEvent>(OnAreaChanged);
         EventBus.Subscribe<CameraForceAreaEvent>(OnForceArea);
         EventBus.Subscribe<CameraInitializeSceneAreasEvent>(OnInitializeSceneAreas);
+        EventBus.Subscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
 
     private void OnDisable()
@@ -96,7 +97,10 @@ public class CameraController : Singleton<CameraController>
         EventBus.Unsubscribe<CameraAreaChangedEvent>(OnAreaChanged);
         EventBus.Unsubscribe<CameraForceAreaEvent>(OnForceArea);
         EventBus.Unsubscribe<CameraInitializeSceneAreasEvent>(OnInitializeSceneAreas);
+        EventBus.Unsubscribe<PlayerDeathEvent>(OnPlayerDeath);
     }
+
+    private void OnPlayerDeath(PlayerDeathEvent _) => FreezeInPlace(freezeTargetAlso: true);
 
     private void OnSnapRequested(CameraSnapRequestedEvent _) => SnapToTarget();
 
