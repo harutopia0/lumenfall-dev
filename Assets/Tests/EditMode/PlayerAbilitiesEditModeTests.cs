@@ -390,6 +390,9 @@ namespace Lumenfall.Tests.EditMode
                 Assert.AreEqual("Lumenfall/HUD/SpriteScreen", whiteFlashSr.sharedMaterial.shader.name);
                 Assert.AreEqual("Lumenfall/HUD/SpriteScreen", burstAnimSr.sharedMaterial.shader.name);
                 Assert.AreEqual("Lumenfall/HUD/SpriteScreen", orbFullSr.sharedMaterial.shader.name);
+
+                Assert.IsNotNull(hudSystem.GetComponentInChildren<Lumenfall.UI.HUD.LumenOrbController>(true), "HUD System missing LumenOrbController");
+                Assert.IsNull(hudSystem.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Eyes"), "Soul Orb HUD must not contain Eyes object");
             }
             finally
             {

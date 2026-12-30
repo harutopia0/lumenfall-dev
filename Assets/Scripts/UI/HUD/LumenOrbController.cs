@@ -7,7 +7,7 @@ namespace Lumenfall.UI.HUD
 {
     /// <summary>
     /// Coordinates the Soul Orb HUD hierarchy: HUD_frame animations, Liquid world-masked fluid level/tint,
-    /// White Flash, Eyes (threshold >= 50), Orb Full cosmic glow + pulse, Burst Anim, and Can Heal Particles (threshold >= 33).
+    /// White Flash, Orb Full cosmic glow + pulse, Burst Anim, and Can Heal Particles (threshold >= 33).
     /// </summary>
     public class LumenOrbController : MonoBehaviour
     {
@@ -18,12 +18,6 @@ namespace Lumenfall.UI.HUD
         private const float LIQUID_COLOR_FADE_DURATION = 0.2f;
         private const float WHITE_FLASH_START_ALPHA = 180f / 255f;
         private const float WHITE_FLASH_DURATION = 0.15f;
-        private const int EYES_OVER_THRESHOLD = 50;
-        private const float EYES_OVER_ALPHA_DURATION = 0.8f;
-        private const float EYES_OVER_SCALE_DURATION = 0.5f;
-        private const float EYES_UNDER_ALPHA_DURATION = 0.2f;
-        private const float EYES_UNDER_SCALE_DURATION = 0.2f;
-        private const float EYES_UNDER_SCALE_Y = 0.4f;
 
         private static readonly Color CAN_HEAL_LIQUID_COLOR = Color.white;
         private static readonly Color CANT_HEAL_LIQUID_COLOR = new Color(0.431f, 0.431f, 0.431f, 1f);
@@ -38,8 +32,7 @@ namespace Lumenfall.UI.HUD
         [SerializeField] private HudAtlasQuadAnimator liquidAnimator;
         [SerializeField] private HudWorldMask liquidWorldMask;
 
-        [Header("Eyes & Flash")]
-        [SerializeField] private HudAtlasQuadAnimator eyesAnimator;
+        [Header("Flash")]
         [SerializeField] private SpriteRenderer whiteFlashRenderer;
 
         [Header("Orb Full & Can Heal FX")]
@@ -57,7 +50,6 @@ namespace Lumenfall.UI.HUD
         private bool isAwaitingIntroFrame;
         private bool isCanHeal;
         private bool isFullOrb;
-        private bool isEyesOver;
 
         private float pulseLerpTime;
         private int pulseDirection = 1;
@@ -66,7 +58,6 @@ namespace Lumenfall.UI.HUD
         private Coroutine liquidMoveRoutine;
         private Coroutine liquidColorRoutine;
         private Coroutine whiteFlashRoutine;
-        private Coroutine eyesRoutine;
         private Action onIntroFrameCompleted;
 
         private void Awake()
@@ -223,7 +214,6 @@ namespace Lumenfall.UI.HUD
 
             bool triggerCanHealBurst = !wasCanHeal && evt.IsIncrease && !evt.IsGradual;
             EvaluateCanHeal(nextSoul, triggerCanHealBurst);
-            EvaluateEyes(nextSoul, instant: false);
         }
 
         private void DispatchLumenTransition(in PlayerLumenChangedEvent evt, int prevSoul, int nextSoul, bool wasFull)
@@ -258,7 +248,6 @@ namespace Lumenfall.UI.HUD
             bool full = soul >= maxSoul;
             SetOrbFullActive(full);
             EvaluateCanHeal(soul, triggerBurstFx: false, instant: true);
-            EvaluateEyes(soul, instant: true);
         }
 
         private void HandleSoulGain(int prevSoul, int nextSoul, bool wasFull)
@@ -382,26 +371,6 @@ namespace Lumenfall.UI.HUD
                 canHealParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 canHealParticles.Play();
             }
-        }
-
-        private void EvaluateEyes(int soul, bool instant)
-        {
-            if (eyesAnimator == null) return;
-
-            bool overNow = soul >= EYES_OVER_THRESHOLD;
-            if (!instant && overNow == isEyesOver) return;
-            isEyesOver = overNow;
-
-            StopCoroutineIfActive(ref eyesRoutine);
-            if (instant || !CanRunCoroutines)
-            {
-                eyesAnimator.SetRendererEnabled(true);
-                eyesAnimator.SetColor(new Color(1f, 1f, 1f, overNow ? 1f : 0f));
-                eyesAnimator.transform.localScale = new Vector3(1f, overNow ? 1f : EYES_UNDER_SCALE_Y, 1f);
-                return;
-            }
-
-            eyesRoutine = StartCoroutine(EaseEyesRoutine(overNow));
         }
 
         private bool CanRunCoroutines => Application.isPlaying && gameObject.activeInHierarchy;
@@ -588,70 +557,6 @@ namespace Lumenfall.UI.HUD
             whiteFlashRoutine = null;
         }
 
-        private IEnumerator EaseEyesRoutine(bool over)
-        {
-            if (eyesAnimator == null)
-            {
-                eyesRoutine = null;
-                yield break;
-            }
-
-            GetEyeTransitionParams(over, out Color endColor, out Vector3 endScale, out float alphaDuration, out float scaleDuration, out HudEaseType alphaEase);
-
-            eyesAnimator.SetRendererEnabled(true);
-            Color startColor = eyesAnimator.GetColor();
-            Vector3 startScale = eyesAnimator.transform.localScale;
-            float maxDuration = Mathf.Max(alphaDuration, scaleDuration);
-
-            float elapsed = 0f;
-            while (elapsed < maxDuration)
-            {
-                if (eyesAnimator == null)
-                {
-                    eyesRoutine = null;
-                    yield break;
-                }
-                elapsed += Time.deltaTime;
-                eyesAnimator.SetColor(HudEaseUtility.LerpColor(startColor, endColor, alphaEase, NormalizeDuration(elapsed, alphaDuration)));
-                eyesAnimator.transform.localScale = HudEaseUtility.LerpUnclamped(startScale, endScale, HudEaseType.EaseOutSine, NormalizeDuration(elapsed, scaleDuration));
-                yield return null;
-            }
-
-            eyesAnimator.SetColor(endColor);
-            eyesAnimator.transform.localScale = endScale;
-            eyesRoutine = null;
-        }
-
-        private static void GetEyeTransitionParams(
-            bool over,
-            out Color endColor,
-            out Vector3 endScale,
-            out float alphaDuration,
-            out float scaleDuration,
-            out HudEaseType alphaEase)
-        {
-            if (over)
-            {
-                endColor = new Color(1f, 1f, 1f, 1f);
-                endScale = Vector3.one;
-                alphaDuration = EYES_OVER_ALPHA_DURATION;
-                scaleDuration = EYES_OVER_SCALE_DURATION;
-                alphaEase = HudEaseType.Linear;
-                return;
-            }
-
-            endColor = new Color(1f, 1f, 1f, 0f);
-            endScale = new Vector3(1f, EYES_UNDER_SCALE_Y, 1f);
-            alphaDuration = EYES_UNDER_ALPHA_DURATION;
-            scaleDuration = EYES_UNDER_SCALE_DURATION;
-            alphaEase = HudEaseType.EaseOutSine;
-        }
-
-        private static float NormalizeDuration(float elapsed, float duration)
-        {
-            return duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
-        }
-
         private IEnumerator IntroFrameRoutine(float delaySeconds)
         {
             float elapsed = 0f;
@@ -699,7 +604,6 @@ namespace Lumenfall.UI.HUD
             currentSoul = resetSoul;
             isCanHeal = false;
             isFullOrb = false;
-            isEyesOver = false;
             HideAllIntroVisuals();
         }
 
@@ -716,13 +620,6 @@ namespace Lumenfall.UI.HUD
 
             SetOrbFullActive(false);
             StopTransientFx();
-
-            if (eyesAnimator != null)
-            {
-                eyesAnimator.SetColor(new Color(1f, 1f, 1f, 0f));
-                eyesAnimator.transform.localScale = new Vector3(1f, EYES_UNDER_SCALE_Y, 1f);
-                eyesAnimator.SetRendererEnabled(false);
-            }
         }
 
         private void StopTransientFx()
@@ -750,7 +647,6 @@ namespace Lumenfall.UI.HUD
             StopCoroutineIfActive(ref liquidMoveRoutine);
             StopCoroutineIfActive(ref liquidColorRoutine);
             StopCoroutineIfActive(ref whiteFlashRoutine);
-            StopCoroutineIfActive(ref eyesRoutine);
         }
 
         private void StopCoroutineIfActive(ref Coroutine routine)
