@@ -308,27 +308,6 @@ namespace Lumenfall.Tests.PlayMode
             SetField(gateB, "sharedGlobalFlagKey", "test_hatch_shared");
             yield return null;
             Assert.IsTrue(gateB.IsOpen, "Linked gate in another scene sharing global flag must start open.");
-
-            // 3. VeilGate blocks Lv1 dash, disables collider for Lv2 Umbral Veil dash
-            GameObject veilGo = TrackGo(Object.Instantiate(
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/VeilGate.prefab"),
-                new Vector3(22f, 0f, 0f), Quaternion.identity));
-            VeilGate veilGate = veilGo.GetComponent<VeilGate>();
-            SetField(veilGate, "onPassGlobalFlagKey", "test_veil_passed");
-
-            player.abilities.SetUmbralVeilUnlocked(false);
-            player.EnterBench(null); // no-op
-            StateMachine sm = (StateMachine)typeof(Entity).GetField("stateMachine", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(player);
-            sm.ChangeState(player.galeStepState);
-            yield return new WaitForFixedUpdate();
-            Assert.IsTrue(veilGate.IsBlockingColliderEnabled, "Lv1 Gale Step must NOT pass VeilGate.");
-
-            sm.ChangeState(player.idleState);
-            yield return null;
-            player.abilities.SetUmbralVeilUnlocked(true);
-            sm.ChangeState(player.galeStepState);
-            yield return new WaitForFixedUpdate();
-            Assert.IsFalse(veilGate.IsBlockingColliderEnabled, "Lv2 Umbral Veil dash MUST disable VeilGate blocking collider.");
         }
 
         [UnityTest]

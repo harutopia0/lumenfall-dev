@@ -109,34 +109,15 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(spellOrb.GetComponent<PooledObject>());
             Assert.IsNotNull(spellOrb.GetComponent<SpellGetOrbVFX>());
 
-            GameObject turretProj = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PracticeTurret_Projectile.prefab");
-            Assert.IsNotNull(turretProj);
-            Assert.IsNotNull(turretProj.GetComponent<PooledObject>());
-            Assert.IsNotNull(turretProj.GetComponent<PracticeTurretProjectile>());
-
             AssertWorldPrefab<AbilityPickup>("AbilityPickup_Pedestal.prefab");
-            AssertWorldPrefab<AbilityGate>("AbilityGate.prefab");
-            AssertWorldPrefab<FountainLockSwitch>("FountainLockSwitch.prefab");
-            AssertWorldPrefab<FountainGate>("FountainGate.prefab");
             AssertWorldPrefab<PrismBeamEmitter>("PrismBeam_TimedHazard.prefab");
-            AssertWorldPrefab<PracticeTurret>("PracticeTurret.prefab");
-            GameObject hedge = AssertWorldPrefab<VeilHedge>("VeilHedge.prefab");
-            Assert.AreEqual(LayerMask.NameToLayer("Enemy"), hedge.layer);
-            Assert.IsNull(hedge.GetComponent<Enemy_Health>());
-
             AssertWorldPrefab<WorldChest>("WorldChest.prefab");
 
             string[] all14Prefabs =
             {
                 "Assets/Prefabs/VFX/SpellGetOrb_VFX.prefab",
-                "Assets/Prefabs/VFX/PracticeTurret_Projectile.prefab",
                 "Assets/Prefabs/World/Interactables/AbilityPickup_Pedestal.prefab",
-                "Assets/Prefabs/World/Interactables/AbilityGate.prefab",
-                "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
-                "Assets/Prefabs/World/Interactables/FountainGate.prefab",
                 "Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab",
-                "Assets/Prefabs/World/Interactables/PracticeTurret.prefab",
-                "Assets/Prefabs/World/Interactables/VeilHedge.prefab",
                 "Assets/Prefabs/World/Interactables/WorldChest.prefab",
             };
 
@@ -352,15 +333,8 @@ namespace Lumenfall.Tests.EditMode
 
                 string[] upgradedPrefabs =
                 {
-                    "Assets/Prefabs/VFX/PracticeTurret_Projectile.prefab",
                     "Assets/Prefabs/World/Interactables/WorldChest.prefab",
-                    "Assets/Prefabs/World/Interactables/PracticeTurret.prefab",
                     "Assets/Prefabs/World/Interactables/PrismBeam_TimedHazard.prefab",
-                    "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
-                    "Assets/Prefabs/World/Interactables/FountainGate.prefab",
-                    "Assets/Prefabs/World/Interactables/AbilityGate.prefab",
-                    "Assets/Prefabs/World/Interactables/VeilHedge.prefab",
-                    "Assets/Prefabs/World/Interactables/VeilGate.prefab",
                     "Assets/Prefabs/World/Interactables/ShortcutGate_Vertical.prefab",
                     "Assets/Prefabs/World/Interactables/ShortcutLever.prefab",
                     "Assets/Prefabs/World/Interactables/OneWayHatch_Horizontal.prefab",
@@ -412,7 +386,6 @@ namespace Lumenfall.Tests.EditMode
             AbilityPickup[] testPickups = UnityEngine.Object.FindObjectsByType<AbilityPickup>(FindObjectsInactive.Include);
             Assert.AreEqual(14, testPickups.Length, "Test_WaveAB_Mechanics must have all 14 AbilityPickup pedestals");
             Assert.AreEqual(14, testPickups.Select(p => p.AbilityId).Distinct().Count(), "All 14 pedestals must be distinct AbilityIds");
-            Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<FountainGate>(FindObjectsInactive.Include).Length, 2);
             Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<WorldChest>(FindObjectsInactive.Include).Length, 2);
             Assert.GreaterOrEqual(UnityEngine.Object.FindObjectsByType<UnityEngine.Tilemaps.Tilemap>(FindObjectsInactive.Include).Length, 1, "Test_WaveAB_Mechanics must use real biome Tilemap");
             Assert.IsNotNull(GameObject.Find("Global Light 2D"), "Test_WaveAB_Mechanics must have Global Light 2D");

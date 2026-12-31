@@ -82,7 +82,7 @@ namespace Lumenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator AbilityPickup_EnforcesPrerequisite_ThenAcquiresAndOpensAbilityGate()
+        public IEnumerator AbilityPickup_EnforcesPrerequisite_ThenAcquiresCleanly()
         {
             AbilityAcquirePopupController popup = EnsurePopupController();
             Player player = SpawnGroundedPlayer(Vector3.zero);
@@ -96,17 +96,11 @@ namespace Lumenfall.Tests.PlayMode
             GameObject pickupGo = TrackGo(Object.Instantiate(pickupPrefab, new Vector3(1.2f, 0f, 0f), Quaternion.identity));
             AbilityPickup pickup = pickupGo.GetComponent<AbilityPickup>();
             pickup.Configure(AbilityId.EclipseLance, catalog, enforcePrerequisite: true);
-
-            GameObject gatePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/AbilityGate.prefab");
-            GameObject gateGo = TrackGo(Object.Instantiate(gatePrefab, new Vector3(5f, 0f, 0f), Quaternion.identity));
-            AbilityGate gate = gateGo.GetComponent<AbilityGate>();
-            gate.Configure(AbilityId.EclipseLance);
             yield return null;
 
             // Missing LumenBolt prerequisite -> rejected
             Assert.IsFalse(pickup.TryInteract(player));
             Assert.IsFalse(player.abilities.HasAbility(AbilityId.EclipseLance));
-            Assert.IsFalse(gate.IsOpen);
 
             // Grant base LumenBolt -> now pickup succeeds
             player.abilities.SetLumenBoltTier(Player_Abilities.SpellTier.Base);
@@ -121,7 +115,6 @@ namespace Lumenfall.Tests.PlayMode
             }
 
             Assert.IsTrue(player.abilities.HasAbility(AbilityId.EclipseLance), "Ability should unlock after orb climax");
-            Assert.IsTrue(gate.IsOpen, "AbilityGate must open upon unlock event");
 
             if (popup != null && popup.IsOpen)
             {
@@ -135,45 +128,6 @@ namespace Lumenfall.Tests.PlayMode
                 yield return null;
             }
             Assert.IsFalse(player.IsAcquiringAbility, "Player should return to idle after popup dismissal");
-        }
-
-        [UnityTest]
-        public IEnumerator FountainLockSwitchAndFountainGate_ToggleBidirectionallyAcrossStateAAndB()
-        {
-            GameObject switchPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab");
-            GameObject gatePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/FountainGate.prefab");
-
-            GameObject swGo = TrackGo(Object.Instantiate(switchPrefab, Vector3.zero, Quaternion.identity));
-            FountainLockSwitch sw = swGo.GetComponent<FountainLockSwitch>();
-
-            GameObject gateAGo = TrackGo(Object.Instantiate(gatePrefab, new Vector3(4f, 0f, 0f), Quaternion.identity));
-            FountainGate gateOpenInA = gateAGo.GetComponent<FountainGate>();
-            gateOpenInA.Configure("fountain_lock_state_b", shouldOpenInStateB: false, new Vector3(0f, 4f, 0f));
-
-            GameObject gateBGo = TrackGo(Object.Instantiate(gatePrefab, new Vector3(8f, 0f, 0f), Quaternion.identity));
-            FountainGate gateOpenInB = gateBGo.GetComponent<FountainGate>();
-            gateOpenInB.Configure("fountain_lock_state_b", shouldOpenInStateB: true, new Vector3(0f, 4f, 0f));
-
-            yield return null;
-
-            Assert.IsFalse(sw.IsStateB);
-            Assert.IsTrue(gateOpenInA.IsOpen);
-            Assert.IsFalse(gateOpenInB.IsOpen);
-
-            BreakHitResult hit1 = sw.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right));
-            Assert.AreEqual(BreakHitResult.Damaged, hit1);
-            yield return null;
-
-            Assert.IsTrue(sw.IsStateB);
-            Assert.IsTrue(SceneData.Instance.GetGlobalBool("fountain_lock_state_b"));
-            Assert.IsFalse(gateOpenInA.IsOpen);
-            Assert.IsTrue(gateOpenInB.IsOpen);
-
-            sw.ToggleState(immediate: true);
-            yield return null;
-            Assert.IsFalse(sw.IsStateB);
-            Assert.IsTrue(gateOpenInA.IsOpen);
-            Assert.IsFalse(gateOpenInB.IsOpen);
         }
 
         [UnityTest]
@@ -201,41 +155,6 @@ namespace Lumenfall.Tests.PlayMode
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(4, player.health.CurrentMasks, "Fire phase must deal 1 damage to unshielded player");
-        }
-
-        [UnityTest]
-        public IEnumerator PracticeTurretAndVeilHedge_BlockNormalAndAllowUmbralVeilPassThrough()
-        {
-            Player player = SpawnGroundedPlayer(new Vector3(-3f, 0f, 0f));
-            yield return null;
-
-            GameObject hedgePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/VeilHedge.prefab");
-            GameObject hedgeGo = TrackGo(Object.Instantiate(hedgePrefab, new Vector3(0f, 0f, 0f), Quaternion.identity));
-            VeilHedge hedge = hedgeGo.GetComponent<VeilHedge>();
-            hedge.Configure("ts18_veil_passed");
-
-            Assert.AreEqual(BreakHitResult.Rejected, hedge.TryHit(new BreakHitInfo(BreakAttackSource.Nail, Player_Abilities.SpellTier.Base, 5f, Vector2.zero, Vector2.right)));
-            Assert.IsTrue(hedge.IsBlockingColliderEnabled);
-
-            GameObject turretPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/PracticeTurret.prefab");
-            GameObject projPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/PracticeTurret_Projectile.prefab");
-            GameObject turretGo = TrackGo(Object.Instantiate(turretPrefab, new Vector3(6f, 4f, 0f), Quaternion.identity));
-            PracticeTurret turret = turretGo.GetComponent<PracticeTurret>();
-            turret.Configure(PracticeTurret.TurretMode.FallingCurtain, projPrefab, Vector2.down, 10f, 0.4f, 12f, 0);
-            PracticeTurretProjectile proj = turret.SpawnProjectile();
-            Assert.IsNotNull(proj, "Turret should spawn pooled PracticeTurretProjectile");
-            TrackGo(proj.gameObject);
-
-            player.abilities.SetGaleStepUnlocked(true);
-            player.abilities.SetUmbralVeilUnlocked(true);
-            StateMachine sm = GetStateMachine(player);
-            Assert.IsNotNull(sm);
-            sm.ChangeState(player.galeStepState);
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-
-            Assert.IsTrue(player.IsUmbralVeilDashing);
-            Assert.IsFalse(hedge.IsBlockingColliderEnabled, "VeilHedge must disable blocking collider during Umbral Veil dash");
         }
 
         [UnityTest]

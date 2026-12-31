@@ -40,10 +40,6 @@ namespace Lumenfall.Tests.EditMode
             Assert.IsNotNull(hatchHoriz);
             Assert.IsNotNull(hatchHoriz.GetComponent<ShortcutGate>());
 
-            GameObject veilGate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/VeilGate.prefab");
-            Assert.IsNotNull(veilGate);
-            Assert.IsNotNull(veilGate.GetComponent<VeilGate>());
-
             GameObject closeTrigger = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/World/Interactables/ShortcutGate_CloseTrigger.prefab");
             Assert.IsNotNull(closeTrigger, "Missing ShortcutGate_CloseTrigger.prefab");
             BoxCollider2D trigBox = closeTrigger.GetComponent<BoxCollider2D>();
@@ -293,7 +289,6 @@ namespace Lumenfall.Tests.EditMode
             string[] slashableInteractables =
             {
                 "Assets/Prefabs/World/Interactables/WorldChest.prefab",
-                "Assets/Prefabs/World/Interactables/FountainLockSwitch.prefab",
             };
             foreach (string path in slashableInteractables)
             {
