@@ -268104,8 +268104,7 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1237956063}
+  m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1183683708
@@ -275217,92 +275216,6 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!1001 &1237956062
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1182671038}
-    m_Modifications:
-    - target: {fileID: 75899193329724469, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_Name
-      value: FountainGate_L2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 90
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2258231714825410434, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_Size.y
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 3888445262218886043, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3888445262218886043, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4844276690496260706, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: openOffset.x
-      value: -7
-      objectReference: {fileID: 0}
-    - target: {fileID: 4844276690496260706, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: openOffset.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6115297328428229039, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-      propertyPath: m_Size.y
-      value: 6
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
---- !u!4 &1237956063 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1169229492083963528, guid: 44c39ebf11535c44b8f055c7596c2a51, type: 3}
-  m_PrefabInstance: {fileID: 1237956062}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1238264523
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -304290,6 +304203,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Lumenfall::SpikeHazard
   damage: 1
   overrideRespawnPoint: {fileID: 0}
+  damageEnemies: 1
+  enemyDamage: 50
+  enemyHitCooldown: 0.25
+  enemyKnockbackMagnitude: 1
 --- !u!1001 &1450253229
 PrefabInstance:
   m_ObjectHideFlags: 0
