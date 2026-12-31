@@ -93,6 +93,7 @@ public class ArenaEncounterController : MonoBehaviour
 
     private Coroutine roarRoutine;
     private Coroutine endWaitRoutine;
+    private Coroutine bossTitleDismissRoutine;
 
     /// <summary>Gets whether the encounter has been permanently cleared.</summary>
     public bool IsCompleted => encounterCompleted;
@@ -209,13 +210,15 @@ public class ArenaEncounterController : MonoBehaviour
             pushedBossMusic = true;
         }
 
-        EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss));
-
+        Vector3 bossTitleOrigin = transform.position;
         IArenaBossEncounter cb = ResolveCompositeBoss();
         if (cb != null)
         {
+            if (cb.EncounterOrigin != null) bossTitleOrigin = cb.EncounterOrigin.position;
+            bool displayRight = isBoss && ComputeBossTitleDisplayRight(bossTitleOrigin);
+            EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss, displayRight));
             cb.BeginEncounter();
-            TriggerIntroRoarIfBoss(cb.EncounterOrigin != null ? cb.EncounterOrigin.position : transform.position);
+            TriggerIntroRoarIfBoss(bossTitleOrigin);
             return;
         }
 
@@ -236,9 +239,13 @@ public class ArenaEncounterController : MonoBehaviour
                 else if (e is Enemy_MarrowDuelist duelist) duelist.RefreshArenaBounds();
                 RegisterActiveEnemy(e);
             }
+            bool displayRight = isBoss && ComputeBossTitleDisplayRight(roarOrigin);
+            EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss, displayRight));
             TriggerIntroRoarIfBoss(roarOrigin);
             return;
         }
+
+        EventBus.Publish(new BossEncounterStartedEvent(encounterId, displayName, isBoss, false));
 
         if (waves != null && waves.Length > 0)
         {
@@ -247,9 +254,34 @@ public class ArenaEncounterController : MonoBehaviour
         }
     }
 
+    private bool ComputeBossTitleDisplayRight(Vector3 bossOrigin)
+    {
+        Player player = FindAnyObjectByType<Player>();
+        return player != null && bossOrigin.x < player.transform.position.x;
+    }
+
+    private void ScheduleBossTitleDismiss(float delay)
+    {
+        if (!isBoss || !gameObject.activeInHierarchy) return;
+        if (bossTitleDismissRoutine != null) StopCoroutine(bossTitleDismissRoutine);
+        bossTitleDismissRoutine = StartCoroutine(BossTitleDismissAfterDelayRoutine(delay));
+    }
+
+    private IEnumerator BossTitleDismissAfterDelayRoutine(float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        bossTitleDismissRoutine = null;
+        EventBus.Publish(new BossTitleDismissRequestedEvent(encounterId));
+    }
+
     private void TriggerIntroRoarIfBoss(Vector3 roarOrigin)
     {
-        if (!isBoss || !enableIntroRoarLock) return;
+        if (!isBoss) return;
+        if (!enableIntroRoarLock)
+        {
+            ScheduleBossTitleDismiss(2.5f);
+            return;
+        }
 
         ArenaPresentationConfig cfg = ArenaPresentationService.Current;
         float dur = roarLockDuration > 0f ? roarLockDuration : (cfg != null ? cfg.defaultRoarLockDuration : 1.0f);
@@ -273,6 +305,7 @@ public class ArenaEncounterController : MonoBehaviour
         if (gameObject.activeInHierarchy)
         {
             roarRoutine = StartCoroutine(RoarRumbleRoutine(dur, rumble));
+            ScheduleBossTitleDismiss(dur + 1.5f);
         }
     }
 
@@ -756,6 +789,10 @@ public class ArenaEncounterController : MonoBehaviour
             AudioManager.Instance.Play2D(victoryStingCue);
         }
 
+        if (isBoss)
+        {
+            EventBus.Publish(new BossTitleDismissRequestedEvent(encounterId));
+        }
         EventBus.Publish(new BossDefeatedEvent(encounterId, displayName, defeatPos));
     }
 
@@ -764,6 +801,11 @@ public class ArenaEncounterController : MonoBehaviour
         if (!encounterActive || encounterCompleted) return;
 
         StopPresentationCoroutines();
+
+        if (isBoss)
+        {
+            EventBus.Publish(new BossTitleDismissRequestedEvent(encounterId));
+        }
 
         if (pushedBossMusic && AudioManager.HasInstance)
         {
@@ -837,6 +879,11 @@ public class ArenaEncounterController : MonoBehaviour
         {
             StopCoroutine(endWaitRoutine);
             endWaitRoutine = null;
+        }
+        if (bossTitleDismissRoutine != null)
+        {
+            StopCoroutine(bossTitleDismissRoutine);
+            bossTitleDismissRoutine = null;
         }
     }
 

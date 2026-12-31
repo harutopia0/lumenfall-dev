@@ -9,6 +9,7 @@ public class SecretSoundRegion : MonoBehaviour
 {
     [SerializeField] private SoundCue secretDiscoveredCue;
 
+    private PersistentBoolItem persistentItem;
     private bool hasTriggered;
     private int playerLayer = -1;
 
@@ -18,7 +19,7 @@ public class SecretSoundRegion : MonoBehaviour
     {
         playerLayer = LayerMask.NameToLayer("Player");
 
-        if (TryGetComponent<PersistentBoolItem>(out var persistentItem))
+        if (TryGetComponent<PersistentBoolItem>(out persistentItem))
         {
             persistentItem.OnGetSaveState += (ref bool val) => val = hasTriggered;
             persistentItem.OnSetSaveState += (bool val) =>
@@ -33,13 +34,31 @@ public class SecretSoundRegion : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        TryTrigger(other);
+    }
+
+    private void OnTriggerStay2D(Collider2D other)
+    {
+        TryTrigger(other);
+    }
+
+    private void TryTrigger(Collider2D other)
+    {
         if (hasTriggered || !IsPlayerCollider(other)) return;
+        if (IsPlayerInSceneTransition(other)) return;
 
         hasTriggered = true;
+        persistentItem?.SaveState();
         if (secretDiscoveredCue.IsValid && AudioManager.HasInstance)
         {
             AudioManager.Instance.Play2D(secretDiscoveredCue);
         }
+    }
+
+    private static bool IsPlayerInSceneTransition(Collider2D other)
+    {
+        Player player = other.GetComponentInParent<Player>();
+        return player != null && player.IsInSceneTransition;
     }
 
     private bool IsPlayerCollider(Collider2D other)

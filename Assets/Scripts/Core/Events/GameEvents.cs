@@ -559,12 +559,27 @@ namespace Lumenfall.Core
         public readonly string EncounterId;
         public readonly string DisplayName;
         public readonly bool IsBoss;
+        public readonly bool DisplayRight;
 
-        public BossEncounterStartedEvent(string encounterId, string displayName, bool isBoss)
+        public BossEncounterStartedEvent(string encounterId, string displayName, bool isBoss, bool displayRight = false)
         {
             EncounterId = encounterId;
             DisplayName = displayName;
             IsBoss = isBoss;
+            DisplayRight = displayRight;
+        }
+    }
+
+    /// <summary>
+    /// Published when a boss title banner should dismiss (<c>export_alt</c> <c>NPC TITLE DOWN</c>).
+    /// </summary>
+    public readonly struct BossTitleDismissRequestedEvent
+    {
+        public readonly string EncounterId;
+
+        public BossTitleDismissRequestedEvent(string encounterId)
+        {
+            EncounterId = encounterId;
         }
     }
 

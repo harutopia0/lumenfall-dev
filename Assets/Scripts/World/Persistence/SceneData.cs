@@ -36,6 +36,10 @@ public class SceneData
     public List<PersistentIntData> persistentIntItems;
 
     private readonly HashSet<string> scenesVisited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<MapZone> visitedMapZones = new HashSet<MapZone>();
+
+    /// <summary>Gets or sets the active <see cref="MapZone"/> for area-title transition checks.</summary>
+    public MapZone? CurrentMapZone { get; set; }
 
     /// <summary>Gets or sets the target room scene name for death respawn.</summary>
     public string RespawnScene { get; set; }
@@ -209,6 +213,22 @@ public class SceneData
     }
 
     /// <summary>
+    /// Marks <paramref name="zone"/> as visited in the current session.
+    /// </summary>
+    public void MarkMapZoneVisited(MapZone zone)
+    {
+        visitedMapZones.Add(zone);
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="zone"/> has been visited in the current session.
+    /// </summary>
+    public bool HasVisitedMapZone(MapZone zone)
+    {
+        return visitedMapZones.Contains(zone);
+    }
+
+    /// <summary>
     /// Reads a cross-scene global boolean flag (e.g. shared shortcut hatch or veil-gate state).
     /// </summary>
     public bool GetGlobalBool(string flagId)
@@ -259,6 +279,8 @@ public class SceneData
         persistentBoolItems = new List<PersistentBoolData>();
         persistentIntItems = new List<PersistentIntData>();
         scenesVisited.Clear();
+        visitedMapZones.Clear();
+        CurrentMapZone = null;
         RespawnScene = SceneNames.DefaultRoom;
         RespawnMarkerName = "Spawn_Default";
         RespawnType = 0;

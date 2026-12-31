@@ -71,6 +71,7 @@ public class SceneTransitionManager : PersistentSingleton<SceneTransitionManager
 
     private void OnSceneTransitionRequested(SceneTransitionEvent evt)
     {
+        if (string.IsNullOrEmpty(evt.SceneName)) return;
         if (activeTransitionRoutine != null) return;
         StopActiveIntroFade();
         activeTransitionRoutine = StartCoroutine(BeginSceneTransitionRoutine(evt));
